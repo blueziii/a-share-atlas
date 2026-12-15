@@ -308,6 +308,20 @@ function renderResult() {
       <div class="cases">${cases || '<div class="idle">没有找到形态足够相似的片段</div>'}</div>
     </div>
 
+    ${(a.scan && a.scan.length) ? `
+    <div class="sect">
+      <h3>全市场扫描：截至 ${endDay}，还有谁和这段形态像</h3>
+      <p class="sectnote">同一天收尾的窗口横向比出来的（横截面，不是历史检索）。点卡片切过去看它。</p>
+      <div class="cases">
+        ${a.scan.map(s2 => `
+          <div class="case scan" data-code="${s2.code}">
+            <div class="cname">${esc(s2.name)}<span>${s2.code.slice(2)}</span></div>
+            <div class="cdate">${s2.end} 止 · ${s2.window} ${d.unit} ${fmtPct(s2.chg_pct)}</div>
+            <div class="cscore">相似度 ${Number(s2.score).toFixed(2)}</div>
+          </div>`).join('')}
+      </div>
+    </div>` : ''}
+
     <details class="method"><summary>这些数字怎么来的（口径）</summary>
       <ul>
         <li><b>相似度</b>：六维加权 —— 价格形态 0.45 / 量能 0.18 / 振幅 0.09 / KDJ 0.09 / MACD 0.09 / 大盘 0.10；形态通道低于 0.70 的片段不要。</li>
@@ -323,6 +337,13 @@ function renderResult() {
   const rpb = document.getElementById('rpback');
   if (rpb) rpb.onchange = loadReplay;
   loadReplay();
+  document.querySelectorAll('#result .case.scan').forEach(el => {
+    el.style.cursor = 'pointer';
+    el.onclick = () => {
+      const s = STOCKS.find(x => x.code === el.dataset.code);
+      if (s) { CUR = s; $('#q').value = s.name + ' ' + s.code.slice(2); loadOverview(); }
+    };
+  });
 }
 
 /* ---------------- 主图：K 线 + 现价轴 + 80% 区间 + 紫线 ---------------- */
@@ -510,7 +531,8 @@ async function loadTrackStat() {
     const j = await jget(`/api/track?period=${PERIOD}&H=${H}`);
     if (!j.available) return;
     el.innerHTML = `过去 ${j.n} 次回放（同一档位，随机时点）：紫线逐期误差 <b>${j.mae_pred_pt}pt</b>，
-      不涨不跌平线 ${j.mae_flat_pt}pt（紫线更准的比例 ${j.win_pct}%）；80% 区间平均命中 ${j.cover_pct}%`;
+      不涨不跌平线 ${j.mae_flat_pt}pt（紫线更准的比例 ${j.win_pct}%）；80% 区间平均命中 ${j.cover_pct}%；
+      紫线终点方向命中 ${j.dir_hit_pct != null ? j.dir_hit_pct + '%' : '—'}`;
   } catch (e) { /* 没有汇总就算了 */ }
 }
 
@@ -578,6 +600,33 @@ if (_updbtn) _updbtn.addEventListener('click', async () => {
     tip.textContent = '失败：' + e.message;
   } finally {
     _updbtn.disabled = false;
+  }
+});
+
+const _updall = document.getElementById('updallbtn');
+if (_updall) _updall.addEventListener('click', async () => {
+  const tip = document.getElementById('updtip');
+  _updall.disabled = true; tip.textContent = '更新全市场：启动…';
+  try {
+    const r = await fetch('/api/update_all', {method: 'POST'});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.error) throw new Error(j.error || ('HTTP ' + r.status));
+    for (;;) {
+      await new Promise(res => setTimeout(res, 1500));
+      const st = await (await fetch('/api/update/status')).json();
+      if (st.running) {
+        tip.textContent = '全市场更新 ' + (st.percent != null ? st.percent.toFixed(0) + '% ' : '')
+          + (st.detail || '');
+        continue;
+      }
+      tip.textContent = st.msg || (st.ok ? '完成' : '失败');
+      if (st.ok) { await loadStocks(); await loadOverview(); }
+      break;
+    }
+  } catch (e) {
+    tip.textContent = '失败：' + e.message;
+  } finally {
+    _updall.disabled = false;
   }
 });
 

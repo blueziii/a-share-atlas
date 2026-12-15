@@ -100,7 +100,13 @@ mid_k ≡ p0            （轴永远是现价，不跟紫线走）
   `C[i1]/C[i1-H]-1`，给本股的排名 / 分位（强于多少同行）+ 行业平均。只用价格，不含基本面。
 - 误差追踪（`scripts/build_track.py` → `data/track.json`）：每个档位随机抽 12 个历史时点，
   各跑一次 `replay`（`i0` 的 as_of，`i1=i0+H`、`back=H`），汇总紫线误差 / 平线误差 /
-  区间平均命中率。月线 H=1 因为 `avail < 3` 不参与汇总。
+  区间平均命中率 / 紫线终点方向命中率。月线 H=1 因为 `avail < 3` 不参与汇总。
+- 全市场扫描（`Searcher.scan`）：取所有股票**截至同一天 i1** 的 L 窗口和查询窗口比同一套六维分
+  （横截面，不是历史检索；大盘通道对所有候选相同，恒为 1 只抬总分）。过 `price ≥ 0.70`，
+  取 top 15，返回 code/name/score/各维分/窗口涨跌。
+- 更新全市场（`ssim/update.py: fetch_all` + `POST /api/update_all`）：重抓 5000+ 只日线 →
+  写 `data/raw/daily.pkl` + `universe.json` → `build_panel` → 清缓存。后台线程，状态
+  （`percent` / `detail`）走 `/api/update/status`。约 4 分钟。
 - URL 深链接：页面支持 `?code=sz300979&period=w&i0=356&i1=407&H=26`；
   之后任何操作都会 `history.replaceState` 把当前状态写回地址栏，可直接复制分享。
 

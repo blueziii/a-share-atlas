@@ -238,6 +238,77 @@ class Searcher:
             "fwd_mdd_pct": round(mdd * 100, 2),
         }
 
+    # ---------- 全市场横向扫描 ----------
+    def scan(self, code: str, i1: int, L: int, top: int = 15) -> list[dict]:
+        """全市场横向扫描：**所有股票截至同一天 i1** 的 L 窗口，和查询窗口比六维分。
+
+        和历史检索（search）不一样：这里只比"同一时点收尾"的窗口，回答的是
+        「截至这一天，全市场还有谁和它长得像」——不是历史类比，是横截面。
+        """
+        p = self.p
+        j0 = p.pos.get(code)
+        if j0 is None:
+            raise ValueError(f"面板里没有 {code}")
+        a = i1 - L + 1
+        if a < 0:
+            raise ValueError("窗口太靠前")
+        sl = slice(a, i1 + 1)
+        ok = self.valid[sl].all(axis=0).copy()
+        ok[j0] = False
+        N = self.N
+        dims = {}
+        for name in ("price", "vol", "kdj", "macd"):
+            zq = self._z(self.series[name][sl, j0].astype(np.float64))
+            if zq is None:
+                dims[name] = np.zeros(N, dtype=np.float32)
+                continue
+            y, _ = zq
+            M = self.series[name][sl].astype(np.float64)
+            mu = M.mean(axis=0)
+            sd = M.std(axis=0)
+            with np.errstate(divide="ignore", invalid="ignore"):
+                Z = (M - mu) / np.where(sd > 1e-12, sd, 1.0)
+            s = (Z * y[:, None]).mean(axis=0)
+            s = np.where(sd > 1e-12, s, 0.0)
+            dims[name] = np.clip(s, 0.0, 1.0).astype(np.float32)
+        # 振幅：窗口内 |ΔlogC| 均值之比
+        q_abs = float(np.abs(np.diff(self.logC[sl, j0])).mean())
+        M_abs = np.abs(np.diff(self.logC[sl], axis=0)).mean(axis=0)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            s_amp = np.exp(-np.abs(np.log(np.where(M_abs > 0, M_abs / max(q_abs, 1e-12), 1e-9))))
+        dims["amp"] = np.clip(np.nan_to_num(s_amp, nan=0.0), 0.0, 1.0).astype(np.float32)
+        # 大盘：所有候选共享同一条窗口 → 恒为 1（对排序无影响，只抬总分）
+        mkt_s = 1.0
+
+        total = (config.WEIGHTS["price"] * dims["price"]
+                 + config.WEIGHTS["vol"] * dims["vol"]
+                 + config.WEIGHTS["amp"] * dims["amp"]
+                 + config.WEIGHTS["kdj"] * dims["kdj"]
+                 + config.WEIGHTS["macd"] * dims["macd"]
+                 + config.WEIGHTS["mkt"] * mkt_s).astype(np.float32)
+        ok &= (dims["price"] >= config.PRICE_GATE)
+        idx = np.where(ok)[0]
+        if idx.size == 0:
+            return []
+        idx = idx[np.argsort(-total[idx])][:top]
+        out = []
+        for j in idx:
+            chg = float(np.expm1(self.logC[i1, j] - self.logC[a, j])) * 100
+            out.append({
+                "code": p.codes[j], "name": p.names[j],
+                "score": round(float(total[j]), 4),
+                "dims": {"price": round(float(dims["price"][j]), 3),
+                         "vol": round(float(dims["vol"][j]), 3),
+                         "amp": round(float(dims["amp"][j]), 3),
+                         "kdj": round(float(dims["kdj"][j]), 3),
+                         "macd": round(float(dims["macd"][j]), 3),
+                         "mkt": 1.0},
+                "chg_pct": round(chg, 1),
+                "window": L,
+                "end": p.dates[i1],
+            })
+        return out
+
 
 @lru_cache(maxsize=3)
 def searcher(period: str) -> Searcher:

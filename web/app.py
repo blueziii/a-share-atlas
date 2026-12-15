@@ -36,7 +36,8 @@ app = Flask(__name__, static_folder=os.path.join(HERE, "static"), static_url_pat
 
 import threading  # noqa: E402
 
-UPD = {"running": False, "ok": None, "msg": "", "changed": None, "code": None}
+UPD = {"running": False, "ok": None, "msg": "", "changed": None, "code": None,
+       "mode": None, "percent": None, "detail": ""}
 _UPD_LOCK = threading.Lock()
 
 
@@ -148,6 +149,10 @@ def api_analog():
         out["risk"] = rk
         out["mtf"] = mt
         out["industry"] = ind
+        try:
+            out["scan"] = searcher(period).scan(code, i1, L, top=15)
+        except Exception:
+            out["scan"] = []
         out["i0"], out["i1"], out["L"], out["H"] = i0, i1, L, H
         return jsonify(out)
     except Exception as e:  # noqa: BLE001
@@ -214,7 +219,8 @@ def api_update():
     with _UPD_LOCK:
         if UPD["running"]:
             return jsonify({"error": "已经在核对中"}), 409
-        UPD.update(running=True, ok=None, msg="正在核对…", changed=None, code=code)
+        UPD.update(running=True, ok=None, msg="正在核对…", changed=None, code=code,
+                   mode="one", percent=None, detail="")
 
     def work():
         try:
@@ -237,6 +243,43 @@ def api_update():
 
     threading.Thread(target=work, daemon=True).start()
     return jsonify({"started": True, "code": code})
+
+
+@app.post("/api/update_all")
+def api_update_all():
+    """更新全市场数据（后台线程，约 4 分钟）：重抓全部日线 → 重建面板 → 清缓存。"""
+    with _UPD_LOCK:
+        if UPD["running"]:
+            return jsonify({"error": "已经在更新中"}), 409
+        UPD.update(running=True, ok=None, msg="正在更新全市场…", changed=None, code=None,
+                   mode="all", percent=0, detail="")
+
+    def work():
+        try:
+            from ssim import update as update_mod
+
+            def cb(i, n, ok, fail, secs):
+                UPD["percent"] = round(i / max(1, n) * 100, 1)
+                UPD["detail"] = f"{i}/{n} 只（ok={ok} fail={fail}，{secs:.0f}s）"
+
+            res = update_mod.fetch_all(progress=cb)
+            UPD["detail"] = "重建面板…"
+            panel_mod.build_all(verbose=False)
+            panel_mod.load.cache_clear()
+            risk_mod._lc_sigma.cache_clear()
+            searcher.cache_clear()
+            UPD["changed"] = True
+            UPD["ok"] = True
+            UPD["msg"] = ("全市场更新完成：ok=%d fail=%d，%s 秒" %
+                          (res["ok"], res["fail"], res["secs"]))
+        except Exception as e:  # noqa: BLE001
+            UPD["ok"] = False
+            UPD["msg"] = "全市场更新失败：%s" % e
+        finally:
+            UPD["running"] = False
+
+    threading.Thread(target=work, daemon=True).start()
+    return jsonify({"started": True})
 
 
 @app.get("/api/update/status")

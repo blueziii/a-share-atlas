@@ -14,7 +14,7 @@ import threading
 import numpy as np
 
 from . import config
-from .fetch import adjust, sina_kline, sina_qfq
+from .fetch import adjust, fetch_universe, sina_kline, sina_qfq
 
 RAW_PKL = config.RAW / "daily.pkl"
 _LOCK = threading.Lock()
@@ -70,3 +70,53 @@ def fetch_and_update(code: str, rebuild: bool = True) -> dict:
         return {"code": code, "changed": bool(changed), "n_new": int(n_new),
                 "last": "%d-%02d-%02d" % (new["d"][-1] // 10000, new["d"][-1] // 100 % 100,
                                           new["d"][-1] % 100)}
+
+
+def _fetch_raw(sym: str):
+    """抓一只（给全量抓取用）：失败返回 None，不抛。"""
+    try:
+        rows = sina_kline(sym, scale=240, datalen=2000)
+        if not rows:
+            return None
+        rows = adjust(rows, sina_qfq(sym))
+        rows = [r for r in rows if r[0] >= config.START_DATE]
+        if len(rows) < 30:
+            return None
+        d = np.array([int(r[0].replace("-", "")) for r in rows], dtype=np.int32)
+        v = np.array([[r[1], r[2], r[3], r[4], r[5]] for r in rows], dtype=np.float32)
+        return {"d": d, "v": v}
+    except Exception:
+        return None
+
+
+def fetch_all(limit: int | None = None, progress=None, workers: int = 8) -> dict:
+    """抓全市场（股票清单 + 每只日线/复权）→ 写 data/raw/daily.pkl + data/universe.json。"""
+    import json
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    t0 = time.time()
+    uni = fetch_universe()
+    if limit:
+        uni = uni[:limit]
+    if not uni:
+        raise RuntimeError("股票清单抓取失败")
+    if not limit:
+        (config.DATA / "universe.json").write_text(json.dumps(uni, ensure_ascii=False),
+                                                   encoding="utf-8")
+    out, fail = {}, []
+    syms = [u["code"] for u in uni]
+    with ThreadPoolExecutor(workers) as ex:
+        for i, (sym, r) in enumerate(zip(syms, ex.map(_fetch_raw, syms)), 1):
+            if r is not None:
+                out[sym] = r
+            else:
+                fail.append(sym)
+            if progress and i % 200 == 0:
+                progress(i, len(uni), len(out), len(fail), time.time() - t0)
+    if not limit:          # `--limit` 只是试跑连通性：别拿 3 只把 208MB 的全库盖掉
+        _save(out)
+    if progress:
+        progress(len(uni), len(uni), len(out), len(fail), time.time() - t0)
+    return {"total": len(uni), "ok": len(out), "fail": len(fail),
+            "secs": round(time.time() - t0, 1), "fail_examples": fail[:5]}
