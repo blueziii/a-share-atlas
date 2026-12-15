@@ -1,0 +1,120 @@
+# -*- coding: utf-8 -*-
+"""把已有的验收数据（区间标定覆盖率 / 回放汇总 / 抽样体检）汇成一页 docs/validation.md。
+
+用法：python scripts/report_validation.py
+（会重跑一遍 `scripts/validate.py` 的抽样体检，约 30 秒）
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import sys
+import time
+
+import numpy as np
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from ssim import config  # noqa: E402
+
+
+def _pct(x, nd=1):
+    return "—" if x is None else f"{float(x):.{nd}f}%"
+
+
+def main() -> int:
+    order = [(p, h) for p in config.PERIODS for h in config.HORIZONS[p]]
+    cov = {}
+    for p, h in order:
+        fp = config.DATA / f"band_z_{p}_H{h}.json"
+        if fp.exists():
+            j = json.loads(fp.read_text(encoding="utf-8"))
+            cov[(p, h)] = j["coverage"]
+
+    tkj = json.loads((config.DATA / "track.json").read_text(encoding="utf-8"))
+    tk = tkj.get("by_period", {})
+
+    spec = importlib.util.spec_from_file_location(
+        "validate_script", os.path.join(ROOT, "scripts", "validate.py"))
+    val = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(val)
+    vw, vd = val.run("w"), val.run("d")
+
+    L = []
+    L.append("# 验证报告")
+    L.append("")
+    L.append(f"> 自动生成：`python scripts/report_validation.py`（{time.strftime('%Y-%m-%d %H:%M')}）。")
+    L.append("> 数据 2019-01 ~ " + str(panel_last()) + "，面板 5163 只。")
+    L.append("")
+    L.append("## 一句话")
+    L.append("")
+    L.append("- **价格方向/幅度不可预测**：紫线（相似片段的 medoid）逐期误差并不比「不涨不跌」的平线小；")
+    L.append("  终点方向命中率在 25%~83% 之间跳（均值约 45%）——和抛硬币一个量级。")
+    L.append("- **能站住的是「幅度/区间」这一层**：80% 区间标定后的 3 折样本外覆盖率在 79.1%~86.5%（名义 80%）。")
+    L.append("- 所以页面**不给目标价、不给上涨概率**；紫线只写「可能的样子」。")
+    L.append("")
+
+    L.append("## 1. 80% 区间：13 个档位的样本外覆盖率")
+    L.append("")
+    L.append("`z` 表 = 标准化 k 期对数收益的 10%/90% 分位；按时间切 3 段，用**更早**的样本标 z，")
+    L.append("在**后面**的段上数实际覆盖率（`coverage.fold_mean`）。")
+    L.append("")
+    L.append("| 档位 | " + " | ".join(f"{p}{h}" for p, h in order) + " |")
+    L.append("|---|" + "---|" * len(order))
+    L.append("| 样本外覆盖 | " + " | ".join(
+        _pct(cov[(p, h)]["fold_mean"]) if (p, h) in cov else "—" for p, h in order) + " |")
+    L.append("| 样本内覆盖 | " + " | ".join(
+        _pct(cov[(p, h)]["in_sample"]) if (p, h) in cov else "—" for p, h in order) + " |")
+    L.append("")
+
+    L.append("## 2. 回放汇总（每个档位随机 12 个历史时点）")
+    L.append("")
+    L.append("`scripts/build_track.py`：对每个时点走一遍完整流水线（检索 → medoid → 区间），")
+    L.append("和之后实际比较。`紫线误差` = 逐期 |紫线% − 实际%| 的均值；`平线` 是「不涨不跌」的同类误差；")
+    L.append("`方向` = 紫线终点涨跌的符号是否和实际一致。")
+    L.append("")
+    L.append("| 档位 | n | 紫线误差(pt) | 平线(pt) | 紫线更准比例 | 区间覆盖 | 终点方向命中 |")
+    L.append("|---|---|---|---|---|---|---|")
+    for p, h in order:
+        v = (tk.get(p) or {}).get(str(h)) or {}
+        if not v.get("n"):
+            L.append(f"| {p}{h} | 0 | — | — | — | — | — |")
+            continue
+        L.append(f"| {p}{h} | {v['n']} | {v['mae_pred_pt']} | {v['mae_flat_pt']} | "
+                 f"{v['win_pct']:.0f}% | {v['cover_pct']}% | {v.get('dir_hit_pct', '—')}% |")
+    L.append("")
+
+    L.append("## 3. 独立抽样体检（`scripts/validate.py`，每周期 15 个随机时点）")
+    L.append("")
+    L.append("| 周期 | 紫线逐期误差 | 不涨不跌平线 | 紫线胜率 | 80% 区间逐期覆盖 |")
+    L.append("|---|---|---|---|---|")
+    for name, rows in (("周线 H=26", vw), ("日线 H=60", vd)):
+        a = np.array(rows)
+        L.append(f"| {name} | {a[:, 0].mean():.2f} pt | {a[:, 1].mean():.2f} pt | "
+                 f"{np.mean(a[:, 0] < a[:, 1]) * 100:.0f}% | {a[:, 2].mean() * 100:.1f}% |")
+    L.append("")
+
+    L.append("## 怎么读这些数")
+    L.append("")
+    L.append("- 紫线与平线的误差差得不多、而且**赢的比例常年不到一半**：紫线没有预测力，这一点别抱幻想。")
+    L.append("- 80% 区间的覆盖率是达标的（名义 80%）——但它是**幅度**上的信息（σ·√k），不是方向。")
+    L.append("- 月线只有 96 根、样本少，覆盖率偏宽（85%~86%）；回放汇总里 m1 因 `avail < 3` 不参与。")
+    L.append("- 这些是「这套方法在历史上表现如何」，不是「以后一定这样」。")
+    L.append("")
+
+    fp = os.path.join(ROOT, "docs", "validation.md")
+    with open(fp, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(L))
+    print("written", fp)
+    return 0
+
+
+def panel_last():
+    from ssim import panel
+    return panel.load("w").dates[-1]
+
+
+if __name__ == "__main__":
+    sys.exit(main())

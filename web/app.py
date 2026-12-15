@@ -287,5 +287,42 @@ def api_update_status():
     return jsonify(dict(UPD))
 
 
+@app.get("/api/health")
+def api_health():
+    """数据/标定自检：一眼看数据到哪天、面板多大、标定和汇总在不在。"""
+    out = {"ok": True, "last": None, "T": 0, "N": 0,
+           "band_z": 0, "track": False, "industry": False}
+    try:
+        p = panel_mod.load("w")
+        out.update(last=p.dates[-1], T=p.T, N=p.N)
+    except Exception as e:  # noqa: BLE001
+        out["ok"] = False
+        out["error"] = str(e)
+    out["band_z"] = len(list(config.DATA.glob("band_z_*.json")))
+    out["track"] = (config.DATA / "track.json").exists()
+    out["industry"] = (config.DATA / "industry.json").exists()
+    try:
+        out["panel_mtime"] = time.strftime(
+            "%Y-%m-%d %H:%M",
+            time.localtime((config.PANELS / "panel_w.npz").stat().st_mtime))
+    except OSError:
+        pass
+    return jsonify(out)
+
+
+def _warm():
+    """启动预热：把面板 / 检索器 / 标定都在后台加载好，首个请求就不用等。"""
+    try:
+        for per in config.PERIODS:
+            panel_mod.load(per)
+            searcher(per)
+        for per in config.PERIODS:
+            for H in config.HORIZONS[per]:
+                path_mod.z_table(per, H)
+    except Exception:
+        pass
+
+
 if __name__ == "__main__":
+    threading.Thread(target=_warm, daemon=True).start()
     app.run(host="127.0.0.1", port=8600, threaded=True)

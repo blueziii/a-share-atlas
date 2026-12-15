@@ -24,8 +24,9 @@ python web/app.py                  # 启动：http://127.0.0.1:8600/
 自检：
 
 ```bash
-python tests/run_tests.py          # 27 项回归测试（不联网）
+python tests/run_tests.py          # 34 项回归测试（不联网，含 HTTP 接口冒烟）
 python scripts/validate.py         # 样本外体检（紫线 vs 平线 / 区间实际覆盖）
+python scripts/report_validation.py  # 汇总成 docs/validation.md（约 30 秒）
 python scripts/fetch_one.py 300979 # 只核对这一只的最新日线（有新 K 线才写回 + 重建面板）
 ```
 
@@ -112,11 +113,13 @@ scripts/
   build_track.py   误差追踪 → data/track.json
   fetch_one.py     只核对一只股票的最新日线
   validate.py      样本外体检
+  report_validation.py 验收数据 → docs/validation.md
 web/
   app.py           Flask 服务（:8600）
   static/          index.html · app.js · app.css（无外部依赖）
-tests/             run_tests.py + 27 项测试
+tests/             run_tests.py + 34 项测试（含 test_api.py：flask test_client 打各接口）
 docs/method.md     方法说明
+docs/validation.md 验证报告（自动生成：区间覆盖 / 回放汇总 / 抽样体检）
 ```
 
 ## 接口
@@ -131,6 +134,7 @@ docs/method.md     方法说明
 | `GET /api/track?period=w&H=26` | 该档位过去 12 次回放的平均（误差追踪） |
 | `POST /api/update?code=sz300979` | 核对这只股票的最新日线（后台线程，状态看 `/api/update/status`） |
 | `POST /api/update_all` | 更新全市场（重抓 5000+ 只 → 重建面板，约 4 分钟；状态同上） |
+| `GET /api/health` | 数据/标定自检（最后日期、面板大小、标定与汇总在不在） |
 
 ## 不做什么
 
