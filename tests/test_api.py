@@ -27,6 +27,13 @@ def test_index():
     assert "/app.js?v=" in txt and "__BUILD__" not in txt
 
 
+def test_about():
+    r = _c().get("/about")
+    assert r.status_code == 200
+    txt = r.get_data(as_text=True)
+    assert "方法与验证" in txt and "<table>" in txt and "波动（幅度）有预测力" in txt
+
+
 def test_stocks_and_overview():
     j = _c().get("/api/stocks?period=w").get_json()
     assert len(j["stocks"]) > 4000

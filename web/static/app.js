@@ -13,6 +13,9 @@ let PICKER_GEOM = null, dragging = false, dragFrom = 0;
 let CHART_INFO = null;
 let URLQ = new URLSearchParams(location.search);
 let APPLY_URL = true;
+let LS = {};
+try { LS = JSON.parse(localStorage.getItem('ssim_last') || '{}') || {}; } catch (e) { LS = {}; }
+let PENDING_SEL = null;
 
 function syncUrl() {
   if (!CUR || !OV) return;
@@ -24,6 +27,9 @@ function syncUrl() {
     u.searchParams.set('i1', SEL.i1);
     u.searchParams.set('H', H);
     history.replaceState(null, '', u.toString());
+    try {
+      localStorage.setItem('ssim_last', JSON.stringify({code: CUR.code, period: PERIOD, H: H}));
+    } catch (e2) {}
   } catch (e) {}
 }
 
@@ -105,7 +111,8 @@ async function loadOverview() {
   OV = d;
   $('#cur').textContent = `${d.name} ${d.code.slice(2)}　${d.dates[0]} ~ ${d.dates[d.T - 1]}`;
   let H0 = d.defaultH;
-  if (APPLY_URL && URLQ.get('H') && d.horizons.indexOf(+URLQ.get('H')) >= 0) H0 = +URLQ.get('H');
+  const qh = URLQ.get('H') || (LS && LS.H);
+  if (APPLY_URL && qh && d.horizons.indexOf(+qh) >= 0) H0 = +qh;
   $('#hsel').innerHTML = d.horizons
     .map(h => `<option value="${h}"${h === H0 ? ' selected' : ''}>${h} ${d.unit}</option>`).join('');
   H = H0;
@@ -116,6 +123,11 @@ async function loadOverview() {
     if (Number.isInteger(a) && Number.isInteger(b) && a >= 0 && b < d.T && b - a + 1 >= 5) {
       SEL = {i0: a, i1: b};
     }
+  }
+  if (PENDING_SEL) {
+    const a = PENDING_SEL.i0, b = PENDING_SEL.i1;
+    PENDING_SEL = null;
+    if (a >= 0 && b < d.T && b > a && b - a + 1 >= 5) SEL = {i0: a, i1: b};
   }
   APPLY_URL = false;
   syncUrl();
@@ -243,7 +255,7 @@ function renderResult() {
   const endDay = d.dates[SEL.i1];
 
   const cases = (a.matches || []).map(m => `
-    <div class="case">
+    <div class="case pick" data-code="${m.code}" data-i0="${m.t_start}" data-i1="${m.t}" title="点开这只股票在当时的走势">
       <div class="cname">${esc(m.name)}<span>${m.code.slice(2)}</span></div>
       <div class="cdate">${m.start} ~ ${m.end}</div>
       <div class="cscore">相似度 ${Number(m.score).toFixed(2)}</div>
@@ -356,6 +368,16 @@ function renderResult() {
   loadReplay();
   const csvb = document.getElementById('csvbtn');
   if (csvb) csvb.onclick = exportCsv;
+  document.querySelectorAll('#result .case.pick').forEach(el => {
+    el.style.cursor = 'pointer';
+    el.onclick = () => {
+      const s = STOCKS.find(x => x.code === el.dataset.code);
+      if (!s) return;
+      PENDING_SEL = {i0: +el.dataset.i0, i1: +el.dataset.i1};
+      CUR = s; $('#q').value = s.name + ' ' + s.code.slice(2);
+      loadOverview();
+    };
+  });
   document.querySelectorAll('#result .case.scan').forEach(el => {
     el.style.cursor = 'pointer';
     el.onclick = () => {
@@ -701,16 +723,24 @@ if (_updall) _updall.addEventListener('click', async () => {
 /* ---------------- 启动 ---------------- */
 (async function init() {
   try {
-    if (URLQ.get('period') && ['d', 'w', 'm'].indexOf(URLQ.get('period')) >= 0) {
-      PERIOD = URLQ.get('period');
+    const wp = URLQ.get('period') || (LS && LS.period);
+    if (wp && ['d', 'w', 'm'].indexOf(wp) >= 0) {
+      PERIOD = wp;
       [...$('#segP').children].forEach(x => x.classList.toggle('on', x.dataset.v === PERIOD));
     }
     await loadStocks();
-    const want = URLQ.get('code');
+    const want = URLQ.get('code') || (LS && LS.code);
     CUR = (want && STOCKS.find(s => s.code === want))
       || STOCKS.find(s => s.code === 'sz300979') || STOCKS[0];
     $('#q').value = CUR.name + ' ' + CUR.code.slice(2);
     await loadOverview();
+    try {
+      const h = await jget('/api/health');
+      const fi = document.getElementById('footinfo');
+      if (fi && h.ok) {
+        fi.textContent = `　·　周线面板 ${h.T} 根 × ${h.N} 只 · 区间标定 ${h.band_z} 档`;
+      }
+    } catch (e2) {}
   } catch (e) {
     $('#result').innerHTML = `<div class="err">${esc(e.message)}</div>`;
   }

@@ -82,11 +82,40 @@ def index():
 @app.after_request
 def _no_cache(resp):
     p = request.path
-    if p.startswith("/api/") or p == "/" or p.endswith((".js", ".css", ".html")):
+    if p.startswith("/api/") or p in ("/", "/about") or p.endswith((".js", ".css", ".html")):
         resp.headers["Cache-Control"] = "no-store, max-age=0, must-revalidate"
         resp.headers["Pragma"] = "no-cache"
         resp.headers.pop("ETag", None)
     return resp
+
+
+@app.get("/about")
+def about():
+    """方法与验证：把 docs/method.md + docs/validation.md 渲染成一页。"""
+    if HERE not in sys.path:
+        sys.path.insert(0, HERE)
+    from docview import md_to_html
+
+    def _doc(name):
+        fp = os.path.join(ROOT, "docs", name)
+        try:
+            with open(fp, encoding="utf-8") as fh:
+                return md_to_html(fh.read())
+        except OSError:
+            return "<p>（docs/%s 缺失）</p>" % name
+
+    page = ("<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'>"
+            "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+            "<title>方法与验证 · 形态比对</title>"
+            "<link rel='stylesheet' href='/app.css'></head><body>"
+            "<div class='doc'><p><a href='/'>&larr; 回到页面</a></p>"
+            "<h1>方法与验证</h1>"
+            "<p style='color:#7c7668;font-size:13px'>两页文档合并渲染：方法（怎么算） + 验证（准不准）。"
+            "内容来自 <code>docs/method.md</code> 与 <code>docs/validation.md</code>。</p>"
+            + _doc("method.md") + "<hr>" + _doc("validation.md") + "</div></body></html>")
+    r = make_response(page)
+    r.headers["Content-Type"] = "text/html; charset=utf-8"
+    return r
 
 
 @app.get("/api/stocks")
