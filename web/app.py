@@ -1,0 +1,160 @@
+# -*- coding: utf-8 -*-
+"""形态比对 · Web 服务（Flask）。
+
+跑：python web/app.py   →  http://127.0.0.1:8600/
+
+接口：
+  GET /                  页面
+  GET /api/stocks        股票清单（当前周期）
+  GET /api/overview      一只股票的全历史（画选区间图用）
+  GET /api/analog        形态相似检索 + 风险参考
+  GET /api/trend         紫线 + 80% 区间带
+"""
+from __future__ import annotations
+
+import os
+import sys
+import time
+
+import numpy as np
+from flask import Flask, jsonify, make_response, request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from ssim import config, path as path_mod, risk as risk_mod  # noqa: E402
+from ssim import panel as panel_mod  # noqa: E402
+from ssim.analog import searcher  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+app = Flask(__name__, static_folder=os.path.join(HERE, "static"), static_url_path="")
+
+
+def _period() -> str:
+    p = (request.args.get("period") or "w").strip()
+    if p not in config.PERIODS:
+        raise ValueError("period 只能是 d / w / m")
+    return p
+
+
+def _num(v: float, nd: int = 2):
+    try:
+        f = float(v)
+    except Exception:
+        return None
+    return round(f, nd) if np.isfinite(f) else None
+
+
+@app.get("/")
+def index():
+    fp = os.path.join(HERE, "static", "index.html")
+    with open(fp, encoding="utf-8") as fh:
+        html = fh.read()
+
+    def vt(name):
+        try:
+            return int(os.path.getmtime(os.path.join(HERE, "static", name)))
+        except OSError:
+            return 0
+
+    v_js, v_css = vt("app.js"), vt("app.css")
+    stamp = time.strftime("%m-%d %H:%M", time.localtime(max(v_js, v_css)))
+    html = html.replace('href="/app.css"', 'href="/app.css?v=%d"' % v_css)
+    html = html.replace('src="/app.js"', 'src="/app.js?v=%d"' % v_js)
+    html = html.replace("__BUILD__", "构建 %s" % stamp)
+    r = make_response(html)
+    r.headers["Content-Type"] = "text/html; charset=utf-8"
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+@app.after_request
+def _no_cache(resp):
+    p = request.path
+    if p.startswith("/api/") or p == "/" or p.endswith((".js", ".css", ".html")):
+        resp.headers["Cache-Control"] = "no-store, max-age=0, must-revalidate"
+        resp.headers["Pragma"] = "no-cache"
+        resp.headers.pop("ETag", None)
+    return resp
+
+
+@app.get("/api/stocks")
+def api_stocks():
+    try:
+        period = _period()
+        p = panel_mod.load(period)
+        return jsonify({"period": period, "last": p.dates[-1],
+                        "stocks": [{"code": c, "name": n} for c, n in zip(p.codes, p.names)]})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 400
+
+
+@app.get("/api/overview")
+def api_overview():
+    try:
+        period = _period()
+        code = (request.args.get("code") or "").strip()
+        p = panel_mod.load(period)
+        j = p.pos.get(code)
+        if j is None:
+            return jsonify({"error": "没有这只股票：%s" % code}), 404
+
+        def col(a):
+            return [_num(v) for v in a[:, j]]
+
+        return jsonify({
+            "period": period, "unit": config.UNIT[period],
+            "period_cn": config.PERIOD_CN[period],
+            "code": code, "name": p.names[j],
+            "dates": p.dates, "o": col(p.O), "h": col(p.H), "l": col(p.L),
+            "c": col(p.C), "v": col(p.V),
+            "T": p.T, "last": p.dates[-1],
+            "defaultL": config.DEFAULT_L[period],
+            "defaultH": config.DEFAULT_H[period],
+            "horizons": config.HORIZONS[period],
+            "price": _num(p.C[-1, j]),
+        })
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 400
+
+
+@app.get("/api/analog")
+def api_analog():
+    try:
+        period = _period()
+        code = (request.args.get("code") or "").strip()
+        i0 = int(request.args.get("i0", "0"))
+        i1 = int(request.args.get("i1", "0"))
+        H = int(request.args.get("H") or config.DEFAULT_H[period])
+        L = i1 - i0 + 1
+        if L < 5:
+            raise ValueError("区间至少要 5 根")
+        sr = searcher(period).search(code, i1, L, H, top=10)
+        rk = risk_mod.risk(period, code, i1, H)
+        out = dict(sr)
+        out.pop("kept", None)
+        out["risk"] = rk
+        out["i0"], out["i1"], out["L"], out["H"] = i0, i1, L, H
+        return jsonify(out)
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 400
+
+
+@app.get("/api/trend")
+def api_trend():
+    try:
+        period = _period()
+        code = (request.args.get("code") or "").strip()
+        i1 = int(request.args.get("i1", "0"))
+        L = int(request.args.get("L", "0"))
+        H = int(request.args.get("H") or config.DEFAULT_H[period])
+        b = path_mod.band(period, code, i1, H)
+        pa = path_mod.path(period, code, i1, L, H)
+        return jsonify({"band": b, "path": pa})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 400
+
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=8600, threaded=True)

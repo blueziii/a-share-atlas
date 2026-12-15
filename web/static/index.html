@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>形态比对 · A 股历史相似行情与风险参考</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <span class="logo">形</span>
+      <div>
+        <h1>形态比对</h1>
+        <p>A 股历史相似行情与风险参考</p>
+      </div>
+    </div>
+    <div class="meta">
+      <span>数据截至 <b id="lastDate">—</b></span>
+      <span class="build" id="build" title="前端文件版本">__BUILD__</span>
+    </div>
+  </div>
+</header>
+
+<div class="bar">
+  <div class="wrap">
+    <div class="search">
+      <input id="q" placeholder="输入代码或名称，如 300979" autocomplete="off">
+      <ul id="sug"></ul>
+    </div>
+    <div class="seg" id="segP">
+      <button type="button" data-v="d">日线</button>
+      <button type="button" data-v="w" class="on">周线</button>
+      <button type="button" data-v="m">月线</button>
+    </div>
+    <label class="hsel">看未来 <select id="hsel"></select></label>
+    <span class="cur" id="cur">—</span>
+  </div>
+</div>
+
+<main class="wrap">
+  <section class="card">
+    <div class="cardhd">
+      <span class="no">01</span><h2>选一段走势来比</h2>
+      <span class="hint" id="selInfo"></span>
+    </div>
+    <div id="picker"></div>
+  </section>
+
+  <section class="card" id="result">
+    <div class="idle">在上图拖动选一段走势，自动出结果</div>
+  </section>
+</main>
+
+<footer class="foot">
+  只作研究参考 · 不预测股价 · 不给目标价、不给上涨概率
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>

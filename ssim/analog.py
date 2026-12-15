@@ -1,0 +1,244 @@
+# -*- coding: utf-8 -*-
+"""形态相似检索：在「截至查询日的历史」里找与当前区间形态最像的片段。
+
+全因果口径（不使用查询日之后的数据）：
+  · 候选窗口：任意股票、长度 L；窗口末下标 t 满足 L-1 ≤ t ≤ i1 - H。
+    —— 窗口本身在查询日之前，且"后来怎么走"（H 期）也已经走完、是历史。
+  · 六维打分（每维 0~1，按 config.WEIGHTS 加权）：
+      price  收盘价对数路径的 Pearson 相关（形状，不看幅度）
+      vol    成交量的对数、相关
+      amp    窗口内 |对数收益| 均值的比值  exp(-|ln(amp_c / amp_q)|)
+      kdj    KDJ(9,3,3) 的 J 值 相关
+      macd   (DIF-DEA)/收盘 相关
+      mkt    大盘（等权全市场指数）对数路径 相关
+  · 只保留 price ≥ PRICE_GATE 的候选（形态不像的不要）。
+  · 去重：同股票、窗口重叠（|t-t'| < L）的只留分最高的一条；
+    与查询窗口本身重叠的同股票窗口也排除（那是它自己）。
+"""
+from __future__ import annotations
+
+from functools import lru_cache
+
+import numpy as np
+
+from . import config
+from .panel import Panel, load as load_panel
+
+
+def _cum(a: np.ndarray) -> np.ndarray:
+    """前缀和（前面补一行 0）：P[i] = sum(a[0..i-1])。"""
+    P = np.zeros((a.shape[0] + 1, a.shape[1]), dtype=np.float64)
+    np.cumsum(a, axis=0, dtype=np.float64, out=P[1:])
+    return P
+
+
+class Searcher:
+    """一个周期的检索器（前缀和、频域变换缓存；第一次用的时候建）。"""
+
+    def __init__(self, period: str):
+        self.period = period
+        p = load_panel(period)
+        self.p: Panel = p
+        self.T, self.N = p.T, p.N
+        f = np.load(config.PANELS / f"feat_{period}.npz", allow_pickle=False)
+        self.ch = {k: f[k].astype(np.float32) for k in ("vol", "kdj", "macd")}
+        with np.errstate(divide="ignore", invalid="ignore"):
+            self.logC = np.log(p.C).astype(np.float32)
+        self.valid = np.isfinite(p.C)
+        self.cum_valid = _cum(self.valid.astype(np.float32)).astype(np.int32)
+        self.logmkt = np.log(np.asarray(p.mkt, dtype=np.float64)).astype(np.float64)
+
+        # 各通道 → 前缀和（corr 要用 Σx、Σx²）
+        self.series = {
+            "price": np.where(self.valid, self.logC, 0.0).astype(np.float64),
+            "vol": self.ch["vol"].astype(np.float64),
+            "kdj": self.ch["kdj"].astype(np.float64),
+            "macd": self.ch["macd"].astype(np.float64),
+        }
+        self.S1 = {k: _cum(v) for k, v in self.series.items()}
+        self.S2 = {k: _cum(v * v) for k, v in self.series.items()}
+
+        # 振幅：|ΔlogC| 的前缀和（第 0 行 = 0）
+        d = np.diff(self.logC, axis=0, prepend=self.logC[:1]).astype(np.float64)
+        # NaN 必须先清掉：cumsum 里一个 NaN 会把这一列后面的前缀和全部污染
+        self.absr = np.where(np.isfinite(d), np.abs(d), 0.0)
+        self.absr_cum = _cum(self.absr)
+
+        # 大盘 1 列（塞进同样的矩阵公式里）
+        self.mkt_series = self.logmkt.reshape(-1, 1)
+        self.mkt_S1 = _cum(self.mkt_series)
+        self.mkt_S2 = _cum(self.mkt_series * self.mkt_series)
+
+        self._fft_cache: dict[tuple[str, int], np.ndarray] = {}
+
+    # ---------- 基础件 ----------
+    def _sliding_dot(self, name: str, y: np.ndarray, x1d: bool = False) -> np.ndarray:
+        """对每个窗口末 t（L-1..T-1）算 Σ_k x[t-L+1+k]·y[k]。y 已 z 标准化。"""
+        if x1d:
+            x = self.mkt_series
+        else:
+            x = self.series[name]
+        T = self.T
+        L = len(y)
+        n = 1
+        while n < T + L:
+            n <<= 1
+        key = (name if not x1d else "_mkt", n)
+        Xf = self._fft_cache.get(key)
+        if Xf is None:
+            Xf = np.fft.rfft(x, n=n, axis=0)
+            self._fft_cache[key] = Xf
+        yf = np.fft.rfft(y[::-1], n=n)
+        out = np.fft.irfft(Xf * yf[:, None], n=n, axis=0)[L - 1:T]
+        return out
+
+    @staticmethod
+    def _z(v: np.ndarray):
+        m = float(np.mean(v))
+        s = float(np.std(v))
+        if not np.isfinite(s) or s < 1e-12:
+            return None
+        y = ((v - m) / s).astype(np.float64)
+        # 返回 y 和 Σy²（= 窗口长度 L）：后面算相关系数分母要用
+        return y, float(np.sum(y * y))
+
+    # ---------- 检索 ----------
+    def search(self, code: str, i1: int, L: int, H: int, pool: int = 4000, top: int = 12):
+        p = self.p
+        j0 = p.pos.get(code)
+        if j0 is None:
+            raise ValueError(f"面板里没有 {code}")
+        T, N = self.T, self.N
+        if i1 is None or not (0 <= i1 < T):
+            raise ValueError("as_of 越界")
+        if i1 - L + 1 < 0:
+            raise ValueError("查询区间太靠前（长度超过可用历史）")
+        if i1 - H < L - 1:
+            raise ValueError("可用历史不够：查询日之前没有完整的「窗口+H 期」可参考")
+        if not np.all(self.valid[i1 - L + 1:i1 + 1, j0]):
+            raise ValueError("查询区间里有停牌/缺数据，换一段")
+
+        t_hi = i1 - H               # 候选窗口末的最大下标
+        t_lo = L - 1
+        off = t_lo
+        nt = t_hi - t_lo + 1
+
+        # ---- 查询向量逐维打分 ----
+        dims = {}
+        for name in self.series:
+            x = self.series[name][i1 - L + 1:i1 + 1, j0]
+            z = self._z(x)
+            if z is None:
+                dims[name] = np.zeros((nt, N), dtype=np.float32)
+                continue
+            y, ss = z
+            sd = self._sliding_dot(name, y)                  # (T-L+1, N)
+            S1 = self.S1[name][L:] - self.S1[name][:-L]
+            S2 = self.S2[name][L:] - self.S2[name][:-L]
+            den = np.sqrt(np.maximum(S2 - S1 * S1 / L, 0.0) * ss)
+            with np.errstate(divide="ignore", invalid="ignore"):
+                c = np.where(den > 1e-12, sd / np.where(den > 1e-12, den, 1.0), -1.0)
+            dims[name] = np.clip(c[:nt], 0.0, 1.0).astype(np.float32)
+
+        # ---- 大盘 ----
+        xm = self.mkt_series[i1 - L + 1:i1 + 1, 0]
+        zm = self._z(xm)
+        if zm is None:
+            dims["mkt"] = np.zeros((nt, 1), dtype=np.float32)
+        else:
+            ym, ssm = zm
+            sd = self._sliding_dot("_mkt", ym, x1d=True)
+            S1 = self.mkt_S1[L:] - self.mkt_S1[:-L]
+            S2 = self.mkt_S2[L:] - self.mkt_S2[:-L]
+            den = np.sqrt(np.maximum(S2 - S1 * S1 / L, 0.0) * ssm)
+            with np.errstate(divide="ignore", invalid="ignore"):
+                c = np.where(den > 1e-12, sd / np.where(den > 1e-12, den, 1.0), -1.0)
+            dims["mkt"] = np.clip(c[:nt], 0.0, 1.0).astype(np.float32)
+
+        # ---- 振幅（比值，不是相关）----
+        q_abs = self.absr_cum[i1 + 1, j0] - self.absr_cum[i1 - L + 2, j0]
+        amp_q = float(q_abs / max(1, L - 1))
+        if amp_q > 0:
+            c_abs = self.absr_cum[L:T + 1] - self.absr_cum[1:T - L + 2]   # 窗口末 L-1..T-1
+            amp_c = c_abs / max(1, L - 1)
+            with np.errstate(divide="ignore", invalid="ignore"):
+                s_amp = np.exp(-np.abs(np.log(np.where(amp_c > 0, amp_c / amp_q, 1e-9))))
+            dims["amp"] = np.clip(s_amp[:nt], 0.0, 1.0).astype(np.float32)
+        else:
+            dims["amp"] = np.zeros((nt, N), dtype=np.float32)
+
+        # ---- 加权总分 ----
+        total = np.zeros((nt, N), dtype=np.float32)
+        for k, w in config.WEIGHTS.items():
+            total += w * dims[k]
+
+        # ---- 掩码：窗口完整、形态过闸、因果上界 ----
+        t_idx = np.arange(t_lo, t_hi + 1)                   # 候选窗口末下标
+        cv_now = self.cum_valid[t_idx + 1] - self.cum_valid[t_idx + 1 - L]   # (nt, N)
+        ok = cv_now == L
+        ok &= (dims["price"] >= config.PRICE_GATE)
+        # 同股票、与查询窗口重叠的窗口剔掉（那是它自己）
+        overlap = t_idx > (i1 - L)
+        ok[overlap, j0] = False
+
+        n_cand = int(ok.sum())
+        if n_cand == 0:
+            return {"code": code, "name": p.names[j0], "L": L, "H": H, "i1": i1,
+                    "i0": i1 - L + 1, "matches": [], "n_cand": 0, "n_kept": 0}
+        flat = np.where(ok, total, -1.0).ravel()
+        kk = min(pool, flat.size)
+        idx = np.argpartition(-flat, kk - 1)[:kk]
+        idx = idx[flat[idx] > -0.5]
+        idx = idx[np.argsort(-flat[idx])]
+
+        # ---- 贪心去重（同股票、|t-t'|<L 只留一条）----
+        kept = []      # (score, t, j)
+        per_stock: dict[int, list[int]] = {}
+        for pidx in idx:
+            t = t_lo + int(pidx // N)
+            j = int(pidx % N)
+            s = float(flat[pidx])
+            if s < 0:
+                break
+            prev = per_stock.get(j, [])
+            if any(abs(t - q) < L for q in prev):
+                continue
+            per_stock.setdefault(j, []).append(t)
+            kept.append((s, t, j))
+            if len(kept) >= max(top, 30):
+                break
+
+        rows = []
+        for s, t, j in kept[:top]:
+            rows.append(self._match_row(t, j, s, dims, t_lo, L, H, i1))
+        return {"code": code, "name": p.names[j0], "L": L, "H": H, "i1": i1,
+                "i0": i1 - L + 1, "matches": rows, "n_cand": n_cand,
+                "n_kept": len(kept), "kept": kept}
+
+    def _match_row(self, t: int, j: int, score: float, dims: dict, t_lo: int,
+                   L: int, H: int, i1: int) -> dict:
+        p = self.p
+        r = t - t_lo
+        fwd = self.logC[t + 1:t + 1 + H, j] - self.logC[t, j]     # H 期对数收益路径
+        peak = float(np.max(fwd)) if fwd.size else 0.0
+        run = np.maximum.accumulate(np.concatenate([[0.0], fwd]))
+        mdd = float(np.min(fwd - run[1:])) if fwd.size else 0.0
+        return {
+            "code": p.codes[j],
+            "name": p.names[j],
+            "t": int(t),
+            "t_start": int(t - L + 1),
+            "start": p.dates[t - L + 1],
+            "end": p.dates[t],
+            "score": round(score, 4),
+            "dims": {k: round(float(dims[k][r, j if k != "mkt" else 0]), 3)
+                     for k in ("price", "vol", "amp", "kdj", "macd", "mkt")},
+            "fwd_ret_pct": round(float(fwd[-1]) * 100, 2) if fwd.size else None,
+            "fwd_peak_pct": round(peak * 100, 2),
+            "fwd_mdd_pct": round(mdd * 100, 2),
+        }
+
+
+@lru_cache(maxsize=3)
+def searcher(period: str) -> Searcher:
+    return Searcher(period)

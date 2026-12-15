@@ -1,0 +1,152 @@
+# -*- coding: utf-8 -*-
+"""把 `data/raw/daily.pkl` 整理成 日 / 周 / 月 三个面板（numpy 矩阵），外加等权全市场指数。
+
+面板（`data/panels/panel_<p>.npz`）：
+    dates  str   (T,)     该周期每根 K 线的日期（周/月取该段最后一个交易日）
+    codes  str   (N,)     sh600519 / sz300979 ...
+    names  str   (N,)
+    O,H,L,C,V  float32 (T,N)   NaN = 没数据/停牌
+    valid  bool  (T,N)    = isfinite(C)
+    mkt    float32 (T,)   等权全市场指数（起点 1000）
+"""
+from __future__ import annotations
+
+import json
+import pickle
+from functools import lru_cache
+
+import numpy as np
+import pandas as pd
+
+from . import config
+from . import features
+
+MIN_BARS = 200          # 上市太短（<200 根日线）的不进面板
+
+
+def _read_raw() -> dict:
+    with open(config.RAW / "daily.pkl", "rb") as fh:
+        return pickle.load(fh)
+
+
+def _daily_arrays(raw: dict):
+    """对齐到 union 交易日历。返回 dates(list[str]), codes(list[str]), 5 个矩阵。"""
+    idates = sorted({int(x) for v in raw.values() for x in v["d"]})
+    dates = ["%04d-%02d-%02d" % (x // 10000, x // 100 % 100, x % 100) for x in idates]
+    pos = {d: i for i, d in enumerate(idates)}
+    codes = sorted(raw.keys())
+    T, N = len(dates), len(codes)
+    O = np.full((T, N), np.nan, dtype=np.float32)
+    H = np.full((T, N), np.nan, dtype=np.float32)
+    L = np.full((T, N), np.nan, dtype=np.float32)
+    C = np.full((T, N), np.nan, dtype=np.float32)
+    V = np.full((T, N), np.nan, dtype=np.float32)
+    for j, c in enumerate(codes):
+        d = raw[c]["d"]
+        v = raw[c]["v"]
+        idx = np.array([pos[int(x)] for x in d], dtype=np.int64)
+        O[idx, j] = v[:, 0]
+        H[idx, j] = v[:, 1]
+        L[idx, j] = v[:, 2]
+        C[idx, j] = v[:, 3]
+        V[idx, j] = v[:, 4]
+    return dates, codes, O, H, L, C, V
+
+
+def _resample(dates: list[str], arr: dict, key: np.ndarray):
+    """按 key（周 / 月分组）把 OHLCV 聚合到新周期。key 已按时间升序。"""
+    out = {}
+    for nm, a in arr.items():
+        gb = pd.DataFrame(a).groupby(key, sort=True)
+        if nm == "O":
+            r = gb.first()
+        elif nm == "H":
+            r = gb.max()
+        elif nm == "L":
+            r = gb.min()
+        elif nm == "C":
+            r = gb.last()
+        else:
+            r = gb.sum(min_count=1)
+        out[nm] = r.to_numpy(dtype=np.float32)
+    lab = pd.Series(dates).groupby(key).max().tolist()
+    return lab, out
+
+
+def _market(C: np.ndarray) -> np.ndarray:
+    """等权全市场指数（起点 1000）：每日跨股票的收益均值做累加。"""
+    with np.errstate(divide="ignore", invalid="ignore"):
+        r = np.log(C[1:] / C[:-1])
+    ok = np.isfinite(r)
+    cnt = ok.sum(axis=1)
+    s = np.where(ok, r, 0.0).sum(axis=1)
+    rm = np.where(cnt > 0, s / np.maximum(cnt, 1), 0.0)
+    out = np.empty(len(C), dtype=np.float32)
+    out[0] = 1000.0
+    out[1:] = 1000.0 * np.exp(np.cumsum(rm))
+    return out
+
+
+def build_all(verbose: bool = True) -> None:
+    raw = _read_raw()
+    uni = json.loads((config.DATA / "universe.json").read_text(encoding="utf-8"))
+    name_of = {u["code"]: u["name"] for u in uni}
+
+    dates, codes, O, H, L, C, V = _daily_arrays(raw)
+    # 太短的股票剔掉（列裁剪）
+    keep = np.isfinite(C).sum(axis=0) >= MIN_BARS
+    codes = [c for c, k in zip(codes, keep) if k]
+    O, H, L, C, V = (a[:, keep] for a in (O, H, L, C, V))
+    names = [name_of.get(c, c) for c in codes]
+    if verbose:
+        print(f"日线面板 {C.shape[0]} 天 × {C.shape[1]} 只（原始 {keep.size} 只）", flush=True)
+
+    config.PANELS.mkdir(parents=True, exist_ok=True)
+
+    def save(period, dts, o, h, l, c, v):
+        mkt = _market(c)
+        valid = np.isfinite(c)
+        np.savez(config.PANELS / f"panel_{period}.npz",
+                 dates=np.array(dts), codes=np.array(codes), names=np.array(names),
+                 O=o, H=h, L=l, C=c, V=v, valid=valid, mkt=mkt)
+        ch = features.build_channels(c, h, l, v)
+        np.savez(config.PANELS / f"feat_{period}.npz",
+                 vol=ch["vol"], kdj=ch["kdj"], macd=ch["macd"])
+        if verbose:
+            print(f"  {period}: {len(dts)} × {len(codes)}  -> panel_{period}.npz", flush=True)
+
+    save("d", dates, O, H, L, C, V)
+
+    di = pd.to_datetime(pd.Series(dates))
+    for period, fmt in (("w", "%G%V"), ("m", "%Y%m")):
+        key = di.dt.strftime(fmt).to_numpy()
+        lab, arr = _resample(dates, {"O": O, "H": H, "L": L, "C": C, "V": V}, key)
+        save(period, lab, arr["O"], arr["H"], arr["L"], arr["C"], arr["V"])
+
+
+class Panel:
+    """一个周期面板的只读视图。"""
+
+    def __init__(self, period: str):
+        z = np.load(config.PANELS / f"panel_{period}.npz", allow_pickle=False)
+        self.period = period
+        self.dates = [str(x) for x in z["dates"]]
+        self.codes = [str(x) for x in z["codes"]]
+        self.names = [str(x) for x in z["names"]]
+        self.O, self.H, self.L, self.C, self.V = z["O"], z["H"], z["L"], z["C"], z["V"]
+        self.valid = z["valid"]
+        self.mkt = z["mkt"]
+        self.pos = {c: i for i, c in enumerate(self.codes)}
+        self.T, self.N = self.C.shape
+
+    def idx_of(self, code: str) -> int | None:
+        return self.pos.get(code)
+
+    def price(self, code: str) -> np.ndarray:
+        """该股收盘价序列（未上市/停牌为 NaN）。"""
+        return self.C[:, self.pos[code]]
+
+
+@lru_cache(maxsize=4)
+def load(period: str) -> Panel:
+    return Panel(period)
