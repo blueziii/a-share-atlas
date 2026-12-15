@@ -11,3 +11,7 @@ _srv.log
 _srv.err
 *.swp
 .DS_Store
+
+# 预览图
+output/
+
