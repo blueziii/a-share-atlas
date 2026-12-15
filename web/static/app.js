@@ -11,6 +11,21 @@ let ANALOG = null, TREND = null;
 let SEQ = 0;
 let PICKER_GEOM = null, dragging = false, dragFrom = 0;
 let CHART_INFO = null;
+let URLQ = new URLSearchParams(location.search);
+let APPLY_URL = true;
+
+function syncUrl() {
+  if (!CUR || !OV) return;
+  try {
+    const u = new URL(location.href);
+    u.searchParams.set('code', CUR.code);
+    u.searchParams.set('period', PERIOD);
+    u.searchParams.set('i0', SEL.i0);
+    u.searchParams.set('i1', SEL.i1);
+    u.searchParams.set('H', H);
+    history.replaceState(null, '', u.toString());
+  } catch (e) {}
+}
 
 function esc(s) {
   return String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -74,11 +89,21 @@ async function loadOverview() {
   if (seq !== SEQ) return;
   OV = d;
   $('#cur').textContent = `${d.name} ${d.code.slice(2)}　${d.dates[0]} ~ ${d.dates[d.T - 1]}`;
+  let H0 = d.defaultH;
+  if (APPLY_URL && URLQ.get('H') && d.horizons.indexOf(+URLQ.get('H')) >= 0) H0 = +URLQ.get('H');
   $('#hsel').innerHTML = d.horizons
-    .map(h => `<option value="${h}"${h === d.defaultH ? ' selected' : ''}>${h} ${d.unit}</option>`).join('');
-  H = d.defaultH;
+    .map(h => `<option value="${h}"${h === H0 ? ' selected' : ''}>${h} ${d.unit}</option>`).join('');
+  H = H0;
   const L = Math.min(d.defaultL, d.T);
   SEL = {i0: d.T - L, i1: d.T - 1};
+  if (APPLY_URL) {
+    const a = Number(URLQ.get('i0')), b = Number(URLQ.get('i1'));
+    if (Number.isInteger(a) && Number.isInteger(b) && a >= 0 && b < d.T && b - a + 1 >= 5) {
+      SEL = {i0: a, i1: b};
+    }
+  }
+  APPLY_URL = false;
+  syncUrl();
   drawPicker();
   runAnalysis();
 }
@@ -178,6 +203,7 @@ async function runAnalysis() {
   if (!OV || !CUR) return;
   const seq = ++SEQ;
   const L = SEL.i1 - SEL.i0 + 1;
+  syncUrl();
   $('#result').innerHTML = '<div class="idle">正在全市场找相似形态…</div>';
   try {
     const [an, tr] = await Promise.all([
@@ -260,9 +286,20 @@ function renderResult() {
       <div class="mtfv">${esc((a.mtf && a.mtf.verdict) || '')}　·　只说明现在处在什么位置，不预测转折</div>
     </div>
 
+    ${a.industry && a.industry.available ? `
+    <div class="industry">
+      <span class="ilabel">同行业</span>
+      申万一级 <b>${esc(a.industry.sw1)}</b>${a.industry.sw2 ? '（' + esc(a.industry.sw2) + '）' : ''}
+      · ${a.industry.n} 只　·　近 ${a.industry.window} ${d.unit}：本股 <b>${fmtPct(a.industry.ret_pct)}</b>，
+      行业第 <b>${a.industry.rank} / ${a.industry.n}</b>（强于 ${a.industry.pct}% 的同行），
+      行业平均 ${fmtPct(a.industry.ind_avg_pct)}
+      <span class="imuted">　只用价格算，不含基本面 / 事件</span>
+    </div>` : ''}
+
     <details class="fold"><summary><b>回放</b>：把时钟拨回 N 期前，那次的「紫线 + 80% 区间」vs 后来实际</summary>
       <div class="rprow">回看 <select id="rpback">${(d.horizons || []).map(k =>
         `<option value="${k}"${k === H ? ' selected' : ''}>${k} ${d.unit}前</option>`).join('')}</select></div>
+      <div id="trackstat" class="rpstat"></div>
       <div id="rpchart"><div class="idle">回放中…</div></div>
     </details>
 
@@ -456,12 +493,25 @@ async function loadReplay() {
   const back = sel ? +sel.value : H;
   const L = SEL.i1 - SEL.i0 + 1;
   box.innerHTML = '<div class="idle">回放中…</div>';
+  loadTrackStat();
   try {
     const j = await jget(`/api/replay?period=${PERIOD}&code=${CUR.code}&i1=${SEL.i1}&back=${back}&H=${H}&L=${L}`);
     drawReplay(box, j);
   } catch (e) {
     box.innerHTML = `<div class="err">回放不可用：${esc(e.message)}</div>`;
   }
+}
+
+async function loadTrackStat() {
+  const el = document.getElementById('trackstat');
+  if (!el) return;
+  el.textContent = '';
+  try {
+    const j = await jget(`/api/track?period=${PERIOD}&H=${H}`);
+    if (!j.available) return;
+    el.innerHTML = `过去 ${j.n} 次回放（同一档位，随机时点）：紫线逐期误差 <b>${j.mae_pred_pt}pt</b>，
+      不涨不跌平线 ${j.mae_flat_pt}pt（紫线更准的比例 ${j.win_pct}%）；80% 区间平均命中 ${j.cover_pct}%`;
+  } catch (e) { /* 没有汇总就算了 */ }
 }
 
 function drawReplay(box, r) {
@@ -534,8 +584,14 @@ if (_updbtn) _updbtn.addEventListener('click', async () => {
 /* ---------------- 启动 ---------------- */
 (async function init() {
   try {
+    if (URLQ.get('period') && ['d', 'w', 'm'].indexOf(URLQ.get('period')) >= 0) {
+      PERIOD = URLQ.get('period');
+      [...$('#segP').children].forEach(x => x.classList.toggle('on', x.dataset.v === PERIOD));
+    }
     await loadStocks();
-    CUR = STOCKS.find(s => s.code === 'sz300979') || STOCKS[0];
+    const want = URLQ.get('code');
+    CUR = (want && STOCKS.find(s => s.code === want))
+      || STOCKS.find(s => s.code === 'sz300979') || STOCKS[0];
     $('#q').value = CUR.name + ' ' + CUR.code.slice(2);
     await loadOverview();
   } catch (e) {

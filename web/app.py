@@ -12,6 +12,7 @@
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
 import time
@@ -24,6 +25,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from ssim import config, path as path_mod, risk as risk_mod  # noqa: E402
+from ssim import industry as industry_mod  # noqa: E402
 from ssim import mtf as mtf_mod  # noqa: E402
 from ssim import panel as panel_mod  # noqa: E402
 from ssim import replay as replay_mod  # noqa: E402
@@ -140,10 +142,12 @@ def api_analog():
         sr = searcher(period).search(code, i1, L, H, top=10)
         rk = risk_mod.risk(period, code, i1, H)
         mt = mtf_mod.mtf(period, code, i1)
+        ind = industry_mod.strength(period, code, i1, H)
         out = dict(sr)
         out.pop("kept", None)
         out["risk"] = rk
         out["mtf"] = mt
+        out["industry"] = ind
         out["i0"], out["i1"], out["L"], out["H"] = i0, i1, L, H
         return jsonify(out)
     except Exception as e:  # noqa: BLE001
@@ -176,6 +180,27 @@ def api_replay():
         H = int(request.args.get("H") or config.DEFAULT_H[period])
         L = int(request.args.get("L") or config.DEFAULT_L[period])
         return jsonify(replay_mod.replay(period, code, i1, back, H=H, L=L))
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 400
+
+
+@app.get("/api/track")
+def api_track():
+    """回放汇总（误差追踪）：该档位过去 n 次回放的平均紫线误差 / 平线误差 / 区间命中率。"""
+    try:
+        period = _period()
+        H = int(request.args.get("H") or config.DEFAULT_H[period])
+        fp = config.DATA / "track.json"
+        if not fp.exists():
+            return jsonify({"available": False, "reason": "还没生成 data/track.json（跑 scripts/build_track.py）"})
+        j = json.loads(fp.read_text(encoding="utf-8"))
+        v = (j.get("by_period", {}).get(period) or {}).get(str(H))
+        if not v or not v.get("n"):
+            return jsonify({"available": False, "reason": "这个档位还没汇总"})
+        v = {k: val for k, val in v.items() if k != "rows"}
+        v["available"] = True
+        v["generated_at"] = j.get("generated_at")
+        return jsonify(v)
     except Exception as e:  # noqa: BLE001
         return jsonify({"error": str(e)}), 400
 

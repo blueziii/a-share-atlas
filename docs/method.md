@@ -95,6 +95,14 @@ mid_k ≡ p0            （轴永远是现价，不跟紫线走）
 - 核对最新数据（`ssim/update.py`）：只抓当前这一只（日线 + 复权因子），和 raw 里的末日期比；
   有新 K 线或复权因子变了才写回 `data/raw/daily.pkl` 并重建面板（~6s）；否则什么都不碰。
   重建后清掉进程内缓存（`panel.load` / `risk._lc_sigma` / `analog.searcher`）。
+- 同行业相对强弱（`ssim/industry.py`）：行业分类来自新浪的申万一级/二级节点（31 / 131 个，
+  面板 100% 覆盖，`data/industry.json`）。在该股申万一级行业里，算所有成分近 H 期涨跌
+  `C[i1]/C[i1-H]-1`，给本股的排名 / 分位（强于多少同行）+ 行业平均。只用价格，不含基本面。
+- 误差追踪（`scripts/build_track.py` → `data/track.json`）：每个档位随机抽 12 个历史时点，
+  各跑一次 `replay`（`i0` 的 as_of，`i1=i0+H`、`back=H`），汇总紫线误差 / 平线误差 /
+  区间平均命中率。月线 H=1 因为 `avail < 3` 不参与汇总。
+- URL 深链接：页面支持 `?code=sz300979&period=w&i0=356&i1=407&H=26`；
+  之后任何操作都会 `history.replaceState` 把当前状态写回地址栏，可直接复制分享。
 
 ## 7. 已知边界
 

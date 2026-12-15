@@ -19,11 +19,12 @@ UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
                     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"}
 
 
-def http_get(url: str, timeout: int = 25, retries: int = 3) -> str | None:
+def http_get(url: str, timeout: int = 25, retries: int = 3,
+             encoding: str = "utf-8") -> str | None:
     for a in range(retries):
         try:
             req = urllib.request.Request(url, headers=UA)
-            return urllib.request.urlopen(req, timeout=timeout).read().decode("utf-8", "ignore")
+            return urllib.request.urlopen(req, timeout=timeout).read().decode(encoding, "ignore")
         except Exception:
             time.sleep(0.3 * (a + 1))
     return None
@@ -107,6 +108,55 @@ def sina_qfq(sym: str) -> list[tuple]:
         except Exception:
             continue
     out.sort()
+    return out
+
+
+# ---------------------------------------------------------------- 行业分类（新浪）
+def sina_industry_list() -> list[tuple]:
+    """新浪行业分类列表：[(node, name, count), ...]。"""
+    txt = http_get("https://vip.stock.finance.sina.com.cn/q/view/newSinaHy.php",
+                   encoding="gb18030")
+    if not txt or "{" not in txt:
+        return []
+    try:
+        core = txt[txt.index("{"):].strip().rstrip(";")
+        d = json.loads(core)
+    except Exception:
+        return []
+    out = []
+    for k, v in d.items():
+        try:
+            p = v.split(",")
+            out.append((str(k), str(p[1]), int(p[2])))
+        except Exception:
+            continue
+    out.sort()
+    return out
+
+
+def sina_industry_members(node: str, count: int) -> list[str]:
+    """某个新浪行业节点下的成分股 symbol 列表（sh600108 / sz000001 …）。"""
+    out: list[str] = []
+    pages = count // 100 + 2
+    base = ("https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/"
+            "Market_Center.getHQNodeData?page=%d&num=100&sort=symbol&asc=1"
+            "&node=%s&symbol=&_s_r_a=page")
+    for pn in range(1, pages + 1):
+        txt = http_get(base % (pn, node))
+        if not txt or not txt.strip().startswith("["):
+            break
+        try:
+            arr = json.loads(txt)
+        except Exception:
+            break
+        if not arr:
+            break
+        for r in arr:
+            sym = str(r.get("symbol") or "")
+            if sym:
+                out.append(sym)
+        if len(arr) < 100:
+            break
     return out
 
 

@@ -14,15 +14,17 @@
 
 ```bash
 python scripts/fetch_data.py       # 抓全市场日线（前复权）+ 股票清单，约 4 分钟（~5200 只）
+python scripts/fetch_industry.py   # 抓申万一级/二级行业分类（新浪），约 40 秒
 python scripts/build_panel.py      # 建 日/周/月 面板 + 通道特征，约 10 秒
 python scripts/calibrate_band.py   # 标定 13 个档位的 80% 区间 z 表，约 5 秒
+python scripts/build_track.py      # 13 档回放汇总（误差追踪），约 1.5 分钟
 python web/app.py                  # 启动：http://127.0.0.1:8600/
 ```
 
 自检：
 
 ```bash
-python tests/run_tests.py          # 22 项回归测试（不联网）
+python tests/run_tests.py          # 25 项回归测试（不联网）
 python scripts/validate.py         # 样本外体检（紫线 vs 平线 / 区间实际覆盖）
 python scripts/fetch_one.py 300979 # 只核对这一只的最新日线（有新 K 线才写回 + 重建面板）
 ```
@@ -44,9 +46,12 @@ python scripts/fetch_one.py 300979 # 只核对这一只的最新日线（有新 
         鼠标在右侧未来区移动 → 竖向准星 + 标题条读数（第几期 / 紫线 / 80% 区间）
    三个数字：近期波动 · 最坏能跌多深 · 从今天算起的回撤（只用该股自己的历史）
    多周期三卡：短 / 中 / 长 三个回看窗口的涨跌与区间位置（只说明现在处在什么位置）
+   同行业：申万一级行业里近 N 期的涨跌排名（强于多少同行）
    回放（折叠）：把时钟拨回 N 期前，那次的「紫线 + 80% 区间」 vs 后来实际，逐期误差 / 命中率
+              + 该档位过去 12 次回放的平均（误差追踪）
    历史相似片段：历史相似 ≠ 未来重演，只摆「后来真的发生了什么」
    右上角「核对最新数据」：只抓当前这只的最新日线；有新 K 线才写回并重建面板
+   URL 带 ?code=&period=&i0=&i1=&H= 可直接分享/复现当前画面（操作后地址栏自动更新）
 ```
 
 ## 方法一页纸（详见 `docs/method.md`）
@@ -62,6 +67,8 @@ python scripts/fetch_one.py 300979 # 只核对这一只的最新日线（有新 
 | **80% 区间** | `p0 · exp(z_k · σ · √k)`，以现价为轴；z 表 = 标准化 k 期对数收益的 10%/90% 分位，按时间 3 折用更早的样本标定、在后面折上数覆盖率。 |
 | **多周期三卡** | 同一周期三个回看窗口（日 20/60/120 · 周 13/26/52 · 月 3/6/12）的区间涨跌%、区间位置%、粗判方向（±3%）。只说明位置，不预测转折。 |
 | **回放** | 把 as_of 拨回 `back` 期，跑同一套流水线（检索 → medoid → 区间），和之后实际比：紫线逐期误差 / 平线误差 / 区间命中率。 |
+| **同行业** | 申万一级（新浪，31 个行业，面板 100% 覆盖）里，近 H 期涨跌排第几 / 强于多少同行 + 行业平均。只用价格，不含基本面。 |
+| **误差追踪** | 每个档位随机抽 12 个历史时点做回放并汇总（`data/track.json`）：紫线误差 vs 平线、区间平均命中率。 |
 
 ## 实测（`python scripts/validate.py`，随机抽 15 个历史时点）
 
@@ -92,17 +99,20 @@ ssim/            核心库
   path.py          紫线（medoid）+ 80% 区间（z 标定）
   mtf.py           多周期三卡（短/中/长 回看窗口）
   replay.py        回放：N 期前的紫线/区间 vs 后来实际
+  industry.py      同行业相对强弱（申万一级里近 H 期排名）
   update.py        核对单只股票最新日线（有变化才写回 + 重建面板）
 scripts/
   fetch_data.py    抓数据 → data/raw/daily.pkl + data/universe.json
+  fetch_industry.py 抓申万行业 → data/industry.json
   build_panel.py   建 data/panels/panel_{d,w,m}.npz + feat_*.npz
   calibrate_band.py 标定 data/band_z_<period>_H<H>.json
+  build_track.py   误差追踪 → data/track.json
   fetch_one.py     只核对一只股票的最新日线
   validate.py      样本外体检
 web/
   app.py           Flask 服务（:8600）
   static/          index.html · app.js · app.css（无外部依赖）
-tests/             run_tests.py + 22 项测试
+tests/             run_tests.py + 25 项测试
 docs/method.md     方法说明
 ```
 
@@ -115,6 +125,7 @@ docs/method.md     方法说明
 | `GET /api/analog?period=w&code=...&i0=..&i1=..&H=26` | 形态相似检索 + 风险参考 |
 | `GET /api/trend?period=w&code=...&i1=..&L=..&H=26` | 80% 区间 + 紫线（含 3 条其他可能） |
 | `GET /api/replay?period=w&code=...&i1=..&back=26&H=26&L=52` | 回放：N 期前的紫线/区间 vs 后来实际 |
+| `GET /api/track?period=w&H=26` | 该档位过去 12 次回放的平均（误差追踪） |
 | `POST /api/update?code=sz300979` | 核对这只股票的最新日线（后台线程，状态看 `/api/update/status`） |
 
 ## 不做什么
