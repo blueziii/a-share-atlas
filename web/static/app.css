@@ -31,6 +31,11 @@ body {
 .meta { display: flex; align-items: center; gap: 14px; color: var(--muted); font-size: 12.5px; }
 .meta b { color: var(--ink); }
 .build { border: 1px solid var(--line); border-radius: 5px; padding: 1px 7px; background: #fff; }
+.ghost { border: 1px solid var(--line); border-radius: 5px; padding: 2px 8px; background: #fff;
+  font-size: 12px; color: var(--muted); cursor: pointer; }
+.ghost:hover { background: #f3eef9; color: #4f2c74; }
+.ghost[disabled] { opacity: .55; cursor: default; }
+.updtip { color: #6b3fa0; }
 
 /* ---------- 工具条 ---------- */
 .bar { position: sticky; top: 0; z-index: 30; background: rgba(246, 244, 236, .96); border-bottom: 1px solid var(--line); backdrop-filter: blur(4px); }
@@ -94,6 +99,26 @@ body {
 .stat .v.neg { color: #2f6b4f; }
 .stat .k { font-size: 12.5px; color: var(--muted); }
 .stat .s { font-size: 11.5px; color: #9a947f; margin-top: 2px; }
+
+/* ---------- 多周期三卡 ---------- */
+.mtfwrap { margin-top: 12px; }
+.mtf { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.mtfcard { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; background: #fff; }
+.mtfcard .h { font-size: 12px; color: var(--muted); }
+.mtfcard .t { font-size: 17px; font-weight: 700; }
+.mtfcard .t.up { color: var(--up); }
+.mtfcard .t.down { color: var(--down); }
+.mtfcard .t.flat { color: #8a8375; }
+.mtfcard .n { font-size: 12px; color: #5b574d; }
+.mtfv { font-size: 12px; color: var(--muted); margin-top: 5px; }
+
+/* ---------- 回放 ---------- */
+.fold { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 8px; }
+.fold summary { cursor: pointer; font-size: 12.8px; }
+.rprow { margin: 6px 0 2px; font-size: 12.5px; color: var(--muted); }
+.rprow select { padding: 3px 6px; border: 1px solid var(--line); border-radius: 5px; background: #fff; font-size: 12.5px; }
+#rpchart svg { display: block; width: 100%; height: auto; }
+.rpstat { font-size: 12px; color: #5b574d; margin-top: 2px; }
 
 /* ---------- 相似片段 ---------- */
 .sect { margin-top: 18px; }

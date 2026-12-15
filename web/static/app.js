@@ -248,6 +248,24 @@ function renderResult() {
         `现在买入后，${H} ${d.unit}内最可能先跌这么多`, 'neg')}
     </div>
 
+    <div class="mtfwrap">
+      <div class="mtf">
+        ${(a.mtf && a.mtf.items || []).map(it => `
+          <div class="mtfcard">
+            <div class="h">${it.label} · ${it.bars} ${d.unit}</div>
+            <div class="t ${it.trend === '上涨' ? 'up' : (it.trend === '下跌' ? 'down' : 'flat')}">${it.trend}</div>
+            <div class="n">${it.ret_pct != null ? fmtPct(it.ret_pct) : '—'}　位置 ${it.pos_pct != null ? it.pos_pct + '%' : '—'}</div>
+          </div>`).join('')}
+      </div>
+      <div class="mtfv">${esc((a.mtf && a.mtf.verdict) || '')}　·　只说明现在处在什么位置，不预测转折</div>
+    </div>
+
+    <details class="fold"><summary><b>回放</b>：把时钟拨回 N 期前，那次的「紫线 + 80% 区间」vs 后来实际</summary>
+      <div class="rprow">回看 <select id="rpback">${(d.horizons || []).map(k =>
+        `<option value="${k}"${k === H ? ' selected' : ''}>${k} ${d.unit}前</option>`).join('')}</select></div>
+      <div id="rpchart"><div class="idle">回放中…</div></div>
+    </details>
+
     <div class="sect"><h3>历史相似片段（${(a.matches || []).length} 段 · 候选 ${a.n_cand} 段 / 去重后 ${a.n_kept} 段）</h3>
       <p class="sectnote">历史相似 ≠ 未来重演。这里只摆「后来真的发生了什么」，不当预测用。</p>
       <div class="cases">${cases || '<div class="idle">没有找到形态足够相似的片段</div>'}</div>
@@ -265,6 +283,9 @@ function renderResult() {
     </details>`;
 
   drawChart();
+  const rpb = document.getElementById('rpback');
+  if (rpb) rpb.onchange = loadReplay;
+  loadReplay();
 }
 
 /* ---------------- 主图：K 线 + 现价轴 + 80% 区间 + 紫线 ---------------- */
@@ -426,6 +447,89 @@ function drawChart() {
     });
   }
 }
+
+/* ---------------- 回放：N 期前的「紫线 + 80% 区间」 vs 后来实际 ---------------- */
+async function loadReplay() {
+  const box = document.getElementById('rpchart');
+  if (!box || !CUR) return;
+  const sel = document.getElementById('rpback');
+  const back = sel ? +sel.value : H;
+  const L = SEL.i1 - SEL.i0 + 1;
+  box.innerHTML = '<div class="idle">回放中…</div>';
+  try {
+    const j = await jget(`/api/replay?period=${PERIOD}&code=${CUR.code}&i1=${SEL.i1}&back=${back}&H=${H}&L=${L}`);
+    drawReplay(box, j);
+  } catch (e) {
+    box.innerHTML = `<div class="err">回放不可用：${esc(e.message)}</div>`;
+  }
+}
+
+function drawReplay(box, r) {
+  if (!r || !r.available) {
+    box.innerHTML = `<div class="idle">回放不可用：${esc((r && r.reason) || '该时点算不出紫线')}</div>`;
+    return;
+  }
+  const unit = ({d: '天', w: '周', m: '月'})[r.period] || '';
+  const n = r.avail;
+  const W = 1180, HH = 210, pad = {l: 52, r: 18, t: 12, b: 24};
+  const X = i => pad.l + i / n * (W - pad.l - pad.r);
+  const lo = [0].concat(r.band_lo), hi = [0].concat(r.band_hi);
+  const pred = [0].concat(r.pred), act = [0].concat(r.actual);
+  const ys = lo.concat(hi, pred, act).filter(Number.isFinite);
+  const y0 = Math.min(...ys), y1 = Math.max(...ys), pd = (y1 - y0) * .15 || 1;
+  const Y = v => pad.t + (1 - (v - (y0 - pd)) / ((y1 + pd) - (y0 - pd))) * (HH - pad.t - pad.b);
+  let s = `<svg viewBox="0 0 ${W} ${HH}">`;
+  s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="#cfc8b6" stroke-dasharray="2 4"/>`;
+  let da = `M ${X(0)} ${Y(hi[0])}`;
+  for (let i = 1; i <= n; i++) da += ` L ${X(i)} ${Y(hi[i])}`;
+  for (let i = n; i >= 0; i--) da += ` L ${X(i)} ${Y(lo[i])}`;
+  s += `<path d="${da} Z" fill="#8d6bb0" opacity=".10"/>`;
+  let d1 = `M ${X(0)} ${Y(hi[0])}`;
+  let d2 = `M ${X(0)} ${Y(lo[0])}`;
+  for (let i = 1; i <= n; i++) {
+    d1 += ` L ${X(i)} ${Y(hi[i])}`; d2 += ` L ${X(i)} ${Y(lo[i])}`;
+  }
+  s += `<path d="${d1}" fill="none" stroke="#8d6bb0" stroke-width="1" stroke-dasharray="4 3" opacity=".9"/>`;
+  s += `<path d="${d2}" fill="none" stroke="#8d6bb0" stroke-width="1" stroke-dasharray="4 3" opacity=".9"/>`;
+  let dp = `M ${X(0)} ${Y(0)}`;
+  for (let i = 1; i <= n; i++) dp += ` L ${X(i)} ${Y(pred[i])}`;
+  s += `<path d="${dp}" fill="none" stroke="#6b3fa0" stroke-width="2"/>`;
+  let dact = `M ${X(0)} ${Y(0)}`;
+  for (let i = 1; i <= n; i++) dact += ` L ${X(i)} ${Y(act[i])}`;
+  s += `<path d="${dact}" fill="none" stroke="#3c3931" stroke-width="2"/>`;
+  s += `<text x="${pad.l}" y="${HH - 4}" font-size="10.5" fill="#a9a294">${r.as_of}（当时）</text>`;
+  s += `<text x="${W - pad.r}" y="${HH - 4}" font-size="10.5" fill="#a9a294" text-anchor="end">之后 ${n} ${unit}</text>`;
+  s += `</svg>`;
+  box.innerHTML = s + `<div class="rpstat">回看 ${r.back} ${unit}（当时 ${r.as_of}，现价 ${r.price}）：
+    <b>紫线逐期误差 ${r.mae_pred_pt}pt</b>，不涨不跌平线 ${r.mae_flat_pt}pt → ${r.better_than_flat ? '略好' : '更差'}；
+    80% 区间命中 ${r.cover_pct}%；紫线终点 ${fmtPct(r.pred_end_pct)}，实际 ${fmtPct(r.act_end_pct)}
+    <span class="muted">（紫线＝可能的样子，不是预测）</span></div>`;
+}
+
+/* ---------------- 核对最新数据（只抓当前这一只） ---------------- */
+const _updbtn = document.getElementById('updbtn');
+if (_updbtn) _updbtn.addEventListener('click', async () => {
+  if (!CUR) return;
+  const tip = document.getElementById('updtip');
+  _updbtn.disabled = true; tip.textContent = '核对中…';
+  try {
+    const r = await fetch('/api/update?code=' + encodeURIComponent(CUR.code), {method: 'POST'});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.error) throw new Error(j.error || ('HTTP ' + r.status));
+    for (;;) {
+      await new Promise(res => setTimeout(res, 1000));
+      const st = await (await fetch('/api/update/status')).json();
+      if (st.running) continue;
+      tip.textContent = st.msg || (st.ok ? '完成' : '失败');
+      if (st.changed) { await loadStocks(); await loadOverview(); }
+      break;
+    }
+  } catch (e) {
+    tip.textContent = '失败：' + e.message;
+  } finally {
+    _updbtn.disabled = false;
+  }
+});
 
 /* ---------------- 启动 ---------------- */
 (async function init() {

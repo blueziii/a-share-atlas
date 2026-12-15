@@ -24,11 +24,18 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from ssim import config, path as path_mod, risk as risk_mod  # noqa: E402
+from ssim import mtf as mtf_mod  # noqa: E402
 from ssim import panel as panel_mod  # noqa: E402
+from ssim import replay as replay_mod  # noqa: E402
 from ssim.analog import searcher  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 app = Flask(__name__, static_folder=os.path.join(HERE, "static"), static_url_path="")
+
+import threading  # noqa: E402
+
+UPD = {"running": False, "ok": None, "msg": "", "changed": None, "code": None}
+_UPD_LOCK = threading.Lock()
 
 
 def _period() -> str:
@@ -132,9 +139,11 @@ def api_analog():
             raise ValueError("区间至少要 5 根")
         sr = searcher(period).search(code, i1, L, H, top=10)
         rk = risk_mod.risk(period, code, i1, H)
+        mt = mtf_mod.mtf(period, code, i1)
         out = dict(sr)
         out.pop("kept", None)
         out["risk"] = rk
+        out["mtf"] = mt
         out["i0"], out["i1"], out["L"], out["H"] = i0, i1, L, H
         return jsonify(out)
     except Exception as e:  # noqa: BLE001
@@ -154,6 +163,60 @@ def api_trend():
         return jsonify({"band": b, "path": pa})
     except Exception as e:  # noqa: BLE001
         return jsonify({"error": str(e)}), 400
+
+
+@app.get("/api/replay")
+def api_replay():
+    """回放：把时钟拨回 back 期，当时那条紫线 + 80% 区间 vs 后来实际。"""
+    try:
+        period = _period()
+        code = (request.args.get("code") or "").strip()
+        i1 = int(request.args.get("i1", "0"))
+        back = int(request.args.get("back", "0"))
+        H = int(request.args.get("H") or config.DEFAULT_H[period])
+        L = int(request.args.get("L") or config.DEFAULT_L[period])
+        return jsonify(replay_mod.replay(period, code, i1, back, H=H, L=L))
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 400
+
+
+@app.post("/api/update")
+def api_update():
+    """核对当前这一只股票的最新日线（后台线程）。有新 K 线才写回并重建面板。"""
+    code = (request.args.get("code") or "").strip()
+    if not code:
+        return jsonify({"error": "缺少 code"}), 400
+    with _UPD_LOCK:
+        if UPD["running"]:
+            return jsonify({"error": "已经在核对中"}), 409
+        UPD.update(running=True, ok=None, msg="正在核对…", changed=None, code=code)
+
+    def work():
+        try:
+            from ssim import update as update_mod
+            res = update_mod.fetch_and_update(code)
+            UPD["changed"] = bool(res["changed"])
+            UPD["msg"] = ("有新数据：+%d 根，已重建面板" % res["n_new"]) if res["changed"] \
+                else "没有新 K 线"
+            if res["changed"]:
+                # 面板 / σ / Searcher 全是进程内缓存，重建后必须清掉
+                panel_mod.load.cache_clear()
+                risk_mod._lc_sigma.cache_clear()
+                searcher.cache_clear()
+            UPD["ok"] = True
+        except Exception as e:  # noqa: BLE001
+            UPD["ok"] = False
+            UPD["msg"] = "失败：%s" % e
+        finally:
+            UPD["running"] = False
+
+    threading.Thread(target=work, daemon=True).start()
+    return jsonify({"started": True, "code": code})
+
+
+@app.get("/api/update/status")
+def api_update_status():
+    return jsonify(dict(UPD))
 
 
 if __name__ == "__main__":

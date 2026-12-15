@@ -22,8 +22,9 @@ python web/app.py                  # 启动：http://127.0.0.1:8600/
 自检：
 
 ```bash
-python tests/run_tests.py          # 16 项回归测试（不联网）
+python tests/run_tests.py          # 22 项回归测试（不联网）
 python scripts/validate.py         # 样本外体检（紫线 vs 平线 / 区间实际覆盖）
+python scripts/fetch_one.py 300979 # 只核对这一只的最新日线（有新 K 线才写回 + 重建面板）
 ```
 
 `data/` 约 1.3 GB，不进 git（见 `.gitignore`）。没有数据时先跑 `fetch_data.py`。
@@ -42,7 +43,10 @@ python scripts/validate.py         # 样本外体检（紫线 vs 平线 / 区间
         ④ 其他可能（淡紫线，3 条）
         鼠标在右侧未来区移动 → 竖向准星 + 标题条读数（第几期 / 紫线 / 80% 区间）
    三个数字：近期波动 · 最坏能跌多深 · 从今天算起的回撤（只用该股自己的历史）
+   多周期三卡：短 / 中 / 长 三个回看窗口的涨跌与区间位置（只说明现在处在什么位置）
+   回放（折叠）：把时钟拨回 N 期前，那次的「紫线 + 80% 区间」 vs 后来实际，逐期误差 / 命中率
    历史相似片段：历史相似 ≠ 未来重演，只摆「后来真的发生了什么」
+   右上角「核对最新数据」：只抓当前这只的最新日线；有新 K 线才写回并重建面板
 ```
 
 ## 方法一页纸（详见 `docs/method.md`）
@@ -56,6 +60,8 @@ python scripts/validate.py         # 样本外体检（紫线 vs 平线 / 区间
 | **从今天算起的回撤** | 假设现在买入，H 期内最低点相对现价的跌幅分布。 |
 | **紫线** | 相似片段「当时之后 H 期」真实路径的 **medoid**（到其它路径距离和最小）；单期对数增量夹到 ±2σ（迭代摊回、保住终点）。 |
 | **80% 区间** | `p0 · exp(z_k · σ · √k)`，以现价为轴；z 表 = 标准化 k 期对数收益的 10%/90% 分位，按时间 3 折用更早的样本标定、在后面折上数覆盖率。 |
+| **多周期三卡** | 同一周期三个回看窗口（日 20/60/120 · 周 13/26/52 · 月 3/6/12）的区间涨跌%、区间位置%、粗判方向（±3%）。只说明位置，不预测转折。 |
+| **回放** | 把 as_of 拨回 `back` 期，跑同一套流水线（检索 → medoid → 区间），和之后实际比：紫线逐期误差 / 平线误差 / 区间命中率。 |
 
 ## 实测（`python scripts/validate.py`，随机抽 15 个历史时点）
 
@@ -78,21 +84,25 @@ python scripts/validate.py         # 样本外体检（紫线 vs 平线 / 区间
 ```
 ssim/            核心库
   config.py        路径与常量（权重、档位、λ、STEP_CAP）
-  fetch.py         新浪/东财抓取、前复权
+  fetch.py         新浪抓取（清单 / 日线 / 前复权因子）
   panel.py         日/周/月面板（numpy 矩阵）+ 等权全市场指数
   features.py      vol / KDJ / MACD 通道序列
   analog.py        形态相似检索（FFT 滑窗相关，~0.5s/次 周线、~2s/次 日线）
   risk.py          EWMA 波动 + 两种回撤分布
   path.py          紫线（medoid）+ 80% 区间（z 标定）
+  mtf.py           多周期三卡（短/中/长 回看窗口）
+  replay.py        回放：N 期前的紫线/区间 vs 后来实际
+  update.py        核对单只股票最新日线（有变化才写回 + 重建面板）
 scripts/
   fetch_data.py    抓数据 → data/raw/daily.pkl + data/universe.json
   build_panel.py   建 data/panels/panel_{d,w,m}.npz + feat_*.npz
   calibrate_band.py 标定 data/band_z_<period>_H<H>.json
+  fetch_one.py     只核对一只股票的最新日线
   validate.py      样本外体检
 web/
   app.py           Flask 服务（:8600）
   static/          index.html · app.js · app.css（无外部依赖）
-tests/             run_tests.py + 16 项测试
+tests/             run_tests.py + 22 项测试
 docs/method.md     方法说明
 ```
 
@@ -104,6 +114,8 @@ docs/method.md     方法说明
 | `GET /api/overview?period=w&code=sz300979` | 一只股票的全历史 OHLCV + 默认区间长度 / 档位 |
 | `GET /api/analog?period=w&code=...&i0=..&i1=..&H=26` | 形态相似检索 + 风险参考 |
 | `GET /api/trend?period=w&code=...&i1=..&L=..&H=26` | 80% 区间 + 紫线（含 3 条其他可能） |
+| `GET /api/replay?period=w&code=...&i1=..&back=26&H=26&L=52` | 回放：N 期前的紫线/区间 vs 后来实际 |
+| `POST /api/update?code=sz300979` | 核对这只股票的最新日线（后台线程，状态看 `/api/update/status`） |
 
 ## 不做什么
 
