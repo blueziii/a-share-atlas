@@ -24,8 +24,9 @@ python web/app.py                  # 启动：http://127.0.0.1:8600/
 自检：
 
 ```bash
-python tests/run_tests.py          # 34 项回归测试（不联网，含 HTTP 接口冒烟）
+python tests/run_tests.py          # 35 项回归测试（不联网，含 HTTP 接口冒烟）
 python scripts/validate.py         # 样本外体检（紫线 vs 平线 / 区间实际覆盖）
+python scripts/experiment_vol.py   # 波动可预测性实验（EWMA σ vs 之后实际 |涨跌|）
 python scripts/report_validation.py  # 汇总成 docs/validation.md（约 30 秒）
 python scripts/fetch_one.py 300979 # 只核对这一只的最新日线（有新 K 线才写回 + 重建面板）
 ```
@@ -49,8 +50,9 @@ python scripts/fetch_one.py 300979 # 只核对这一只的最新日线（有新 
    多周期三卡：短 / 中 / 长 三个回看窗口的涨跌与区间位置（只说明现在处在什么位置）
    同行业：申万一级行业里近 N 期的涨跌排名（强于多少同行）
    回放（折叠）：把时钟拨回 N 期前，那次的「紫线 + 80% 区间」 vs 后来实际，逐期误差 / 命中率
-              + 该档位过去 12 次回放的平均（误差追踪）
-   历史相似片段：历史相似 ≠ 未来重演，只摆「后来真的发生了什么」
+              + 该档位过去 12 次回放的平均（误差追踪，可展开 12 个时点的明细表）
+   历史相似片段：历史相似 ≠ 未来重演，只摆「后来真的发生了什么」（卡片带一条之后 H 期的迷你走势线）
+   右上「导出 CSV」：把当前结果（区间端点 / 三个数字 / 相似片段 / 扫描）存成 CSV
    全市场扫描：截至同一天，全市场还有谁和这段形态像（横截面；点卡片切过去看它）
    右上角「核对最新数据」：只抓当前这只的最新日线；有新 K 线才写回并重建面板
    右上角「更新全市场」：重抓全市场日线 + 重建面板（约 4 分钟，带进度）
@@ -113,11 +115,12 @@ scripts/
   build_track.py   误差追踪 → data/track.json
   fetch_one.py     只核对一只股票的最新日线
   validate.py      样本外体检
+  experiment_vol.py 波动可预测性实验（EWMA σ vs 之后实际 |涨跌|）
   report_validation.py 验收数据 → docs/validation.md
 web/
   app.py           Flask 服务（:8600）
   static/          index.html · app.js · app.css（无外部依赖）
-tests/             run_tests.py + 34 项测试（含 test_api.py：flask test_client 打各接口）
+tests/             run_tests.py + 35 项测试（含 test_api.py：flask test_client 打各接口）
 docs/method.md     方法说明
 docs/validation.md 验证报告（自动生成：区间覆盖 / 回放汇总 / 抽样体检）
 ```

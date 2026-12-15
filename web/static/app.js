@@ -35,6 +35,21 @@ function fmtPct(x, nd) {
   nd = (nd == null) ? 1 : nd;
   return (x > 0 ? '+' : '') + Number(x).toFixed(nd) + '%';
 }
+/* 小 sparkline：给定一串 % （从 0 起），画一条折线。涨=红、跌=绿（A 股色） */
+function sparkSvg(vals) {
+  if (!vals || vals.length < 2) return '';
+  const W = 180, HH = 30, p = 3;
+  const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
+  const rng = (hi - lo) || 1;
+  const X = i => p + i / (vals.length - 1) * (W - p * 2);
+  const Y = v => p + (1 - (v - lo) / rng) * (HH - p * 2);
+  let d = '';
+  vals.forEach((v, i) => { d += (i ? ' L ' : 'M ') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); });
+  const col = vals[vals.length - 1] >= 0 ? '#b02a1f' : '#1c6b4a';
+  return `<svg viewBox="0 0 ${W} ${HH}" preserveAspectRatio="none" style="width:100%;height:30px;display:block">
+    <line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="#e2ddcf"/>
+    <path d="${d}" fill="none" stroke="${col}" stroke-width="1.5"/></svg>`;
+}
 async function jget(u) {
   const r = await fetch(u);
   const j = await r.json().catch(() => ({}));
@@ -233,6 +248,7 @@ function renderResult() {
       <div class="cdate">${m.start} ~ ${m.end}</div>
       <div class="cscore">相似度 ${Number(m.score).toFixed(2)}</div>
       <div class="cfwd ${m.fwd_ret_pct >= 0 ? 'up' : 'down'}">之后 ${H} ${d.unit} ${fmtPct(m.fwd_ret_pct)}</div>
+      <div class="spark">${sparkSvg(m.fwd_path || [])}</div>
     </div>`).join('');
 
   const stat = (v, k, s, cls) => `
@@ -248,6 +264,7 @@ function renderResult() {
       <b>${esc(d.name)}</b><span class="code">${d.code.slice(2)}</span>
       <span class="metaline">截至 ${endDay}　区间末价 <b>${band.price}</b></span>
       <span class="metaline">比对 ${L} ${d.unit}　·　看未来 ${H} ${d.unit}</span>
+      <button id="csvbtn" class="ghost" style="margin-left:auto">导出 CSV</button>
     </div>
     <div class="caption">
       <div class="cap1"><b>80% 区间（以现价为轴，不跟紫线走）</b>　${fmtPct(loPct, 0)} ~ ${fmtPct(hiPct, 0)}
@@ -337,6 +354,8 @@ function renderResult() {
   const rpb = document.getElementById('rpback');
   if (rpb) rpb.onchange = loadReplay;
   loadReplay();
+  const csvb = document.getElementById('csvbtn');
+  if (csvb) csvb.onclick = exportCsv;
   document.querySelectorAll('#result .case.scan').forEach(el => {
     el.style.cursor = 'pointer';
     el.onclick = () => {
@@ -344,6 +363,46 @@ function renderResult() {
       if (s) { CUR = s; $('#q').value = s.name + ' ' + s.code.slice(2); loadOverview(); }
     };
   });
+}
+
+/* 导出当前结果 CSV（带 BOM，Excel 直接打开中文不乱码） */
+function exportCsv() {
+  if (!ANALOG || !TREND || !OV) return;
+  const a = ANALOG, tr = TREND, d = OV;
+  const rows = [];
+  rows.push(['形态比对导出', d.code, d.name, 'period=' + PERIOD, 'H=' + H,
+    'L=' + a.L, 'i0=' + a.i0, 'i1=' + a.i1, 'as_of=' + tr.band.as_of]);
+  rows.push(['现价', tr.band.price]);
+  const bp = tr.band.points[tr.band.points.length - 1];
+  rows.push(['80%区间下沿', bp.lo], ['80%区间上沿', bp.hi],
+    ['该档样本外覆盖%', tr.band.measured_cov_pct]);
+  const rk = a.risk || {};
+  rows.push(['近期波动%', rk.vol_pct],
+    ['最坏能跌多深p50', rk.mdd2 ? rk.mdd2.p50 : ''],
+    ['从今天算起回撤p50', rk.mdd1 ? rk.mdd1.p50 : '']);
+  if (a.industry && a.industry.available) {
+    rows.push(['同行业', a.industry.sw1, '第' + a.industry.rank + '/' + a.industry.n]);
+  }
+  rows.push([]);
+  rows.push(['相似片段']);
+  rows.push(['name', 'code', 'start', 'end', 'score', 'fwd_ret_pct', 'fwd_peak_pct', 'fwd_mdd_pct']);
+  (a.matches || []).forEach(m => rows.push([m.name, m.code, m.start, m.end, m.score,
+    m.fwd_ret_pct, m.fwd_peak_pct, m.fwd_mdd_pct]));
+  rows.push([]);
+  rows.push(['全市场扫描']);
+  rows.push(['name', 'code', 'end', 'window', 'chg_pct', 'score']);
+  (a.scan || []).forEach(s2 => rows.push([s2.name, s2.code, s2.end, s2.window, s2.chg_pct, s2.score]));
+  const csv = '\ufeff' + rows.map(r => r.map(x => {
+    const t = (x == null) ? '' : String(x);
+    return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  }).join(',')).join('\r\n');
+  const blob = new Blob([csv], {type: 'text/csv;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a2 = document.createElement('a');
+  a2.href = url;
+  a2.download = `形态比对_${d.code}_${PERIOD}${H}.csv`;
+  document.body.appendChild(a2); a2.click(); a2.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /* ---------------- 主图：K 线 + 现价轴 + 80% 区间 + 紫线 ---------------- */
@@ -528,11 +587,20 @@ async function loadTrackStat() {
   if (!el) return;
   el.textContent = '';
   try {
-    const j = await jget(`/api/track?period=${PERIOD}&H=${H}`);
+    const j = await jget(`/api/track?period=${PERIOD}&H=${H}&details=1`);
     if (!j.available) return;
-    el.innerHTML = `过去 ${j.n} 次回放（同一档位，随机时点）：紫线逐期误差 <b>${j.mae_pred_pt}pt</b>，
+    let html = `过去 ${j.n} 次回放（同一档位，随机时点）：紫线逐期误差 <b>${j.mae_pred_pt}pt</b>，
       不涨不跌平线 ${j.mae_flat_pt}pt（紫线更准的比例 ${j.win_pct}%）；80% 区间平均命中 ${j.cover_pct}%；
       紫线终点方向命中 ${j.dir_hit_pct != null ? j.dir_hit_pct + '%' : '—'}`;
+    const rows = j.rows || [];
+    if (rows.length) {
+      html += `<details class="rptable"><summary>明细（${rows.length} 个时点）</summary>
+        <table><tr><th>股票</th><th>as_of</th><th>紫线误差 pt</th><th>平线 pt</th><th>区间覆盖</th><th>方向</th></tr>
+        ${rows.map(r => `<tr><td>${esc(r.code)}</td><td>${r.as_of}</td><td>${r.mae_pred_pt}</td>
+          <td>${r.mae_flat_pt}</td><td>${r.cover_pct}%</td><td>${r.dir_hit ? '对' : '错'}</td></tr>`).join('')}
+        </table></details>`;
+    }
+    el.innerHTML = html;
   } catch (e) { /* 没有汇总就算了 */ }
 }
 

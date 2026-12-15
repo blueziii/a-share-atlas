@@ -202,9 +202,12 @@ def api_track():
         v = (j.get("by_period", {}).get(period) or {}).get(str(H))
         if not v or not v.get("n"):
             return jsonify({"available": False, "reason": "这个档位还没汇总"})
+        rows = v.get("rows") or []
         v = {k: val for k, val in v.items() if k != "rows"}
         v["available"] = True
         v["generated_at"] = j.get("generated_at")
+        if request.args.get("details"):
+            v["rows"] = rows
         return jsonify(v)
     except Exception as e:  # noqa: BLE001
         return jsonify({"error": str(e)}), 400

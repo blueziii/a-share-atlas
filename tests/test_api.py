@@ -54,6 +54,8 @@ def test_replay_and_track():
     assert j["available"] and len(j["pred"]) == 26 and len(j["actual"]) == 26
     j = _c().get("/api/track?period=w&H=26").get_json()
     assert j.get("available") and j["n"] >= 1
+    j2 = _c().get("/api/track?period=w&H=26&details=1").get_json()
+    assert len(j2.get("rows") or []) == j["n"] and "dir_hit" in j2["rows"][0]
 
 
 def test_health():

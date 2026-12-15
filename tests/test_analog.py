@@ -47,6 +47,15 @@ def test_causal_cutoff():
         assert m["t"] <= i1 - H
 
 
+def test_match_has_fwd_path():
+    s = searcher("w")
+    p = s.p
+    sr = s.search("sz300979", p.T - 1, 52, 26, top=3)
+    m = sr["matches"][0]
+    assert isinstance(m["fwd_path"], list) and len(m["fwd_path"]) == 26
+    assert abs(m["fwd_path"][-1] - m["fwd_ret_pct"]) < 0.2
+
+
 def test_short_window_raises():
     s = searcher("w")
     try:

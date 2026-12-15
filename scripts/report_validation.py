@@ -42,6 +42,12 @@ def main() -> int:
     spec.loader.exec_module(val)
     vw, vd = val.run("w"), val.run("d")
 
+    spec2 = importlib.util.spec_from_file_location(
+        "experiment_vol_script", os.path.join(ROOT, "scripts", "experiment_vol.py"))
+    ev = importlib.util.module_from_spec(spec2)
+    spec2.loader.exec_module(ev)
+    vol = {(p, h): ev.run(p, h) for p, h in order}
+
     L = []
     L.append("# 验证报告")
     L.append("")
@@ -96,10 +102,27 @@ def main() -> int:
                  f"{np.mean(a[:, 0] < a[:, 1]) * 100:.0f}% | {a[:, 2].mean() * 100:.1f}% |")
     L.append("")
 
+    L.append("## 4. 波动（幅度）有预测力 —— 这是这套工具唯一站得住的那层")
+    L.append("")
+    L.append("`scripts/experiment_vol.py`：只用截至 i 的 EWMA σ（`σ·√H`）去说之后 H 期「会晃多大」，")
+    L.append("和实际的 `|log C[i+H] − log C[i]|` 比。")
+    L.append("")
+    L.append("| 档位 | n | corr(log σ_H, log 实际) | 低 20% σ 的实际幅度 | 高 20% σ 的实际幅度 | 倍数 | 1σ 覆盖 |")
+    L.append("|---|---|---|---|---|---|---|")
+    for p, h in order:
+        v = vol.get((p, h)) or {}
+        if not v.get("n"):
+            continue
+        L.append(f"| {p}{h} | {v['n']} | {v['corr']} | {v['lo20_pct']}% | {v['hi20_pct']}% | "
+                 f"×{v['ratio']} | {v['cov1s']}% |")
+    L.append("")
+
     L.append("## 怎么读这些数")
     L.append("")
     L.append("- 紫线与平线的误差差得不多、而且**赢的比例常年不到一半**：紫线没有预测力，这一点别抱幻想。")
     L.append("- 80% 区间的覆盖率是达标的（名义 80%）——但它是**幅度**上的信息（σ·√k），不是方向。")
+    L.append("- 波动本身可预测（corr 0.15~0.28；σ 最高 20% 的样本实际幅度是最低 20% 的 1.3~2.5 倍）——")
+    L.append("  这就是「近期波动 / 最坏能跌多深 / 80% 区间」这三样东西能写的原因。")
     L.append("- 月线只有 96 根、样本少，覆盖率偏宽（85%~86%）；回放汇总里 m1 因 `avail < 3` 不参与。")
     L.append("- 这些是「这套方法在历史上表现如何」，不是「以后一定这样」。")
     L.append("")

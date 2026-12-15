@@ -233,9 +233,12 @@ class Searcher:
             "score": round(score, 4),
             "dims": {k: round(float(dims[k][r, j if k != "mkt" else 0]), 3)
                      for k in ("price", "vol", "amp", "kdj", "macd", "mkt")},
-            "fwd_ret_pct": round(float(fwd[-1]) * 100, 2) if fwd.size else None,
-            "fwd_peak_pct": round(peak * 100, 2),
-            "fwd_mdd_pct": round(mdd * 100, 2),
+            # 注意：fwd 是对数收益，给页面看的是百分比 → 要 expm1（不是直接 ×100）
+            "fwd_ret_pct": round(float(np.expm1(fwd[-1])) * 100, 2) if fwd.size else None,
+            "fwd_peak_pct": round(float(np.expm1(peak)) * 100, 2),
+            "fwd_mdd_pct": round(float(np.expm1(mdd)) * 100, 2),
+            # 之后 H 期的相对涨跌路径（%，从 0 起步）——前端画小 sparkline 用
+            "fwd_path": [round(float(np.expm1(v)) * 100, 1) for v in fwd],
         }
 
     # ---------- 全市场横向扫描 ----------
