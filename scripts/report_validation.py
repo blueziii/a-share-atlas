@@ -117,6 +117,37 @@ def main() -> int:
                  f"×{v['ratio']} | {v['cov1s']}% |")
     L.append("")
 
+    wfp = config.DATA / "experiment_weights.json"
+    if wfp.exists():
+        wj = json.loads(wfp.read_text(encoding="utf-8"))
+        L.append("## 5. 六维加权换权重能不能提高准确率？（不能）")
+        L.append("")
+        L.append("`scripts/experiment_weights.py`：同一批历史时点、同一条流水线，只改六维权重")
+        L.append("（9 组固定方案 + 20 组随机 Dirichlet），看紫线逐期误差。")
+        L.append("")
+        L.append("| 周期 | n | 默认 MAE | 平线 | 最好固定方案 | 最好随机 | 20 组随机范围 | 复验：默认 → 最好随机（平线） |")
+        L.append("|---|---|---|---|---|---|---|---|")
+        vv = wj.get("verify") or {}
+        for p in config.PERIODS:
+            if p not in wj:
+                continue
+            v = wj[p]
+            fx = v["fixed"]
+            best_fixed = min((k for k in fx if k != "默认"), key=lambda k: fx[k]["mae"])
+            vs = vv.get(p) or {}
+            L.append(f"| {p} H={v['H']} | {v['n']} | {fx['默认']['mae']} | {fx['默认']['flat']} | "
+                     f"{best_fixed} {fx[best_fixed]['mae']} | {v['random']['best']} "
+                     f"{v['random']['mae_min']} | {v['random']['mae_min']}~{v['random']['mae_max']} | "
+                     f"{vs.get('default', '—')} → {vs.get('best_random_mae', '—')}"
+                     f"（{vs.get('flat', '—')}） |")
+        L.append("")
+        L.append("- **29 组权重里没有一组能稳定赢过「不涨不跌」平线**（紫线误差都 ≥ 平线，或打平）。")
+        L.append("- 相对默认的「改善」只有 1~2pt，而且是 20 组随机里挑最好的（|差|/se ≈ 1.8~2.5，")
+        L.append("  按 20 次比较校正后不显著）；换一组独立样本复验，第一轮的「最好权重」不再好 → 就是噪声。")
+        L.append("- 原因不复杂：权重只决定「选哪几条相似片段」，如果相似度本身跟未来方向没关系，")
+        L.append("  怎么加权都变不出信号来。")
+        L.append("")
+
     L.append("## 怎么读这些数")
     L.append("")
     L.append("- 紫线与平线的误差差得不多、而且**赢的比例常年不到一半**：紫线没有预测力，这一点别抱幻想。")

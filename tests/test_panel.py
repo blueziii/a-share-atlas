@@ -42,7 +42,9 @@ def test_market_index():
 
 
 def test_no_future_rows():
-    """面板日期不能超过今天（2026-12-15），且数据截止要够新。"""
+    """面板日期不能超过今天，且数据截止要够新（别太旧）。"""
+    import datetime
     p = panel.load("d")
-    assert p.dates[-1] <= "2026-12-15"
+    today = datetime.date.today().isoformat()
+    assert p.dates[-1] <= today
     assert p.dates[-1] >= "2026-12-01"

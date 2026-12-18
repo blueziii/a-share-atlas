@@ -65,6 +65,21 @@ def test_short_window_raises():
     raise AssertionError("历史不够时应报 ValueError")
 
 
+def test_search_equals_select_of_dims():
+    """search = search_dims + _select（默认权重）；换权重要能换出不同排序。"""
+    s = searcher("w")
+    p = s.p
+    i1, L, H = p.T - 1, 52, 26
+    a = s.search("sz300979", i1, L, H, top=5)
+    meta = s.search_dims("sz300979", i1, L, H)
+    b = s._select(meta, top=5)
+    assert [m["code"] for m in a["matches"]] == [m["code"] for m in b["matches"]]
+    assert a["n_cand"] == b["n_cand"] and a["n_kept"] == b["n_kept"]
+    c = s._select(meta, weights={"price": 1.0}, top=5)
+    assert c["n_cand"] == a["n_cand"]
+    assert [m["score"] for m in c["matches"]] != [m["score"] for m in a["matches"]]
+
+
 def test_daily_search_runs():
     s = searcher("d")
     sr = s.search("sh600519", s.p.T - 1, 60, 20, top=3)

@@ -103,7 +103,12 @@ class Searcher:
         return y, float(np.sum(y * y))
 
     # ---------- 检索 ----------
-    def search(self, code: str, i1: int, L: int, H: int, pool: int = 4000, top: int = 12):
+    def search_dims(self, code: str, i1: int, L: int, H: int) -> dict:
+        """算六维打分的数组（与权重无关）。
+
+        换权重实验（scripts/experiment_weights.py）靠它：同一个时点只算一次打分数组，
+        之后对几十组权重只重新加权排序（`_select`）。
+        """
         p = self.p
         j0 = p.pos.get(code)
         if j0 is None:
@@ -167,10 +172,6 @@ class Searcher:
         else:
             dims["amp"] = np.zeros((nt, N), dtype=np.float32)
 
-        # ---- 加权总分 ----
-        total = np.zeros((nt, N), dtype=np.float32)
-        for k, w in config.WEIGHTS.items():
-            total += w * dims[k]
 
         # ---- 掩码：窗口完整、形态过闸、因果上界 ----
         t_idx = np.arange(t_lo, t_hi + 1)                   # 候选窗口末下标
@@ -180,11 +181,28 @@ class Searcher:
         # 同股票、与查询窗口重叠的窗口剔掉（那是它自己）
         overlap = t_idx > (i1 - L)
         ok[overlap, j0] = False
+        return {"code": code, "name": p.names[j0], "L": L, "H": H, "i1": i1,
+                "i0": i1 - L + 1, "t_lo": t_lo, "t_hi": t_hi,
+                "dims": dims, "ok": ok}
 
+    def _select(self, meta: dict, weights: dict | None = None,
+                pool: int = 4000, top: int = 12) -> dict:
+        """给定权重：dims 加权 → 掩码 → 排序 → 贪心去重 → 前 top。"""
+        dims = meta["dims"]
+        ok = meta["ok"]
+        L, H, i1, t_lo = meta["L"], meta["H"], meta["i1"], meta["t_lo"]
+        code = meta["code"]
+        w = config.WEIGHTS if weights is None else weights
+        total = np.zeros_like(dims["price"])
+        for k in ("price", "vol", "amp", "kdj", "macd", "mkt"):
+            wk = float(w.get(k, 0.0))
+            if wk:
+                total += wk * dims[k]
         n_cand = int(ok.sum())
         if n_cand == 0:
-            return {"code": code, "name": p.names[j0], "L": L, "H": H, "i1": i1,
-                    "i0": i1 - L + 1, "matches": [], "n_cand": 0, "n_kept": 0}
+            return {"code": code, "name": meta["name"], "L": L, "H": H, "i1": i1,
+                    "i0": i1 - L + 1, "matches": [], "n_cand": 0, "n_kept": 0, "kept": []}
+        N = self.N
         flat = np.where(ok, total, -1.0).ravel()
         kk = min(pool, flat.size)
         idx = np.argpartition(-flat, kk - 1)[:kk]
@@ -211,9 +229,15 @@ class Searcher:
         rows = []
         for s, t, j in kept[:top]:
             rows.append(self._match_row(t, j, s, dims, t_lo, L, H, i1))
-        return {"code": code, "name": p.names[j0], "L": L, "H": H, "i1": i1,
-                "i0": i1 - L + 1, "matches": rows, "n_cand": n_cand,
+        return {"code": code, "name": meta["name"], "L": L, "H": H, "i1": i1,
+                "i0": meta["i0"], "matches": rows, "n_cand": n_cand,
                 "n_kept": len(kept), "kept": kept}
+
+
+    def search(self, code: str, i1: int, L: int, H: int, pool: int = 4000,
+               top: int = 12, weights: dict | None = None):
+        return self._select(self.search_dims(code, i1, L, H), weights=weights,
+                            pool=pool, top=top)
 
     def _match_row(self, t: int, j: int, score: float, dims: dict, t_lo: int,
                    L: int, H: int, i1: int) -> dict:
