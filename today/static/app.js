@@ -277,7 +277,6 @@ function renderNational(n) {
 let SHARE = null, shPeriod = 'w', shSeries = 'core';
 let shareZoom = { a: 0, b: 1 };
 let sharePan = null, sharePanRaf = 0;
-let shareModalReturnFocus = null;
 
 function shareMinSpan(n) { return n <= 1 ? 1 : Math.min(1, Math.max(5 / (n - 1), 0.004)); }
 
@@ -328,10 +327,8 @@ function updateShareZoomUI() {
   });
 }
 
-function shareGeom(large) {
-  return large
-    ? { W: 1600, H: 700, L: 78, R: 78, T: 36, MB: 548, SB: 578, SBB: 664, fs: 12.5, titleY: 24, dateY: 686, barMax: 9, lineW: 2.6, idxW: 1.8 }
-    : { W: 1280, H: 440, L: 62, R: 62, T: 22, MB: 336, SB: 356, SBB: 420, fs: 11, titleY: 14, dateY: 435, barMax: 7, lineW: 2.1, idxW: 1.4 };
+function shareGeom() {
+  return { W: 1280, H: 440, L: 62, R: 62, T: 22, MB: 336, SB: 356, SBB: 420, fs: 11, titleY: 14, dateY: 435, barMax: 7, lineW: 2.1, idxW: 1.4 };
 }
 
 function fillShareSelect(id) {
@@ -342,7 +339,7 @@ function fillShareSelect(id) {
 }
 
 function syncShareControls() {
-  ['shSeg', 'shSegM'].forEach(id => {
+  ['shSeg'].forEach(id => {
     const g = document.getElementById(id);
     if (!g) return;
     [...g.children].forEach(x => {
@@ -351,7 +348,7 @@ function syncShareControls() {
       x.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
   });
-  ['shSel', 'shSelM'].forEach(id => {
+  ['shSel'].forEach(id => {
     const s = document.getElementById(id);
     if (s) s.value = shSeries;
   });
@@ -365,15 +362,14 @@ async function loadShareHistory() {
   if (!SHARE || !SHARE.ok) {
     const msg = `<div class="warn">ETF 份额近 5 年历史还没生成（先跑 python build_share_history.py）${SHARE && SHARE.error ? '：' + esc(SHARE.error) : ''}</div>`;
     el.innerHTML = msg;
-    const m = document.getElementById('shModalChart'); if (m) m.innerHTML = msg;
     return;
   }
-  fillShareSelect('shSel'); fillShareSelect('shSelM');
+  fillShareSelect('shSel');
   syncShareControls();
   drawShareChart();
 }
 
-function drawShareChartTo(elId, noteId, summaryId, large) {
+function drawShareChartTo(elId, noteId, summaryId) {
   const el = document.getElementById(elId);
   if (!el || !SHARE || !SHARE.ok) return;
   const D = SHARE.periods[shPeriod];
@@ -383,7 +379,7 @@ function drawShareChartTo(elId, noteId, summaryId, large) {
   const m = i1 - i0 + 1;
   const sv = (shSeries === 'core' ? D.core : (D.etf[shSeries] || D.core)).slice(i0, i1 + 1);
   const iv = D.idx.slice(i0, i1 + 1), nv = D.net.slice(i0, i1 + 1);
-  const G = shareGeom(large);
+  const G = shareGeom();
   const W = G.W, H = G.H, L = G.L, R = G.R, T = G.T, MB = G.MB, SB = G.SB, SBB = G.SBB, fs = G.fs;
   const xs = i => L + ((i - i0) / Math.max(1, i1 - i0)) * (W - L - R);
   const ext = arr => {
@@ -423,7 +419,7 @@ function drawShareChartTo(elId, noteId, summaryId, large) {
   g += `<path d="${pathOf(iv, yR)}" fill="none" stroke="${C.idx}" stroke-width="${G.idxW}" opacity=".9"/>`;
   g += `<path d="${pathOf(sv, yL)}" fill="none" stroke="${C.share}" stroke-width="${G.lineW}" stroke-linejoin="round" stroke-linecap="round"/>`;
 
-  const nt = Math.min(large ? 8 : 6, m);
+  const nt = Math.min(6, m);
   for (let k = 0; k < nt; k++) {
     const i = m === 1 ? i0 : Math.round(i0 + k * (i1 - i0) / (nt - 1));
     const lab = shPeriod === 'm' ? D.x[i].slice(0, 7) : D.x[i].slice(2);
@@ -486,34 +482,8 @@ function drawShareChartTo(elId, noteId, summaryId, large) {
 }
 
 function drawShareChart() {
-  drawShareChartTo('shchart', 'shNote', 'shSummary', false);
-  if (document.body.classList.contains('share-modal-open')) {
-    drawShareChartTo('shModalChart', 'shNoteM', 'shModalSummary', true);
-  }
+  drawShareChartTo('shchart', 'shNote', 'shSummary');
   updateShareZoomUI();
-}
-
-function openShareModal() {
-  if (!SHARE || !SHARE.ok) { toast('份额历史还在加载中'); return; }
-  shareModalReturnFocus = document.activeElement;
-  document.body.classList.add('share-modal-open');
-  document.getElementById('shModal').setAttribute('aria-hidden', 'false');
-  document.getElementById('shModalScrim').setAttribute('aria-hidden', 'false');
-  syncShareControls();
-  drawShareChart();
-  setTimeout(() => {
-    if (!document.body.classList.contains('share-modal-open')) return;
-    const b = document.getElementById('shModalClose');
-    if (b) b.focus();
-  }, 80);
-}
-
-function closeShareModal() {
-  if (!document.body.classList.contains('share-modal-open')) return;
-  document.body.classList.remove('share-modal-open');
-  document.getElementById('shModal').setAttribute('aria-hidden', 'true');
-  document.getElementById('shModalScrim').setAttribute('aria-hidden', 'true');
-  if (shareModalReturnFocus && shareModalReturnFocus.focus) shareModalReturnFocus.focus();
 }
 
 function setSharePeriod(p) { shPeriod = p; shareZoom = { a: 0, b: 1 }; syncShareControls(); drawShareChart(); }
@@ -654,24 +624,18 @@ $('#refresh').addEventListener('click', async () => {
   b.disabled = false; b.textContent = '刷新数据';
 });
 
-/* 05 周期 / 标的切换 + 放大查看 */
-['shSeg', 'shSegM'].forEach(id => {
+/* 05 周期 / 标的切换 / 缩放 */
+['shSeg'].forEach(id => {
   const g = document.getElementById(id);
   if (g) g.addEventListener('click', e => {
     const b = e.target.closest('button[data-v]');
     if (b) setSharePeriod(b.dataset.v);
   });
 });
-['shSel', 'shSelM'].forEach(id => {
+['shSel'].forEach(id => {
   const s = document.getElementById(id);
   if (s) s.addEventListener('change', e => setShareSeries(e.target.value));
 });
-const shExpand = $('#shExpand');
-if (shExpand) shExpand.addEventListener('click', openShareModal);
-const shModalClose = $('#shModalClose');
-if (shModalClose) shModalClose.addEventListener('click', closeShareModal);
-const shModalScrim = $('#shModalScrim');
-if (shModalScrim) shModalScrim.addEventListener('click', closeShareModal);
 document.querySelectorAll('[data-zoom-ctl]').forEach(ctl => {
   ctl.addEventListener('click', e => {
     const b = e.target.closest('button[data-zoom]');
@@ -701,9 +665,6 @@ function endSharePan() {
 }
 window.addEventListener('pointerup', endSharePan);
 window.addEventListener('pointercancel', endSharePan);
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && document.body.classList.contains('share-modal-open')) closeShareModal();
-});
 
 /* 03 行业筛选 / 排序 */
 $('#secQ').addEventListener('input', paintSectors);
@@ -720,7 +681,6 @@ $('#secSort').addEventListener('click', e => {
 
 /* 键盘：/ 聚焦行业筛选 */
 document.addEventListener('keydown', e => {
-  if (document.body.classList.contains('share-modal-open')) return;
   const tag = (e.target && e.target.tagName ? e.target.tagName : '').toLowerCase();
   const typing = ['input', 'textarea', 'select'].indexOf(tag) >= 0 || (e.target && e.target.isContentEditable);
   if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
