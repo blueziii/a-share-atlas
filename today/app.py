@@ -1,0 +1,299 @@
+# -*- coding: utf-8 -*-
+"""A股图鉴 · A股·今日 —— 一个页面看今天的 A 股：指数 / 涨跌家数 / 行业 / 国家队 ETF 资金。
+
+启动：  项目根 python app.py          →  http://127.0.0.1:8600/home
+        （也可 python today/app.py 只跑这个入口）
+
+同一个 Flask 项目的两个功能：
+    /home          A股·今日（本文件）
+    /compare/      形态对比（项目根 compare/，用 DispatcherMiddleware 挂进来）
+    /              → 302 /home
+
+数据来源（全部免费、免 Key）：
+  · 指数、全市场个股快照、ETF 行情：新浪财经 hq.sinajs.cn / 行情中心接口
+  · ETF 份额（国家队那条线）：上交所「ETF规模」+ 深交所「基金规模」每日公布
+  · 申万一级行业：data/sw1_map.json（新浪节点树抓的 代码→行业 映射）
+
+接口：
+  GET  /api/today    今天（或最近一个交易日）的全部数据（带缓存）
+  POST /api/refresh  强制重抓
+"""
+from __future__ import annotations
+
+import json
+import threading
+import time
+from pathlib import Path
+
+import importlib.util
+import sys
+
+from flask import Flask, jsonify, make_response, redirect
+from werkzeug.middleware.dispatcher import DispatcherMiddleware
+from werkzeug.serving import run_simple
+
+import etf_flow
+import market
+
+ROOT = Path(__file__).resolve().parent
+DATA = ROOT / "data"
+CACHE = DATA / "today_cache.json"
+TTL = 300.0                      # 缓存 5 分钟
+
+STATE = {"data": None, "building": False, "error": None}
+_LOCK = threading.Lock()
+
+app = Flask(__name__, static_folder=str(ROOT / "static"), static_url_path="/static")
+
+
+def build() -> dict:
+    """抓一轮全部数据，返回 today payload。"""
+    t0 = time.time()
+    idx = market.fetch_indexes()
+    asof = idx["date"]
+    sl = market.fetch_stock_list()
+    breadth = market.compute_breadth(sl["rows"])
+    sectors = market.compute_sectors(sl["rows"])
+    national = etf_flow.build_panel(asof, n_days=10)
+    return {
+        "ok": True, "asof": asof, "asof_time": idx["time"],
+        "built_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "took": round(time.time() - t0, 1),
+        "indexes": idx["rows"], "breadth": breadth, "sectors": sectors,
+        "national": national, "_ts": time.time(),
+    }
+
+
+def _read_cache() -> dict | None:
+    if CACHE.exists():
+        try:
+            return json.loads(CACHE.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            return None
+    return None
+
+
+def _kick() -> None:
+    with _LOCK:
+        if STATE["building"]:
+            return
+        STATE["building"] = True
+
+    def work():
+        try:
+            d = build()
+            STATE["data"] = d
+            STATE["error"] = None
+            try:
+                CACHE.parent.mkdir(exist_ok=True)
+                CACHE.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+            except Exception:  # noqa: BLE001
+                pass
+        except Exception as e:  # noqa: BLE001
+            STATE["error"] = f"{type(e).__name__}: {e}"
+        finally:
+            STATE["building"] = False
+
+    threading.Thread(target=work, daemon=True).start()
+
+
+@app.get("/")
+def index_root():
+    """根路径 → 首页（/home）。"""
+    return redirect("/home")
+
+
+@app.get("/home")
+def index():
+    """首页：读 index.html 并给 app.css / app.js 加上 mtime 版本号（改了样式立即生效，不吃旧缓存）。"""
+    html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+
+    def vt(name: str) -> int:
+        try:
+            return int((ROOT / "static" / name).stat().st_mtime)
+        except OSError:
+            return 0
+
+    html = html.replace('href="/static/app.css"', 'href="/static/app.css?v=%d"' % vt("app.css"))
+    html = html.replace('src="/static/app.js"', 'src="/static/app.js?v=%d"' % vt("app.js"))
+    r = make_response(html)
+    r.headers["Content-Type"] = "text/html; charset=utf-8"
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+@app.route("/szzs", defaults={"rest": ""})
+@app.route("/szzs/", defaults={"rest": ""})
+@app.route("/szzs/<path:rest>")
+def old_szzs_redirect(rest):
+    """旧路径 /szzs/… → /compare/…（兼容之前分享出去的链接）。"""
+    return redirect("/compare/" + rest if rest else "/compare/", code=301)
+
+
+@app.get("/api/today")
+def api_today():
+    d = STATE["data"]
+    if d is None:
+        d = _read_cache()
+        if d is not None:
+            STATE["data"] = d
+    if d is None:
+        if not STATE["building"]:
+            _kick()
+        return jsonify({"ok": False, "loading": True, "building": STATE["building"],
+                        "error": STATE["error"]})
+
+    age = time.time() - float(d.get("_ts") or 0)
+    stale = age > TTL
+    if stale and not STATE["building"]:
+        _kick()
+    out = dict(d)
+    out["stale"] = stale
+    out["building"] = STATE["building"]
+    out["error"] = STATE["error"]
+    return jsonify(out)
+
+
+@app.post("/api/refresh")
+def api_refresh():
+    _kick()
+    return jsonify({"started": True, "building": STATE["building"]})
+
+
+@app.get("/api/health")
+def api_health():
+    return jsonify({"ok": True, "building": STATE["building"], "error": STATE["error"],
+                    "has_data": STATE["data"] is not None or CACHE.exists(),
+                    "age_sec": round(time.time() - float((STATE["data"] or {}).get("_ts") or 0), 1)})
+
+
+_SHARE = {"payload": None}
+
+
+def load_share_payload() -> dict:
+    """近 5 年核心池 ETF 份额 × 上证指数（日/周/月）—— 读 build_share_history.py 生成的 CSV。"""
+    if _SHARE["payload"] is not None:
+        return _SHARE["payload"]
+
+    import csv as _csv
+    from datetime import date as _date
+
+    sd = DATA / "share_hist.csv"
+    if not sd.exists():
+        raise FileNotFoundError("还没有 data/share_hist.csv —— 先跑：python build_share_history.py")
+
+    cfg = etf_flow.load_config()
+    core = [(x["code"], x.get("alias") or x["code"]) for x in cfg["core_pool"]]
+    core_codes = [c for c, _ in core]
+
+    shares: dict[str, dict[str, float]] = {}
+    with sd.open(encoding="utf-8") as fh:
+        for r in _csv.DictReader(fh):
+            shares.setdefault(r["code"], {})[r["date"]] = float(r["shares_wan"])
+    idx: dict[str, float] = {}
+    with (DATA / "index_hist.csv").open(encoding="utf-8") as fh:
+        for r in _csv.DictReader(fh):
+            idx[r["date"]] = float(r["close"])
+    closes: dict[str, dict[str, float]] = {}
+    if (DATA / "core_close_hist.csv").exists():
+        with (DATA / "core_close_hist.csv").open(encoding="utf-8") as fh:
+            for r in _csv.DictReader(fh):
+                closes.setdefault(r["code"], {})[r["date"]] = float(r["close"])
+
+    dates = sorted(idx)
+    ok_dates: list[str] = []
+    core_arr: list[float] = []
+    idx_arr: list[float] = []
+    for d in dates:
+        vals = [shares.get(c, {}).get(d) for c in core_codes]
+        if any(v is None for v in vals):
+            continue                              # 有缺口的日子跳过
+        ok_dates.append(d)
+        core_arr.append(sum(vals) / 1e4)          # 亿份
+        idx_arr.append(idx[d])
+    etf = {c: [shares[c][d] / 1e4 for d in ok_dates] for c in core_codes}
+
+    net = [0.0] * len(ok_dates)
+    for i in range(1, len(ok_dates)):
+        d0, d1 = ok_dates[i - 1], ok_dates[i]
+        s = 0.0
+        for c in core_codes:
+            dw = shares[c][d1] - shares[c][d0]     # 万份
+            px = closes.get(c, {}).get(d1)
+            if px:
+                s += dw * px / 1e4                 # 万份×元 → 万元 → /1e4 → 亿元
+        net[i] = round(s, 1)
+
+    def _agg(period: str) -> dict:
+        if period == "d":
+            return {"x": ok_dates, "idx": [round(v, 2) for v in idx_arr],
+                    "core": [round(v, 1) for v in core_arr],
+                    "etf": {c: [round(v, 1) for v in arr] for c, arr in etf.items()},
+                    "net": net}
+        groups: list[list[int]] = []
+        keys: list[str] = []
+        for i, d in enumerate(ok_dates):
+            if period == "m":
+                k = d[:7]
+            else:
+                y, w, _ = _date.fromisoformat(d).isocalendar()
+                k = f"{y}-W{w:02d}"
+            if not keys or keys[-1] != k:
+                keys.append(k)
+                groups.append([])
+            groups[-1].append(i)
+        x = [ok_dates[g[-1]] for g in groups]
+        return {"x": x,
+                "idx": [round(idx_arr[g[-1]], 2) for g in groups],
+                "core": [round(core_arr[g[-1]], 1) for g in groups],
+                "etf": {c: [round(arr[g[-1]], 1) for g in groups] for c, arr in etf.items()},
+                "net": [round(sum(net[i] for i in g), 1) for g in groups]}
+
+    out = {"ok": True, "start": ok_dates[0], "end": ok_dates[-1], "n_days": len(ok_dates),
+           "codes": core_codes, "names": {c: n for c, n in core},
+           "periods": {"d": _agg("d"), "w": _agg("w"), "m": _agg("m")}}
+    _SHARE["payload"] = out
+    return out
+
+
+@app.get("/api/share_history")
+def api_share_history():
+    try:
+        return jsonify(load_share_payload())
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e)}), 400
+
+
+def _mount_compare():
+    """把项目根 compare/ 的 Flask app 挂到 /compare/ 下（同一项目的两个功能）。"""
+    compare_dir = ROOT.parent / "compare"
+    if not (compare_dir / "app.py").exists():
+        return None
+    if str(compare_dir) not in sys.path:
+        sys.path.insert(0, str(compare_dir))
+    spec = importlib.util.spec_from_file_location("atlas_compare_app", str(compare_dir / "app.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    try:                                   # 让它的面板/检索器在后台先热起来
+        threading.Thread(target=getattr(mod, "_warm", lambda: None), daemon=True).start()
+    except Exception:  # noqa: BLE001
+        pass
+    return mod.app
+
+
+def make_wsgi():
+    try:
+        ss = _mount_compare()
+    except Exception as e:  # noqa: BLE001
+        print("[warn] 挂载 形态对比(/compare/) 失败：", e)
+        ss = None
+    if ss is None:
+        return app
+    return DispatcherMiddleware(app, {"/compare": ss})
+
+
+if __name__ == "__main__":
+    _kick()                    # 启动就在后台抓一份
+    print("A股图鉴 · A股·今日  →  http://127.0.0.1:8600/home")
+    print("A股图鉴 · 形态对比 →  http://127.0.0.1:8600/compare/")
+    run_simple("127.0.0.1", 8600, make_wsgi(), threaded=True)

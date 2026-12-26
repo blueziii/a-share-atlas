@@ -1,16 +1,31 @@
-# 形态比对 · A 股历史相似行情与风险参考
+# A股图鉴 · A-SHARE ATLAS
 
-选一段走势 → 在 A 股 2019—2026 的历史里找**形态相似**的片段，看它们后来怎么走；
-同时只用这只股票**自己的历史**，估它未来能晃多宽、最坏能跌多深。
+一个本地 A 股研究项目：**一个 Flask 进程、两个功能、一套视觉**。
 
-> **这个工具不预测股价。**
-> 严格样本外体检的结果是：判断"涨还是跌"和抛硬币差不多（紫线的逐期误差还不如"不涨不跌"的平线）。
-> 所以它**不给目标价、不给上涨概率、不给买卖信号**。
-> 唯一站得住的只有「波动有多大 / 最坏能跌多深 / 区间大概多宽」。请当研究参考。
+| 功能 | 页面 | 目录 | 做什么 |
+|---|---|---|---|
+| **A股·今日** | `/home` | `today/` | 指数全景 · 市场温度 · 申万一级行业 · 国家队 ETF 份额 · 5 年份额图 |
+| **形态对比** | `/compare/` | `compare/` + `ssim/` | 找一段走势在 A 股历史里的相似片段；用 80% 区间参考未来波动与回撤 |
+| **方法与验证** | `/compare/about` | `compare/` + `docs/` | 把方法说明和验证报告渲染成一页 |
+
+两个功能共用同一套「夜读研究档案」设计：墨绿黑底、象牙白文字、荧光黄绿交互强调，
+同一个顶栏与品牌字标「鉴」，点击顶栏即可切换功能。
 
 ## 快速开始
 
-需要 Python 3.10+ 与三个库：`numpy pandas flask`（测试与标定只需 numpy/pandas）。
+需要 Python 3.10+。依赖见 `requirements.txt`：`numpy pandas flask requests openpyxl`。
+
+```bash
+pip install -r requirements.txt
+python app.py                  # 项目唯一入口 → http://127.0.0.1:8600/
+                               #   /home      A股·今日
+                               #   /compare/  形态对比
+                               #   /          → 302 /home
+```
+
+也可以双击根目录的 `启动.bat`。
+
+如果 `data/` 还没有形态对比的数据，先准备一次（约 6 分钟，共 ~1 GB）：
 
 ```bash
 python scripts/fetch_data.py       # 抓全市场日线（前复权）+ 股票清单，约 4 分钟（~5200 只）
@@ -18,10 +33,10 @@ python scripts/fetch_industry.py   # 抓申万一级/二级行业分类（新浪
 python scripts/build_panel.py      # 建 日/周/月 面板 + 通道特征，约 10 秒
 python scripts/calibrate_band.py   # 标定 13 个档位的 80% 区间 z 表，约 5 秒
 python scripts/build_track.py      # 13 档回放汇总（误差追踪），约 1.5 分钟
-python ../a-share-today/app.py     # 推荐：单端口两个站点 → http://127.0.0.1:8600/compare/（本页）
-                                   #        /home 是「A股·今日」，/szzs/… 会 301 到 /compare/…
-python web/app.py                  # 单独跑本页：http://127.0.0.1:8600/（菜单里的 /home 会打不开）
 ```
+
+`data/`（形态对比）与 `today/data/`（首页缓存 / ETF 快照）都不进 Git，见 `.gitignore`。
+首页的详细说明在 [`today/README.md`](today/README.md)。
 
 自检：
 
@@ -30,16 +45,39 @@ python tests/run_tests.py          # 37 项回归测试（不联网，含 HTTP �
 python scripts/validate.py         # 样本外体检（紫线 vs 平线 / 区间实际覆盖）
 python scripts/experiment_vol.py   # 波动可预测性实验（EWMA σ vs 之后实际 |涨跌|）
 python scripts/experiment_weights.py  # 换六维权重能不能提高准确率（29 组权重 + 复验）
-python scripts/report_validation.py  # 汇总成 docs/validation.md（约 30 秒）
-python scripts/fetch_one.py 300979 # 只核对这一只的最新日线（有新 K 线才写回 + 重建面板）
+python scripts/report_validation.py   # 汇总成 docs/validation.md（约 30 秒）
+python scripts/fetch_one.py 300979    # 只核对这一只的最新日线（有新 K 线才写回 + 重建面板）
 ```
 
-`data/` 约 1.3 GB，不进 git（见 `.gitignore`）。没有数据时先跑 `fetch_data.py`。
+## 功能一：A股·今日（`/home`）
 
-## 页面怎么读
+把今天的 A 股一页看完：
+
+- 首屏「市场温度」卡：涨跌中位数、上涨 / 平 / 下跌占比条、涨停 / 跌停、全部 A 股成交额
+- **01 指数**：9 张指数卡，自动标出「最强 / 最弱」；悬停看开 / 高 / 低 / 昨收
+- **02 市场温度**：13 桶涨跌分布直方图 + 涨跌幅前 10；点股票名直达「形态对比」深链接
+- **03 行业**：申万一级 31 个行业；支持筛选（`/` 快捷聚焦）与「涨跌幅 / 上涨占比」排序
+- **04 国家队 ETF**：核心池 / 全市场异动 / 观察池 三个标签页（观察池来自接口 `watch` 字段），可按估算净申购等排序；近 10 日净申购柱状图
+- **05 五年份额图**：核心池 ETF 份额 × 上证指数，日 / 周 / 月切换、单只 ETF 切换、悬停读数；
+  自动给出区间摘要（核心池净申购 / 所选份额变化 / 上证区间涨跌）
+- 顶栏「刷新数据」：强制重抓今日数据（约 15–40 秒，后台构建并轮询）
+
+数据来自新浪财经、上交所、深交所，均为免费公开接口；ETF 份额在收盘清算后约 17:00 公布，盘中看到的是上一交易日。详见 `today/README.md`。
+
+## 功能二：形态对比（`/compare/`）
+
+选一段走势 → 在 A 股 2019 年以来的历史里找**形态相似**的片段，看它们后来怎么走；
+同时只用这只股票**自己的历史**，估它未来能晃多宽、最坏能跌多深。
+
+> **这个工具不预测股价。**
+> 严格样本外体检的结果是：判断"涨还是跌"和抛硬币差不多（紫线的逐期误差还不如"不涨不跌"的平线）。
+> 所以它**不给目标价、不给上涨概率、不给买卖信号**。
+> 唯一站得住的只有「波动有多大 / 最坏能跌多深 / 区间大概多宽」。请当研究参考。
+
+### 页面怎么读
 
 ```
-顶部：品牌导航 · 数据截至日 · 「研究档案」抽屉 · 「方法与验证」→ /about · 构建时间
+顶部：品牌导航 · 数据截至日 · 「研究档案」抽屉 · 「方法与验证」→ /compare/about · 构建时间
 首屏：大标题 + 研究原则（不猜方向 / 不给目标价）+ 「80% 区间不是胜率」卡与数据规模
 吸顶工具条：搜索框（代码/名称联想；Ctrl/⌘K 或 / 聚焦）· 日线/周线/月线 · 「看未来 N 期」
             · 当前股票 · 「核对最新」「更新全市场」
@@ -72,7 +110,7 @@ URL：带 ?code=&period=&i0=&i1=&H= 可直接分享 / 复现当前画面（操�
 没带参数时，会记住上次看的股票 / 周期 / 档位（localStorage）
 ```
 
-## 方法一页纸（详见 `docs/method.md`）
+### 方法一页纸（详见 `docs/method.md`）
 
 | 块 | 口径 |
 |---|---|
@@ -89,7 +127,7 @@ URL：带 ?code=&period=&i0=&i1=&H= 可直接分享 / 复现当前画面（操�
 | **误差追踪** | 每个档位随机抽 12 个历史时点做回放并汇总（`data/track.json`）：紫线误差 vs 平线、区间平均命中率、终点方向命中率。 |
 | **全市场扫描** | 所有股票**截至同一天 i1** 的 L 窗口，和查询窗口比同一套六维分（横截面，不是历史检索），取 top 15。 |
 
-## 实测（数字表见 `docs/validation.md`，`python scripts/report_validation.py` 自动生成）
+### 实测（数字表见 `docs/validation.md`，`python scripts/report_validation.py` 自动生成）
 
 一句结论（数据一变，重跑 `report_validation.py` 刷新整页）：
 
@@ -103,54 +141,66 @@ URL：带 ?code=&period=&i0=&i1=&H= 可直接分享 / 复现当前画面（操�
 ## 目录
 
 ```
-ssim/            核心库
-  config.py        路径与常量（权重、档位、λ、STEP_CAP）
-  fetch.py         新浪抓取（清单 / 日线 / 前复权因子）
-  panel.py         日/周/月面板（numpy 矩阵）+ 等权全市场指数
-  features.py      vol / KDJ / MACD 通道序列
-  analog.py        形态相似检索（FFT 滑窗相关，~0.5s/次 周线、~2s/次 日线）
-  risk.py          EWMA 波动 + 两种回撤分布
-  path.py          紫线（medoid）+ 80% 区间（z 标定）
-  mtf.py           多周期三卡（短/中/长 回看窗口）
-  replay.py        回放：N 期前的紫线/区间 vs 后来实际
-  industry.py      同行业相对强弱（申万一级里近 H 期排名）
-  update.py        核对单只股票最新日线（有变化才写回 + 重建面板）
-scripts/
-  fetch_data.py    抓数据 → data/raw/daily.pkl + data/universe.json
-  fetch_industry.py 抓申万行业 → data/industry.json
-  build_panel.py   建 data/panels/panel_{d,w,m}.npz + feat_*.npz
-  calibrate_band.py 标定 data/band_z_<period>_H<H>.json
-  build_track.py   误差追踪 → data/track.json
-  fetch_one.py     只核对一只股票的最新日线
-  validate.py      样本外体检
-  experiment_vol.py 波动可预测性实验（EWMA σ vs 之后实际 |涨跌|）
-  experiment_weights.py 换权重实验（9 固定 + 20 随机 + 独立样本复验）
-  report_validation.py 验收数据 → docs/validation.md
-web/
-  app.py           Flask 服务（:8600）
-  docview.py       极简 Markdown → HTML（/about 用）
-  static/          index.html · app.js · app.css（无外部依赖）
-tests/             run_tests.py + 37 项测试（含 test_api.py：flask test_client 打各接口）
-docs/method.md     方法说明
-docs/validation.md 验证报告（自动生成：区间覆盖 / 回放汇总 / 抽样体检）
+a-share-atlas/
+  app.py              项目唯一入口（:8600；/ → /home，/compare/ 挂载形态对比）
+  启动.bat            双击启动
+  requirements.txt    numpy pandas flask requests openpyxl
+  today/              功能一：A股·今日
+    app.py            首页 Flask + 市场数据接口 + 挂载 compare/
+    market.py         指数 / 全市场个股快照 / 涨跌家数 / 涨跌停 / 行业
+    etf_flow.py       国家队 ETF 份额数据层（SSE / SZSE / 新浪 / 核心池 / 异动榜）
+    build_share_history.py  回补近 5 年份额历史
+    tracker.py        命令行版每日追踪 → reports/
+    static/           index.html · app.js · app.css（无外部依赖）
+    data/ reports/    首页缓存 / ETF 快照 / 报告（不进 Git）
+    README.md preview.png
+  compare/            功能二：形态对比的页面层
+    app.py            Flask 服务（/about、静态与 API）
+    docview.py        极简 Markdown → HTML
+    static/           index.html · app.js · app.css
+  ssim/               形态对比核心库
+    config.py         路径与常量（权重、档位、λ、STEP_CAP）
+    fetch.py          新浪抓取（清单 / 日线 / 前复权因子）
+    panel.py          日/周/月面板（numpy 矩阵）+ 等权全市场指数
+    features.py       vol / KDJ / MACD 通道序列
+    analog.py         形态相似检索（FFT 滑窗相关）
+    risk.py           EWMA 波动 + 两种回撤分布
+    path.py           紫线（medoid）+ 80% 区间（z 标定）
+    mtf.py / replay.py / industry.py / update.py
+  scripts/            抓数 / 建面板 / 标定 / 误差追踪 / 验证实验
+  tests/              run_tests.py + 37 项测试
+  docs/method.md      方法说明
+  docs/validation.md  验证报告（自动生成）
+  data/               形态对比数据（不进 Git）
 ```
 
 ## 接口
 
+**A股·今日（根路径）**
+
 | 路径 | 说明 |
 |---|---|
-| `GET /api/stocks?period=w` | 股票清单 + 数据截至日 |
-| `GET /api/overview?period=w&code=sz300979` | 一只股票的全历史 OHLCV + 默认区间长度 / 档位 |
-| `GET /api/analog?period=w&code=...&i0=..&i1=..&H=26` | 形态相似检索 + 风险参考 |
-| `GET /api/trend?period=w&code=...&i1=..&L=..&H=26` | 80% 区间 + 紫线（含 3 条其他可能） |
-| `GET /api/replay?period=w&code=...&i1=..&back=26&H=26&L=52` | 回放：N 期前的紫线/区间 vs 后来实际 |
-| `GET /api/track?period=w&H=26` | 该档位过去 12 次回放的平均（误差追踪） |
-| `POST /api/update?code=sz300979` | 核对这只股票的最新日线（后台线程，状态看 `/api/update/status`） |
-| `POST /api/update_all` | 更新全市场（重抓 5000+ 只 → 重建面板，约 4 分钟；状态同上） |
-| `GET /api/health` | 数据/标定自检（最后日期、面板大小、标定与汇总在不在） |
+| `GET /api/today` | 今日全部数据（indexes / breadth / sectors / national，带 stale / building） |
+| `GET /api/share_history` | 近 5 年核心池 ETF 份额 × 上证指数（日 / 周 / 月） |
+| `POST /api/refresh` | 后台重抓今日数据 |
+| `GET /api/health` | 首页数据与构建状态 |
+
+**形态对比（`/compare/` 下）**
+
+| 路径 | 说明 |
+|---|---|
+| `GET /compare/api/stocks?period=w` | 股票清单 + 数据截至日 |
+| `GET /compare/api/overview?period=w&code=sz300979` | 一只股票的全历史 OHLCV + 默认区间长度 / 档位 |
+| `GET /compare/api/analog?period=w&code=...&i0=..&i1=..&H=26` | 形态相似检索 + 风险参考 |
+| `GET /compare/api/trend?period=w&code=...&i1=..&L=..&H=26` | 80% 区间 + 紫线（含 3 条其他可能） |
+| `GET /compare/api/replay?period=w&code=...&i1=..&back=26&H=26&L=52` | 回放：N 期前的紫线/区间 vs 后来实际 |
+| `GET /compare/api/track?period=w&H=26` | 该档位过去 12 次回放的平均（误差追踪） |
+| `POST /compare/api/update?code=sz300979` | 核对这只股票的最新日线（后台线程） |
+| `POST /compare/api/update_all` | 更新全市场（重抓 5000+ 只 → 重建面板，约 4 分钟） |
+| `GET /compare/api/health` | 形态对比数据/标定自检 |
 
 ## 不做什么
 
-- 不给目标价、上涨概率、买卖信号。
-- 不做行业/基本面/资金/事件类因子（这一版只做价格形态 + 量能 + 大盘）。
-- 不做实时行情：数据是日线收盘后口径（`fetch_data.py` 可重跑更新）。
+- 两个功能都不给目标价、上涨概率、买卖信号。
+- 形态对比不做行业/基本面/资金/事件类因子（只做价格形态 + 量能 + 大盘）；不预测方向。
+- 不做实时行情：数据是日线收盘后口径；A股·今日 的 ETF 份额数据收盘清算后约 17:00 才公布。

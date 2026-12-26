@@ -81,7 +81,7 @@ mid_k ≡ p0            （轴永远是现价，不跟紫线走）
   结果存在 `data/band_z_<period>_H<H>.json` 的 `coverage.folds / fold_mean`。
 - 页面显示的「该档样本外实测覆盖 X%」就是 `fold_mean`。
 
-## 6. 前端（`web/static/`）
+## 6. 前端（`compare/static/`）
 
 - 选区间：全历史 K 线（SVG）+ 鼠标 / 触屏拖拽；默认选最近 `DEFAULT_L` 根。
   「快捷窗口」给默认长度的 1/4、1/2、1 倍三档，「← / →」按一期平移；

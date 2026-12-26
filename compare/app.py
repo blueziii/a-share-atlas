@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
-"""形态比对 · Web 服务（Flask）。
+"""A股图鉴 · 形态对比 —— Flask 功能模块。
 
-跑：python web/app.py   →  http://127.0.0.1:8600/
+推荐：项目根 python app.py            →  http://127.0.0.1:8600/compare/
+单独跑：python compare/app.py         →  http://127.0.0.1:8600/
 
 接口：
   GET /                  页面
@@ -114,11 +115,12 @@ def about():
     head = ("<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'>"
             "<meta name='viewport' content='width=device-width,initial-scale=1'>"
             "<meta name='theme-color' content='#0b0f0e'>"
-            "<title>方法与验证 · 形态对比</title>"
-            "<link rel='icon' href=\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='4' fill='%23d7f26b'/%3E%3Ctext x='32' y='46' font-size='42' font-family='serif' font-weight='700' text-anchor='middle' fill='%230b0f0e'%3E%E5%BD%A2%3C/text%3E%3C/svg%3E\">"
+            "<title>方法与验证 · A股图鉴</title>"
+            "<link rel='icon' href=\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='4' fill='%23d7f26b'/%3E%3Ctext x='32' y='46' font-size='42' font-family='serif' font-weight='700' text-anchor='middle' fill='%230b0f0e'%3E%E9%89%B4%3C/text%3E%3C/svg%3E\">"
             "<link rel='stylesheet' href='" + root + "/app.css'></head><body class='doc-body'>"
             "<header class='topbar'><div class='wrap topbar-in'><div class='topbar-left'>"
-            "<a class='brandmark' href='" + root + "/' aria-label='返回形态对比'><span>形</span></a>"
+            "<a class='brandmark' href='" + root + "/' aria-label='A股图鉴 · 形态对比'><span>鉴</span></a>"
+            "<a class='brandword' href='" + root + "/'>A股图鉴</a>"
             "<nav class='topnav'><a href='/home'>A股·今日</a>"
             "<a href='" + root + "/' class='on' aria-current='page'>形态对比</a></nav></div>"
             "<div class='topbar-right'><a class='toplink' href='" + root + "/'>&larr; 返回对照</a></div>"

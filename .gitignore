@@ -11,7 +11,7 @@ _srv.log
 _srv.err
 *.swp
 .DS_Store
+today/reports/
 
 # 预览图
 output/
-
