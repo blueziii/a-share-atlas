@@ -810,7 +810,7 @@ table.tbl td:nth-child(1), table.tbl td:nth-child(2) { color: var(--text); }
 }
 .seg button:hover { color: var(--text); background: rgba(255, 255, 255, .05); }
 .seg button.on { color: var(--ink-on-accent); background: var(--accent); font-weight: 700; box-shadow: 0 0 24px rgba(215, 242, 107, .10); }
-#shSel {
+#shSel, #shSelM {
   height: 34px;
   padding: 0 30px 0 10px;
   border: 1px solid var(--line);
@@ -829,7 +829,30 @@ table.tbl td:nth-child(1), table.tbl td:nth-child(2) { color: var(--text); }
   cursor: pointer;
   max-width: 280px;
 }
-#shSel:focus { border-color: rgba(215, 242, 107, .65); }
+#shSel:focus, #shSelM:focus { border-color: rgba(215, 242, 107, .65); }
+.sh-expand { flex: none; padding: 7px 10px; font-size: 11.5px; }
+.sh-expand span { color: var(--accent); font-size: 14px; line-height: 1; }
+.shzoom-ctl { display: inline-flex; align-items: center; flex: none; border: 1px solid var(--line); background: rgba(255, 255, 255, .015); }
+.shzoom-ctl button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 28px;
+  padding: 0 7px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-family: var(--font-label);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color .15s, background .15s;
+}
+.shzoom-ctl button:hover:not(:disabled) { color: var(--accent); background: rgba(215, 242, 107, .08); }
+.shzoom-ctl button:disabled { opacity: .28; cursor: default; }
+.shzoom-ctl [data-zoom-label] { min-width: 44px; padding: 0 4px; text-align: center; color: var(--text-soft); font-family: var(--font-label); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.shzoom-ctl [data-zoom="reset"] { padding: 0 9px; border-left: 1px solid var(--line); font-size: 10.5px; }
 .shnote { margin-left: auto; color: var(--muted); font-family: var(--font-label); font-size: 10.5px; line-height: 1.5; letter-spacing: .025em; text-align: right; }
 .sh-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin: 0 0 10px; }
 .shm { min-width: 0; padding: 9px 12px 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, .015); }
@@ -846,32 +869,105 @@ table.tbl td:nth-child(1), table.tbl td:nth-child(2) { color: var(--text); }
 }
 .shchart svg { display: block; width: 100%; height: auto; }
 .shchart svg text { font-family: var(--font-label); user-select: none; }
-.shtip {
-  position: absolute;
-  top: 8px;
-  z-index: 5;
-  display: none;
-  min-width: 150px;
-  padding: 8px 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: 2px;
-  background: #111a17;
-  color: var(--text-soft);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, .42);
-  font-size: 11.5px;
-  line-height: 1.65;
-  white-space: nowrap;
-  transform: translateX(-50%);
-  pointer-events: none;
+.shchart.is-zoomed svg { cursor: grab; }
+body.is-share-panning { cursor: grabbing; user-select: none; }
+body.is-share-panning .shchart svg { cursor: grabbing; }
+.shreadout {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 17px;
+  min-height: 26px;
+  margin-bottom: 6px;
+  padding: 1px 2px 7px;
+  border-bottom: 1px solid var(--line);
+  background: var(--chart-bg);
+  color: var(--muted);
+  font-family: var(--font-label);
+  font-size: 10.5px;
+  line-height: 1.45;
+  letter-spacing: .02em;
 }
-.shtip b { color: var(--text); font-family: var(--font-label); font-weight: 500; letter-spacing: .03em; }
+.shreadout .shr-hint { color: var(--faint); letter-spacing: .04em; }
+.shreadout b { color: var(--text-soft); font-family: var(--font-num); font-size: 12px; font-weight: 500; letter-spacing: .01em; }
+.shreadout .shr-date { color: var(--accent); font-family: var(--font-label); font-size: 11px; letter-spacing: .03em; }
+.shreadout .shr-val.up { color: var(--up); }
+.shreadout .shr-val.down { color: var(--down); }
 .shlegend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; color: var(--muted); font-size: 10.5px; }
 .shlegend span { display: inline-flex; align-items: center; white-space: nowrap; }
 .shlegend .sw { display: inline-block; flex: none; margin-right: 6px; }
 .shlegend .sw-share { width: 18px; height: 2px; background: var(--violet); }
 .shlegend .sw-idx { width: 18px; height: 2px; background: var(--gold); }
 .shlegend .sw-net { width: 18px; height: 8px; background: rgba(215, 242, 107, .72); }
-.shscroll { display: none; color: var(--accent); font-family: var(--font-label); font-size: 10px; letter-spacing: .05em; }
+.shlegend .shscroll { display: none; color: var(--accent); font-family: var(--font-label); font-size: 10px; letter-spacing: .05em; }
+
+/* ---------- 05 放大查看 ---------- */
+.share-modal-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 230;
+  background: rgba(0, 0, 0, .72);
+  opacity: 0;
+  visibility: hidden;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: opacity .24s, visibility .24s;
+}
+body.share-modal-open { overflow: hidden; }
+body.share-modal-open .share-modal-scrim { opacity: 1; visibility: visible; }
+.share-modal {
+  position: fixed;
+  inset: 22px;
+  z-index: 240;
+  display: flex;
+  flex-direction: column;
+  width: auto;
+  max-width: 1760px;
+  margin: 0 auto;
+  padding: 22px 26px 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line-strong);
+  background: linear-gradient(180deg, rgba(20, 29, 26, .997), rgba(9, 15, 13, .998));
+  box-shadow: 0 30px 100px rgba(0, 0, 0, .6);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(14px) scale(.992);
+  transition: opacity .24s, transform .28s cubic-bezier(.22, 1, .36, 1), visibility .28s;
+}
+.share-modal::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: -1px;
+  width: 100px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), transparent);
+}
+body.share-modal-open .share-modal { opacity: 1; visibility: visible; transform: none; }
+.share-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 2px; }
+.share-modal-head h2 {
+  margin: 3px 0 0;
+  font-family: var(--font-serif);
+  font-size: clamp(24px, 2.4vw, 34px);
+  font-weight: 600;
+  letter-spacing: .045em;
+  line-height: 1.25;
+}
+.share-modal-close { flex: none; margin-top: 4px; }
+.share-modal .shctl { margin-top: 8px; margin-bottom: 12px; }
+.share-modal .sh-summary { margin: 0 0 12px; }
+.share-modal .shchart { padding: 14px 16px 5px; }
+.share-modal .shreadout { gap: 5px 21px; min-height: 30px; padding: 2px 2px 9px; font-size: 11.5px; }
+.share-modal .shreadout b { font-size: 13px; }
+.share-modal .shreadout .shr-date { font-size: 12px; }
+.share-modal .shlegend { margin-top: 12px; }
+.share-modal .shm { padding: 11px 14px 12px; }
+.share-modal .shm span { font-size: 11.5px; }
+.share-modal .shm b { font-size: 30px; }
 
 /* ---------- 提示条 ---------- */
 .toast {
@@ -985,7 +1081,12 @@ table.tbl td:nth-child(1), table.tbl td:nth-child(2) { color: var(--text); }
 @media (max-width: 900px) {
   .shchart { overflow-x: auto; }
   .shchart svg { min-width: 760px; }
-  .shscroll { display: inline-flex; align-items: center; }
+  .shchart-modal svg { min-width: 980px; }
+  .shlegend .shscroll { display: inline-flex; align-items: center; }
+  .share-modal { inset: 0; max-width: none; margin: 0; padding: 16px 14px 18px; border: 0; }
+  .share-modal-head h2 { font-size: 24px; }
+  .share-modal .shnote { flex: 1 1 100%; margin-left: 0; text-align: left; }
+  .share-modal .shm b { font-size: 22px; }
 }
 @media (max-width: 760px) {
   .wrap { padding-left: 16px; padding-right: 16px; }
@@ -1054,7 +1155,13 @@ table.tbl td:nth-child(1), table.tbl td:nth-child(2) { color: var(--text); }
   .hero-principles { gap: 6px; }
   .hero-principles span { font-size: 10.5px; }
   .shctl { gap: 8px; }
-  #shSel { max-width: none; flex: 1 1 100%; }
+  #shSel, #shSelM { max-width: none; flex: 1 1 100%; }
+  .share-modal { padding: 13px 11px 16px; }
+  .share-modal .sh-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .share-modal .shm { padding: 8px 8px 9px; }
+  .share-modal .shm span { font-size: 9.5px; }
+  .share-modal .shm b { font-size: 16px; }
+  .share-modal .shm b small { margin-left: 1px; font-size: 9px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .001ms !important; }

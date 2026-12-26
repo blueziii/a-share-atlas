@@ -146,10 +146,17 @@
           <button type="button" data-v="m" aria-pressed="false">月</button>
         </div>
         <select id="shSel" aria-label="ETF 标的"></select>
+        <button type="button" id="shExpand" class="btn btn-ghost btn-sm sh-expand" title="放大查看 5 年份额图"><span aria-hidden="true">⤢</span> 放大</button>
+        <span class="shzoom-ctl" data-zoom-ctl role="group" aria-label="时间区间缩放">
+          <button type="button" data-zoom="out" title="缩小时间范围">−</button>
+          <span data-zoom-label title="当前缩放比例">100%</span>
+          <button type="button" data-zoom="in" title="放大时间范围">+</button>
+          <button type="button" data-zoom="reset" title="恢复全部时间">复位</button>
+        </span>
         <span class="shnote" id="shNote">—</span>
       </div>
       <div class="sh-summary" id="shSummary"></div>
-      <div id="shchart" class="shchart"></div>
+      <div id="shchart" class="shchart" title="滚轮缩放 · 放大后拖动平移 · 双击复位"></div>
       <div class="shlegend">
         <span><i class="sw sw-share"></i>ETF 份额（亿份 · 左轴）</span>
         <span><i class="sw sw-idx"></i>上证指数（右轴）</span>
@@ -192,6 +199,40 @@
     </div>
   </div>
 </footer>
+
+<div class="share-modal-scrim" id="shModalScrim" aria-hidden="true"></div>
+<section class="share-modal" id="shModal" role="dialog" aria-modal="true" aria-labelledby="shModalTitle" aria-hidden="true">
+  <div class="share-modal-head">
+    <div>
+      <p class="eyebrow">5-YEAR RELATIONSHIP <span class="slash">/</span> EXPANDED</p>
+      <h2 id="shModalTitle">ETF 份额 × 上证指数</h2>
+    </div>
+    <button type="button" class="btn btn-ghost btn-sm share-modal-close" id="shModalClose" aria-label="关闭放大图">关闭 ✕</button>
+  </div>
+  <div class="shctl">
+    <div class="seg" id="shSegM" role="group" aria-label="时间周期">
+      <button type="button" data-v="d" aria-pressed="false">日</button>
+      <button type="button" data-v="w" class="on" aria-pressed="true">周</button>
+      <button type="button" data-v="m" aria-pressed="false">月</button>
+    </div>
+    <select id="shSelM" aria-label="ETF 标的"></select>
+    <span class="shzoom-ctl" data-zoom-ctl role="group" aria-label="时间区间缩放">
+      <button type="button" data-zoom="out" title="缩小时间范围">−</button>
+      <span data-zoom-label title="当前缩放比例">100%</span>
+      <button type="button" data-zoom="in" title="放大时间范围">+</button>
+      <button type="button" data-zoom="reset" title="恢复全部时间">复位</button>
+    </span>
+    <span class="shnote" id="shNoteM">—</span>
+  </div>
+  <div class="sh-summary" id="shModalSummary"></div>
+  <div id="shModalChart" class="shchart shchart-modal" title="滚轮缩放 · 放大后拖动平移 · 双击复位"></div>
+  <div class="shlegend">
+    <span><i class="sw sw-share"></i>ETF 份额（亿份 · 左轴）</span>
+    <span><i class="sw sw-idx"></i>上证指数（右轴）</span>
+    <span><i class="sw sw-net"></i>估算净申购（亿元 · 下方柱）</span>
+    <span class="shscroll">← 左右滑动看全图 →</span>
+  </div>
+</section>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="/static/app.js"></script>

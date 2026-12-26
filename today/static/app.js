@@ -275,6 +275,87 @@ function renderNational(n) {
 
 /* ---------------- 05 ETF 份额 × 上证指数（近 5 年） ---------------- */
 let SHARE = null, shPeriod = 'w', shSeries = 'core';
+let shareZoom = { a: 0, b: 1 };
+let sharePan = null, sharePanRaf = 0;
+let shareModalReturnFocus = null;
+
+function shareMinSpan(n) { return n <= 1 ? 1 : Math.min(1, Math.max(5 / (n - 1), 0.004)); }
+
+function shareVisible(n) {
+  const last = n - 1;
+  if (last <= 0) return [0, 0];
+  let i0 = Math.max(0, Math.floor(shareZoom.a * last));
+  let i1 = Math.min(last, Math.ceil(shareZoom.b * last));
+  if (i1 <= i0) {
+    i0 = Math.max(0, Math.min(last - 1, Math.round(shareZoom.a * last)));
+    i1 = Math.min(last, i0 + 1);
+  }
+  return [i0, i1];
+}
+
+function zoomShare(factor, frac) {
+  if (!SHARE || !SHARE.ok) return;
+  const D = SHARE.periods[shPeriod];
+  const n = D && D.x ? D.x.length : 0;
+  if (n < 2) return;
+  const span = shareZoom.b - shareZoom.a;
+  const ns = Math.max(shareMinSpan(n), Math.min(1, span * factor));
+  if (Math.abs(ns - span) < 1e-5) return;
+  const f = Math.max(0, Math.min(1, frac == null ? 0.5 : frac));
+  let a = shareZoom.a + (span - ns) * f;
+  a = Math.max(0, Math.min(1 - ns, a));
+  shareZoom = { a: a, b: a + ns };
+  drawShareChart();
+}
+
+function resetShareZoom() {
+  shareZoom = { a: 0, b: 1 };
+  drawShareChart();
+}
+
+function updateShareZoomUI() {
+  const D = SHARE && SHARE.ok ? SHARE.periods[shPeriod] : null;
+  const n = D && D.x ? D.x.length : 0;
+  const vis = n > 1 ? shareVisible(n) : [0, 0];
+  const pct = n > 1 ? Math.max(100, Math.round((n - 1) / Math.max(1, vis[1] - vis[0]) * 100)) : 100;
+  const span = shareZoom.b - shareZoom.a;
+  document.querySelectorAll('[data-zoom-label]').forEach(e => { e.textContent = pct + '%'; });
+  document.querySelectorAll('[data-zoom-ctl]').forEach(ctl => {
+    const out = ctl.querySelector('[data-zoom="out"]');
+    const inn = ctl.querySelector('[data-zoom="in"]');
+    if (out) out.disabled = span >= 0.999;
+    if (inn) inn.disabled = n < 2 || span <= shareMinSpan(n) + 1e-5;
+  });
+}
+
+function shareGeom(large) {
+  return large
+    ? { W: 1600, H: 700, L: 78, R: 78, T: 36, MB: 548, SB: 578, SBB: 664, fs: 12.5, titleY: 24, dateY: 686, barMax: 9, lineW: 2.6, idxW: 1.8 }
+    : { W: 1280, H: 440, L: 62, R: 62, T: 22, MB: 336, SB: 356, SBB: 420, fs: 11, titleY: 14, dateY: 435, barMax: 7, lineW: 2.1, idxW: 1.4 };
+}
+
+function fillShareSelect(id) {
+  const sel = document.getElementById(id);
+  if (!sel || sel.options.length || !SHARE || !SHARE.ok) return;
+  sel.innerHTML = `<option value="core">核心池合计（${SHARE.codes.length} 只）</option>` +
+    SHARE.codes.map(c => `<option value="${c}">${esc(SHARE.names[c] || c)}</option>`).join('');
+}
+
+function syncShareControls() {
+  ['shSeg', 'shSegM'].forEach(id => {
+    const g = document.getElementById(id);
+    if (!g) return;
+    [...g.children].forEach(x => {
+      const on = x.dataset.v === shPeriod;
+      x.classList.toggle('on', on);
+      x.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  });
+  ['shSel', 'shSelM'].forEach(id => {
+    const s = document.getElementById(id);
+    if (s) s.value = shSeries;
+  });
+}
 
 async function loadShareHistory() {
   try { SHARE = await fetch('/api/share_history', { cache: 'no-store' }).then(r => r.json()); }
@@ -282,28 +363,29 @@ async function loadShareHistory() {
   const el = document.getElementById('shchart');
   if (!el) return;
   if (!SHARE || !SHARE.ok) {
-    el.innerHTML = `<div class="warn">ETF 份额近 5 年历史还没生成（先跑 python build_share_history.py）${SHARE && SHARE.error ? '：' + esc(SHARE.error) : ''}</div>`;
+    const msg = `<div class="warn">ETF 份额近 5 年历史还没生成（先跑 python build_share_history.py）${SHARE && SHARE.error ? '：' + esc(SHARE.error) : ''}</div>`;
+    el.innerHTML = msg;
+    const m = document.getElementById('shModalChart'); if (m) m.innerHTML = msg;
     return;
   }
-  const sel = document.getElementById('shSel');
-  if (sel && !sel.options.length) {
-    sel.innerHTML = `<option value="core">核心池合计（${SHARE.codes.length} 只）</option>` +
-      SHARE.codes.map(c => `<option value="${c}">${esc(SHARE.names[c] || c)}</option>`).join('');
-  }
+  fillShareSelect('shSel'); fillShareSelect('shSelM');
+  syncShareControls();
   drawShareChart();
 }
 
-function drawShareChart() {
-  const el = document.getElementById('shchart');
+function drawShareChartTo(elId, noteId, summaryId, large) {
+  const el = document.getElementById(elId);
   if (!el || !SHARE || !SHARE.ok) return;
   const D = SHARE.periods[shPeriod];
   if (!D || !D.x.length) return;
   const n = D.x.length;
-  const sv = shSeries === 'core' ? D.core : (D.etf[shSeries] || D.core);
-  const iv = D.idx, nv = D.net;
-  const W = 1280, H = 440, L = 62, R = 62, T = 22, MB = 336, SB = 356, SBB = 420;
-
-  const xs = i => L + (n <= 1 ? (W - L - R) / 2 : i * (W - L - R) / (n - 1));
+  const [i0, i1] = shareVisible(n);
+  const m = i1 - i0 + 1;
+  const sv = (shSeries === 'core' ? D.core : (D.etf[shSeries] || D.core)).slice(i0, i1 + 1);
+  const iv = D.idx.slice(i0, i1 + 1), nv = D.net.slice(i0, i1 + 1);
+  const G = shareGeom(large);
+  const W = G.W, H = G.H, L = G.L, R = G.R, T = G.T, MB = G.MB, SB = G.SB, SBB = G.SBB, fs = G.fs;
+  const xs = i => L + ((i - i0) / Math.max(1, i1 - i0)) * (W - L - R);
   const ext = arr => {
     let lo = Infinity, hi = -Infinity;
     for (const v of arr) if (v != null && isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; }
@@ -311,76 +393,131 @@ function drawShareChart() {
     const pad = (hi - lo) * 0.08 || Math.abs(hi) * 0.05 || 1;
     return [lo - pad, hi + pad];
   };
-  const [s0, s1] = ext(sv), [i0, i1] = ext(iv);
+  const [s0, s1] = ext(sv), [idx0, idx1] = ext(iv);
   const yL = v => MB - (v - s0) / (s1 - s0) * (MB - T);
-  const yR = v => MB - (v - i0) / (i1 - i0) * (MB - T);
+  const yR = v => MB - (v - idx0) / (idx1 - idx0) * (MB - T);
   const nabs = Math.max(...nv.map(v => Math.abs(v)), 1);
   const mid = (SB + SBB) / 2, half = (SBB - SB) / 2;
 
   let g = '';
   for (let k = 0; k <= 4; k++) {
     const yy = T + (MB - T) * k / 4;
-    const lv = s1 - (s1 - s0) * k / 4, rv = i1 - (i1 - i0) * k / 4;
+    const lv = s1 - (s1 - s0) * k / 4, rv = idx1 - (idx1 - idx0) * k / 4;
     g += `<line x1="${L}" x2="${W - R}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}" stroke="${C.grid}"/>`
-      + `<text x="${L - 6}" y="${(yy + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="${C.axis}">${lv.toFixed(0)}</text>`
-      + `<text x="${W - R + 6}" y="${(yy + 4).toFixed(1)}" font-size="11" fill="${C.axis}">${rv.toFixed(0)}</text>`;
+      + `<text x="${L - 7}" y="${(yy + 4).toFixed(1)}" text-anchor="end" font-size="${fs}" fill="${C.axis}">${lv.toFixed(0)}</text>`
+      + `<text x="${W - R + 7}" y="${(yy + 4).toFixed(1)}" font-size="${fs}" fill="${C.axis}">${rv.toFixed(0)}</text>`;
   }
-  g += `<text x="${L}" y="14" font-size="11" fill="${C.share}">份额（亿份）</text>`
-    + `<text x="${W - R}" y="14" text-anchor="end" font-size="11" fill="${C.idx}">上证指数</text>`;
+  g += `<text x="${L}" y="${G.titleY}" font-size="${fs}" fill="${C.share}">份额（亿份）</text>`
+    + `<text x="${W - R}" y="${G.titleY}" text-anchor="end" font-size="${fs}" fill="${C.idx}">上证指数</text>`;
 
-  const bw = Math.max(1.2, Math.min(7, (W - L - R) / n * 0.62));
-  for (let i = 0; i < n; i++) {
-    const v = nv[i], h = Math.abs(v) / nabs * half;
+  const bw = Math.max(1.2, Math.min(G.barMax, (W - L - R) / Math.max(1, m) * 0.62));
+  for (let j = 0; j < m; j++) {
+    const v = nv[j], h = Math.abs(v) / nabs * half;
     if (h < 0.4) continue;
-    g += `<rect x="${(xs(i) - bw / 2).toFixed(1)}" y="${(v >= 0 ? mid - h : mid).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="${v >= 0 ? C.net : C.netNeg}" opacity="${v >= 0 ? 0.62 : 0.5}"/>`;
+    const xx = xs(i0 + j);
+    g += `<rect x="${(xx - bw / 2).toFixed(1)}" y="${(v >= 0 ? mid - h : mid).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="${v >= 0 ? C.net : C.netNeg}" opacity="${v >= 0 ? 0.62 : 0.5}"/>`;
   }
   g += `<line x1="${L}" x2="${W - R}" y1="${mid}" y2="${mid}" stroke="${C.gridStrong}"/>`;
 
-  const pathOf = (arr, yfn) => arr.map((v, i) => (i ? 'L' : 'M') + xs(i).toFixed(1) + ' ' + yfn(v).toFixed(1)).join(' ');
-  g += `<path d="${pathOf(iv, yR)}" fill="none" stroke="${C.idx}" stroke-width="1.4" opacity=".9"/>`;
-  g += `<path d="${pathOf(sv, yL)}" fill="none" stroke="${C.share}" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const pathOf = (arr, yfn) => arr.map((v, j) => (j ? 'L' : 'M') + xs(i0 + j).toFixed(1) + ' ' + yfn(v).toFixed(1)).join(' ');
+  g += `<path d="${pathOf(iv, yR)}" fill="none" stroke="${C.idx}" stroke-width="${G.idxW}" opacity=".9"/>`;
+  g += `<path d="${pathOf(sv, yL)}" fill="none" stroke="${C.share}" stroke-width="${G.lineW}" stroke-linejoin="round" stroke-linecap="round"/>`;
 
-  const nt = Math.min(8, n);
+  const nt = Math.min(large ? 8 : 6, m);
   for (let k = 0; k < nt; k++) {
-    const i = n === 1 ? 0 : Math.round(k * (n - 1) / (nt - 1));
+    const i = m === 1 ? i0 : Math.round(i0 + k * (i1 - i0) / (nt - 1));
     const lab = shPeriod === 'm' ? D.x[i].slice(0, 7) : D.x[i].slice(2);
-    g += `<text x="${xs(i).toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="11" fill="${C.axis}">${esc(lab)}</text>`;
+    g += `<text x="${xs(i).toFixed(1)}" y="${G.dateY}" text-anchor="middle" font-size="${fs}" fill="${C.axis}">${esc(lab)}</text>`;
   }
-  g += `<line id="shCross" x1="0" x2="0" y1="${T}" y2="${SBB}" stroke="${C.cross}" stroke-dasharray="3 3" opacity=".55" style="display:none"/>`;
+  g += `<line class="sh-cross" x1="0" x2="0" y1="${T}" y2="${SBB}" stroke="${C.cross}" stroke-dasharray="3 3" opacity=".55" style="display:none"/>`;
 
-  el.innerHTML = `<div class="shtip"></div><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="ETF 份额与上证指数近 5 年走势">${g}</svg>`;
+  el.classList.toggle('is-zoomed', shareZoom.b - shareZoom.a < 0.999);
+  el.innerHTML = `<div class="shreadout"><span class="shr-hint">悬停查看每日数值 · 滚轮缩放时间轴 · 放大后拖动平移 · 双击复位</span></div><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="ETF 份额与上证指数近 5 年走势">${g}</svg>`;
 
-  const note = document.getElementById('shNote');
+  const note = document.getElementById(noteId);
   if (note) {
-    note.textContent = `${SHARE.start} ~ ${SHARE.end} · ` +
-      (shPeriod === 'd' ? n + ' 个交易日' : shPeriod === 'w' ? n + ' 周' : n + ' 个月') +
-      ` · 最新 ${fx(sv[n - 1], 1)} 亿份 · 上证 ${fx(iv[n - 1], 2)}`;
+    note.textContent = `${D.x[i0]} ~ ${D.x[i1]} · ` +
+      (shPeriod === 'd' ? m + ' 个交易日' : shPeriod === 'w' ? m + ' 周' : m + ' 个月') +
+      ` · 区间末 ${fx(sv[m - 1], 1)} 亿份 · 上证 ${fx(iv[m - 1], 2)}`;
   }
 
   const sumNet = nv.reduce((acc, v) => acc + (Number(v) || 0), 0);
-  const dShare = sv[n - 1] - sv[0];
-  const dIdxPct = (iv[n - 1] / iv[0] - 1) * 100;
-  const sum = document.getElementById('shSummary');
+  const dShare = sv[m - 1] - sv[0];
+  const dIdxPct = (iv[m - 1] / iv[0] - 1) * 100;
+  const sum = document.getElementById(summaryId);
   if (sum) sum.innerHTML = `
     <div class="shm"><span>区间核心池净申购</span><b class="${cls(sumNet)}">${sgn(sumNet, 0)} <small>亿元</small></b></div>
     <div class="shm"><span>所选份额变化</span><b class="${cls(dShare)}">${sgn(dShare, 1)} <small>亿份</small></b></div>
     <div class="shm"><span>上证指数区间涨跌</span><b class="${cls(dIdxPct)}">${spct(dIdxPct)}</b></div>`;
 
-  const svg = el.querySelector('svg'), cross = el.querySelector('#shCross'), tip = el.querySelector('.shtip');
-  const step = (W - L - R) / (n - 1 || 1);
+  const svg = el.querySelector('svg'), cross = el.querySelector('.sh-cross'), readout = el.querySelector('.shreadout');
+  const readoutHint = () => { if (readout) readout.innerHTML = '<span class="shr-hint">悬停查看每日数值 · 滚轮缩放时间轴 · 放大后拖动平移 · 双击复位</span>'; };
   svg.addEventListener('mousemove', ev => {
+    if (sharePan) return;
     const rect = svg.getBoundingClientRect();
     const px = (ev.clientX - rect.left) / rect.width * W;
-    let i = Math.round((px - L) / step);
-    i = Math.max(0, Math.min(n - 1, i));
-    const X = xs(i).toFixed(1);
+    const t = Math.max(0, Math.min(1, (px - L) / (W - L - R)));
+    const gi = Math.round(i0 + t * (i1 - i0));
+    const j = Math.max(0, Math.min(m - 1, gi - i0));
+    const X = xs(i0 + j).toFixed(1);
     cross.setAttribute('x1', X); cross.setAttribute('x2', X); cross.style.display = '';
-    tip.style.display = 'block';
-    tip.style.left = Math.max(8, Math.min(92, xs(i) / W * 100)) + '%';
-    tip.innerHTML = `<b>${esc(D.x[i])}</b><br>份额 ${fx(sv[i], 1)} 亿份<br>上证指数 ${fx(iv[i], 2)}<br>估算净申购 ${sgn(nv[i], 1)} 亿元`;
+    if (readout) readout.innerHTML = `<b class="shr-date">${esc(D.x[i0 + j])}</b><span>份额 <b>${fx(sv[j], 1)}</b> 亿份</span><span>上证指数 <b>${fx(iv[j], 2)}</b></span><span>估算净申购 <b class="shr-val ${cls(nv[j])}">${sgn(nv[j], 1)}</b> 亿元</span>`;
   });
-  svg.addEventListener('mouseleave', () => { cross.style.display = 'none'; tip.style.display = 'none'; });
+  svg.addEventListener('mouseleave', () => { cross.style.display = 'none'; readoutHint(); });
+  svg.addEventListener('wheel', ev => {
+    if (!SHARE || !SHARE.ok || n < 2) return;
+    if (ev.deltaY > 0 && shareZoom.b - shareZoom.a >= 0.999) return;
+    ev.preventDefault();
+    const rect = svg.getBoundingClientRect();
+    const px = (ev.clientX - rect.left) / rect.width * W;
+    const frac = Math.max(0, Math.min(1, (px - L) / (W - L - R)));
+    const factor = Math.exp(Math.max(-360, Math.min(360, ev.deltaY)) * 0.0015);
+    zoomShare(factor, frac);
+  }, { passive: false });
+  svg.addEventListener('dblclick', () => { if (shareZoom.b - shareZoom.a < 0.999) resetShareZoom(); });
+  svg.addEventListener('pointerdown', ev => {
+    if (ev.pointerType === 'touch') return;
+    if (ev.button != null && ev.button !== 0) return;
+    if (shareZoom.b - shareZoom.a >= 0.999) return;
+    const rect = svg.getBoundingClientRect();
+    sharePan = { x0: ev.clientX, a0: shareZoom.a, span: shareZoom.b - shareZoom.a, plotPx: rect.width * (W - L - R) / W, moved: false };
+    document.body.classList.add('is-share-panning');
+  });
 }
+
+function drawShareChart() {
+  drawShareChartTo('shchart', 'shNote', 'shSummary', false);
+  if (document.body.classList.contains('share-modal-open')) {
+    drawShareChartTo('shModalChart', 'shNoteM', 'shModalSummary', true);
+  }
+  updateShareZoomUI();
+}
+
+function openShareModal() {
+  if (!SHARE || !SHARE.ok) { toast('份额历史还在加载中'); return; }
+  shareModalReturnFocus = document.activeElement;
+  document.body.classList.add('share-modal-open');
+  document.getElementById('shModal').setAttribute('aria-hidden', 'false');
+  document.getElementById('shModalScrim').setAttribute('aria-hidden', 'false');
+  syncShareControls();
+  drawShareChart();
+  setTimeout(() => {
+    if (!document.body.classList.contains('share-modal-open')) return;
+    const b = document.getElementById('shModalClose');
+    if (b) b.focus();
+  }, 80);
+}
+
+function closeShareModal() {
+  if (!document.body.classList.contains('share-modal-open')) return;
+  document.body.classList.remove('share-modal-open');
+  document.getElementById('shModal').setAttribute('aria-hidden', 'true');
+  document.getElementById('shModalScrim').setAttribute('aria-hidden', 'true');
+  if (shareModalReturnFocus && shareModalReturnFocus.focus) shareModalReturnFocus.focus();
+}
+
+function setSharePeriod(p) { shPeriod = p; shareZoom = { a: 0, b: 1 }; syncShareControls(); drawShareChart(); }
+function setShareSeries(s) { shSeries = s; syncShareControls(); drawShareChart(); }
 
 /* ---------------- 首屏市场温度卡 ---------------- */
 function renderPulse(j, clock) {
@@ -517,18 +654,56 @@ $('#refresh').addEventListener('click', async () => {
   b.disabled = false; b.textContent = '刷新数据';
 });
 
-/* 05 周期 / 标的切换 */
-$('#shSeg').addEventListener('click', e => {
-  const b = e.target.closest('button[data-v]');
-  if (!b) return;
-  shPeriod = b.dataset.v;
-  [...$('#shSeg').children].forEach(x => {
-    x.classList.toggle('on', x === b);
-    x.setAttribute('aria-pressed', x === b ? 'true' : 'false');
+/* 05 周期 / 标的切换 + 放大查看 */
+['shSeg', 'shSegM'].forEach(id => {
+  const g = document.getElementById(id);
+  if (g) g.addEventListener('click', e => {
+    const b = e.target.closest('button[data-v]');
+    if (b) setSharePeriod(b.dataset.v);
   });
-  drawShareChart();
 });
-$('#shSel').addEventListener('change', e => { shSeries = e.target.value; drawShareChart(); });
+['shSel', 'shSelM'].forEach(id => {
+  const s = document.getElementById(id);
+  if (s) s.addEventListener('change', e => setShareSeries(e.target.value));
+});
+const shExpand = $('#shExpand');
+if (shExpand) shExpand.addEventListener('click', openShareModal);
+const shModalClose = $('#shModalClose');
+if (shModalClose) shModalClose.addEventListener('click', closeShareModal);
+const shModalScrim = $('#shModalScrim');
+if (shModalScrim) shModalScrim.addEventListener('click', closeShareModal);
+document.querySelectorAll('[data-zoom-ctl]').forEach(ctl => {
+  ctl.addEventListener('click', e => {
+    const b = e.target.closest('button[data-zoom]');
+    if (!b || b.disabled) return;
+    if (b.dataset.zoom === 'reset') resetShareZoom();
+    else zoomShare(b.dataset.zoom === 'in' ? 0.8 : 1.25, 0.5);
+  });
+});
+window.addEventListener('pointermove', ev => {
+  if (!sharePan) return;
+  const p = sharePan;
+  const shift = p.plotPx > 0 ? -(ev.clientX - p.x0) / p.plotPx * p.span : 0;
+  const a = Math.max(0, Math.min(1 - p.span, p.a0 + shift));
+  if (Math.abs(a - shareZoom.a) > 1e-5) {
+    p.moved = true;
+    shareZoom = { a: a, b: a + p.span };
+    if (!sharePanRaf) sharePanRaf = requestAnimationFrame(() => { sharePanRaf = 0; drawShareChart(); });
+  }
+});
+function endSharePan() {
+  if (!sharePan) return;
+  const moved = sharePan.moved;
+  sharePan = null;
+  document.body.classList.remove('is-share-panning');
+  if (sharePanRaf) { cancelAnimationFrame(sharePanRaf); sharePanRaf = 0; }
+  if (moved) drawShareChart();
+}
+window.addEventListener('pointerup', endSharePan);
+window.addEventListener('pointercancel', endSharePan);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && document.body.classList.contains('share-modal-open')) closeShareModal();
+});
 
 /* 03 行业筛选 / 排序 */
 $('#secQ').addEventListener('input', paintSectors);
@@ -545,6 +720,7 @@ $('#secSort').addEventListener('click', e => {
 
 /* 键盘：/ 聚焦行业筛选 */
 document.addEventListener('keydown', e => {
+  if (document.body.classList.contains('share-modal-open')) return;
   const tag = (e.target && e.target.tagName ? e.target.tagName : '').toLowerCase();
   const typing = ['input', 'textarea', 'select'].indexOf(tag) >= 0 || (e.target && e.target.isContentEditable);
   if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
