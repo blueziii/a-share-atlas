@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """极简 Markdown → HTML（只覆盖 docs/*.md 用到的语法：
-标题 / 列表 / 表格 / 代码块 / 行内代码 / 粗体 / 链接）。不引第三方库。"""
+    标题 / 无序列表 / 有序列表 / 引用 / 表格 / 代码块 / 行内代码 / 粗体 / 链接）。
+不引第三方库。"""
 from __future__ import annotations
 
 import html
@@ -22,7 +23,26 @@ def md_to_html(md: str) -> str:
     i = 0
 
     def cells(row: str):
-        return [c.strip() for c in row.strip().strip("|").split("|")]
+        """按 | 切单元格，但不切反引号里的 |（例如 |Δlog C|）。"""
+        s = row.strip()
+        if s.startswith("|"):
+            s = s[1:]
+        if s.endswith("|"):
+            s = s[:-1]
+        out: list[str] = []
+        buf: list[str] = []
+        in_code = False
+        for ch in s:
+            if ch == "`":
+                in_code = not in_code
+                buf.append(ch)
+            elif ch == "|" and not in_code:
+                out.append("".join(buf).strip())
+                buf = []
+            else:
+                buf.append(ch)
+        out.append("".join(buf).strip())
+        return out
 
     while i < n:
         ln = lines[i]
@@ -49,20 +69,47 @@ def md_to_html(md: str) -> str:
                 i += 1
             out.append("</table>")
             continue
+        if ln.strip().startswith(">"):
+            buf = []
+            while i < n and lines[i].strip().startswith(">"):
+                buf.append(lines[i].strip()[1:].lstrip())
+                i += 1
+            out.append("<blockquote>" + "".join(f"<p>{_inline(x)}</p>" for x in buf if x) + "</blockquote>")
+            continue
         if ln.strip().startswith(("- ", "* ")):
             items = []
             while i < n and lines[i].strip().startswith(("- ", "* ")):
-                items.append(lines[i].strip()[2:])
+                item = lines[i].strip()[2:]
                 i += 1
+                while i < n and lines[i].strip() and lines[i].startswith(("  ", "\t")):
+                    item += " " + lines[i].strip()
+                    i += 1
+                items.append(item)
             out.append("<ul>" + "".join(f"<li>{_inline(x)}</li>" for x in items) + "</ul>")
+            continue
+        m = re.match(r"^\s*\d+\.\s+(.*)$", ln)
+        if m:
+            items = []
+            while i < n:
+                mi = re.match(r"^\s*\d+\.\s+(.*)$", lines[i])
+                if not mi:
+                    break
+                item = mi.group(1)
+                i += 1
+                while i < n and lines[i].strip() and lines[i].startswith(("  ", "\t")):
+                    item += " " + lines[i].strip()
+                    i += 1
+                items.append(item)
+            out.append("<ol>" + "".join(f"<li>{_inline(x)}</li>" for x in items) + "</ol>")
             continue
         if not ln.strip():
             i += 1
             continue
         buf = [ln]
         i += 1
-        while (i < n and lines[i].strip() and not lines[i].startswith(("#", "|", "```"))
-               and not lines[i].strip().startswith(("- ", "* "))):
+        while (i < n and lines[i].strip() and not lines[i].startswith(("#", "|", "```", ">"))
+               and not lines[i].strip().startswith(("- ", "* "))
+               and not re.match(r"^\s*\d+\.\s+", lines[i])):
             buf.append(lines[i])
             i += 1
         out.append("<p>" + _inline(" ".join(x.strip() for x in buf)) + "</p>")

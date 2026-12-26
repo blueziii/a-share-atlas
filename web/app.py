@@ -113,13 +113,23 @@ def about():
     root = request.script_root or ""
     head = ("<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'>"
             "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+            "<meta name='theme-color' content='#0b0f0e'>"
             "<title>方法与验证 · 形态对比</title>"
-            "<link rel='stylesheet' href='" + root + "/app.css'></head><body>"
-            "<div class='doc'><p><a href='" + root + "/'>&larr; 回到页面</a></p>"
-            "<h1>方法与验证</h1>"
-            "<p style='color:#7c7668;font-size:13px'>两页文档合并渲染：方法（怎么算） + 验证（准不准）。"
-            "内容来自 <code>docs/method.md</code> 与 <code>docs/validation.md</code>。</p>")
-    page = head + _doc("method.md") + "<hr>" + _doc("validation.md") + "</div></body></html>"
+            "<link rel='icon' href=\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='4' fill='%23d7f26b'/%3E%3Ctext x='32' y='46' font-size='42' font-family='serif' font-weight='700' text-anchor='middle' fill='%230b0f0e'%3E%E5%BD%A2%3C/text%3E%3C/svg%3E\">"
+            "<link rel='stylesheet' href='" + root + "/app.css'></head><body class='doc-body'>"
+            "<header class='topbar'><div class='wrap topbar-in'><div class='topbar-left'>"
+            "<a class='brandmark' href='" + root + "/' aria-label='返回形态对比'><span>形</span></a>"
+            "<nav class='topnav'><a href='/home'>A股·今日</a>"
+            "<a href='" + root + "/' class='on' aria-current='page'>形态对比</a></nav></div>"
+            "<div class='topbar-right'><a class='toplink' href='" + root + "/'>&larr; 返回对照</a></div>"
+            "</div></header>"
+            "<main class='doc-shell'><header class='doc-hero'><p class='eyebrow'>METHODOLOGY &amp; VALIDATION</p>"
+            "<h1>方法与验证</h1><p class='doc-lede'>两页文档合并渲染：方法（怎么算）+ 验证（准不准）。"
+            "内容来自 <code>docs/method.md</code> 与 <code>docs/validation.md</code>。</p></header>"
+            "<article class='doc'>")
+    page = head + _doc("method.md") + "<hr>" + _doc("validation.md") + "</article>"
+    page += ("<p class='doc-foot'>文档为本地渲染；数据更新后请重跑 "
+             "<code>scripts/report_validation.py</code> 刷新验证报告。</p></main></body></html>")
     r = make_response(page)
     r.headers["Content-Type"] = "text/html; charset=utf-8"
     return r

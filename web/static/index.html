@@ -3,72 +3,176 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0f0e">
+<meta name="description" content="形态对比：在 A 股历史里寻找形态相似的片段，用 80% 区间参考未来波动与回撤。不预测方向，不给目标价。">
 <title>形态对比 · A 股历史相似行情与风险参考</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='4' fill='%23d7f26b'/%3E%3Ctext x='32' y='46' font-size='42' font-family='serif' font-weight='700' text-anchor='middle' fill='%230b0f0e'%3E%E5%BD%A2%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
+<a class="skip-link" href="#result">跳到对照结果</a>
 
-<div class="menubar">
-  <div class="menuin">
-    <a href="/home" class="mi" title="首页：A股今日（指数 / 涨跌家数 / 行业 / 国家队 ETF 资金）">A股·今日</a>
-    <a href="/compare/" class="mi on" title="单只股票的历史相似行情 / 80% 区间 / 紫线">形态对比</a>
-  </div>
-</div>
-
-<header class="top">
-  <div class="wrap">
-    <div class="brand">
-      <span class="logo">形</span>
-      <div>
-        <h1>形态对比</h1>
-        <p>A 股历史相似行情与风险参考</p>
-      </div>
+<header class="topbar" id="topbar">
+  <div class="wrap topbar-in">
+    <div class="topbar-left">
+      <a class="brandmark" href="./" aria-label="形态对比首页"><span>形</span></a>
+      <nav class="topnav" aria-label="站点导航">
+        <a href="/home" title="A股·今日：指数 / 涨跌家数 / 行业 / 国家队 ETF 资金">A股·今日</a>
+        <a href="./" class="on" aria-current="page" title="单只股票的历史相似行情 / 80% 区间 / 紫线">形态对比</a>
+      </nav>
     </div>
-    <div class="meta">
-      <span>数据截至 <b id="lastDate">—</b></span>
-      <a class="ghost" href="/about" target="_blank">方法与验证</a>
-      <button id="updbtn" class="ghost" title="只抓当前这只股票的最新日线；有新 K 线才写回并重建面板">核对最新数据</button>
-      <button id="updallbtn" class="ghost" title="重抓全市场日线并重建面板（约 4 分钟）">更新全市场</button>
-      <span id="updtip" class="updtip"></span>
+    <div class="topbar-right">
+      <span class="data-date"><span class="mono">DATA AS OF</span> <b id="lastDate">—</b></span>
+      <button type="button" class="toplink archive-btn" id="archiveBtn" aria-controls="archiveDrawer" aria-expanded="false">
+        研究档案 <span class="count-badge" id="archiveBadge">0</span>
+      </button>
+      <a class="toplink" href="/about" target="_blank" title="方法与验证">方法与验证 <span aria-hidden="true">↗</span></a>
       <span class="build" id="build" title="前端文件版本">__BUILD__</span>
     </div>
   </div>
 </header>
 
-<div class="bar">
-  <div class="wrap">
-    <div class="search">
-      <input id="q" placeholder="输入代码或名称，如 300979" autocomplete="off">
-      <ul id="sug"></ul>
+<section class="hero" aria-labelledby="heroTitle">
+  <div class="hero-grid wrap">
+    <div class="hero-main">
+      <p class="eyebrow hero-eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> A-SHARE PATTERN ARCHIVE <span class="slash">/</span> SINCE 2019</p>
+      <h1 class="hero-title" id="heroTitle"><span>形态</span><span class="outline">对比</span></h1>
+      <p class="hero-tagline">历史不重演，形态留<em>回声</em>。</p>
+      <p class="hero-desc">在 5,000+ 只 A 股里找到形态相似的片段，再用 80% 区间看未来能晃多宽。只谈幅度与回撤，<b>不猜方向，不给目标价。</b></p>
+      <div class="hero-principles" aria-label="研究原则">
+        <span>全因果检索</span>
+        <span>80% 区间</span>
+        <span>只用价格与量能</span>
+        <span>不给买卖信号</span>
+      </div>
     </div>
-    <div class="seg" id="segP">
-      <button type="button" data-v="d">日线</button>
-      <button type="button" data-v="w" class="on">周线</button>
-      <button type="button" data-v="m">月线</button>
+
+    <aside class="hero-card" aria-label="研究原则与数据概览">
+      <div class="hero-card-head">
+        <span>RESEARCH PRINCIPLE</span>
+        <span class="mono">NO. 01</span>
+      </div>
+      <div class="hero-card-main">
+        <div class="coverage-big"><span>80</span><sup>%</sup></div>
+        <div class="coverage-copy">
+          <b>区间，不是胜率。</b>
+          <p>名义覆盖 80%，3 折样本外实测 79–86%。它描述幅度，不判断涨跌。</p>
+        </div>
+      </div>
+      <svg class="hero-band" viewBox="0 0 480 140" role="img" aria-label="以现价为轴向外张开的 80% 区间示意">
+        <defs>
+          <linearGradient id="heroFill" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stop-color="#b79bff" stop-opacity=".02"/>
+            <stop offset="1" stop-color="#b79bff" stop-opacity=".22"/>
+          </linearGradient>
+        </defs>
+        <g stroke="rgba(238,233,220,.08)" stroke-width="1">
+          <line x1="0" y1="26" x2="480" y2="26"/>
+          <line x1="0" y1="72" x2="480" y2="72"/>
+          <line x1="0" y1="118" x2="480" y2="118"/>
+        </g>
+        <path d="M 224 72 C 286 66 340 36 472 12 L 472 126 C 340 102 286 78 224 72 Z" fill="url(#heroFill)"/>
+        <path d="M 224 72 C 286 66 340 36 472 12" fill="none" stroke="#b79bff" stroke-width="1.1" stroke-dasharray="4 4" opacity=".75"/>
+        <path d="M 224 72 C 286 78 340 102 472 126" fill="none" stroke="#b79bff" stroke-width="1.1" stroke-dasharray="4 4" opacity=".75"/>
+        <path d="M 10 121 C 58 114 82 116 116 104 S 184 79 224 72" fill="none" stroke="#eee9dc" stroke-width="1.8"/>
+        <path d="M 224 72 C 270 60 298 48 334 54 S 404 42 472 38" fill="none" stroke="#c4abff" stroke-width="2.2"/>
+        <path d="M 224 72 C 270 84 304 94 342 92 S 410 106 472 104" fill="none" stroke="#8d79c8" stroke-width="1.2" opacity=".55"/>
+        <line x1="224" y1="8" x2="224" y2="134" stroke="#d7f26b" stroke-width="1" stroke-dasharray="3 4" opacity=".6"/>
+        <circle cx="224" cy="72" r="3.8" fill="#d7f26b" stroke="#0b0f0e" stroke-width="2"/>
+        <circle cx="472" cy="38" r="2.8" fill="#c4abff"/>
+        <text x="232" y="19" font-size="9" fill="#d7f26b" letter-spacing="1.2">NOW</text>
+        <text x="472" y="130" font-size="10" fill="#b79bff" text-anchor="end">80% RANGE</text>
+        <text x="472" y="7" font-size="10" fill="#c4abff" text-anchor="end">POSSIBLE SHAPE</text>
+      </svg>
+      <div class="hero-card-foot">
+        <div><span>UNIVERSE</span><b id="statN">—</b><small>只 A 股</small></div>
+        <div><span>WEEKLY BARS</span><b id="statT">—</b><small>根周线</small></div>
+        <div><span>BANDS</span><b>13</b><small>档区间标定</small></div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<div class="toolbar" id="toolbar">
+  <div class="wrap toolbar-in">
+    <div class="search" role="search">
+      <svg class="search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13 13l4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <input id="q" type="search" placeholder="代码 / 名称，如 300979" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-controls="sug" aria-expanded="false" aria-label="搜索股票">
+      <kbd class="search-kbd" title="快捷键 Ctrl+K 或 /">⌘K</kbd>
+      <ul id="sug" role="listbox" aria-label="股票搜索结果"></ul>
     </div>
-    <label class="hsel">看未来 <select id="hsel"></select></label>
+    <div class="seg" id="segP" role="group" aria-label="K 线周期">
+      <button type="button" data-v="d" aria-pressed="false">日线</button>
+      <button type="button" data-v="w" class="on" aria-pressed="true">周线</button>
+      <button type="button" data-v="m" aria-pressed="false">月线</button>
+    </div>
+    <label class="hsel"><span>看未来</span><select id="hsel" aria-label="看未来 N 期"></select></label>
     <span class="cur" id="cur">—</span>
+    <div class="tool-actions">
+      <button id="updbtn" class="btn btn-ghost btn-sm" title="只抓当前这只股票的最新日线；有新 K 线才写回并重建面板">核对最新</button>
+      <button id="updallbtn" class="btn btn-ghost btn-sm" title="重抓全市场日线并重建面板（约 4 分钟）">更新全市场</button>
+      <span id="updtip" class="updtip" role="status"></span>
+    </div>
   </div>
 </div>
 
-<main class="wrap">
-  <section class="card">
-    <div class="cardhd">
-      <span class="no">01</span><h2>选一段走势来比</h2>
+<main class="wrap main">
+  <section class="panel picker-panel reveal" aria-labelledby="pickTitle">
+    <div class="section-head">
+      <span class="section-num" aria-hidden="true">01</span>
+      <div class="head-copy">
+        <p class="eyebrow">DRAW A WINDOW</p>
+        <h2 id="pickTitle">选一段走势来比</h2>
+      </div>
       <span class="hint" id="selInfo"></span>
     </div>
-    <div id="picker"></div>
+    <div id="picker" class="chart-frame picker-frame"></div>
+    <div class="picker-tools">
+      <div class="tool-group" id="quickLens" role="group" aria-label="快捷窗口长度"></div>
+      <div class="tool-group nudge-group" role="group" aria-label="平移窗口">
+        <button type="button" id="selPrev" class="icon-btn" title="窗口前移一期" aria-label="窗口前移一期">←</button>
+        <button type="button" id="selNext" class="icon-btn" title="窗口后移一期" aria-label="窗口后移一期">→</button>
+      </div>
+      <span class="scroll-hint">← 左右滑动看全图 →</span>
+      <div class="pick-read" id="pickRead">移动查看每根 K 线 · 按住左右拖动改选</div>
+    </div>
   </section>
 
-  <section class="card" id="result">
+  <section class="panel result-panel reveal" id="result" aria-label="对照结果">
     <div class="idle">在上图拖动选一段走势，自动出结果</div>
   </section>
 </main>
 
-<footer class="foot">
-  只作研究参考 · 不预测股价 · 不给目标价、不给上涨概率
-  <span id="footinfo"></span>
+<footer class="footer">
+  <div class="wrap footer-in">
+    <div class="footer-brand">
+      <span class="brandmark brandmark-fade" aria-hidden="true"><span>形</span></span>
+      <div>
+        <b>形态对比</b>
+        <p>只作研究参考 · 不预测股价 · 不给目标价、不给上涨概率 · 数据为日线收盘口径</p>
+      </div>
+    </div>
+    <div class="footer-meta">
+      <span id="footinfo"></span>
+      <a href="#" class="to-top" aria-label="回到顶部">回到顶部 ↑</a>
+    </div>
+  </div>
 </footer>
+
+<div class="archive-scrim" id="archiveScrim" aria-hidden="true"></div>
+<aside class="archive-drawer" id="archiveDrawer" aria-hidden="true" aria-label="研究档案">
+  <div class="archive-head">
+    <div>
+      <p class="eyebrow">RESEARCH ARCHIVE</p>
+      <h2>研究档案 <span id="archiveCount">0</span></h2>
+    </div>
+    <button type="button" class="icon-btn" id="archiveClose" aria-label="关闭研究档案">×</button>
+  </div>
+  <p class="archive-note">只保存在本机浏览器。点击任意档案，恢复当时的股票、周期、比对窗口和观察档位。</p>
+  <div id="archiveList" class="archive-list"></div>
+</aside>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="/app.js"></script>
 </body>

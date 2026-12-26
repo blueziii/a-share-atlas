@@ -1,29 +1,105 @@
 'use strict';
-/* 形态比对 · 前端（2026-12-15 全新实现）
-   页面：选股 → 选区间（拖动）→ 结果（主图：现价轴 + 80% 区间 + 紫线；右侧三个数字；相似片段） */
+/* ============================================================
+   形态对比 · 前端
+   选股 → 选窗口（拖动 / 快捷 / 平移 / 键盘）→ 对照 → 研究档案
+   ============================================================ */
 
 const $ = s => document.querySelector(s);
-const W = 1280, HH = 430, PAD = {l: 62, r: 56, t: 16, b: 30};
+const $$ = s => Array.from(document.querySelectorAll(s));
+const VIEW = { W: 1280, H: 430, PAD: { l: 64, r: 64, t: 20, b: 34 } };
+const COL = {
+  bg: '#0a100e',
+  up: '#ff6b52',
+  down: '#3dd6a3',
+  path: '#c4abff',
+  pathSoft: '#8d79c8',
+  band: '#a68cff',
+  alt: '#8d79c8',
+  accent: '#d7f26b',
+  gold: '#e6c989',
+  grid: 'rgba(238,233,220,.075)',
+  gridStrong: 'rgba(238,233,220,.13)',
+  axis: 'rgba(238,233,220,.46)',
+  axisFaint: 'rgba(238,233,220,.30)',
+  text: '#eee9dc'
+};
+const DIMS = [
+  ['price', '价形'], ['vol', '量能'], ['amp', '振幅'],
+  ['kdj', 'KDJ'], ['macd', 'MACD'], ['mkt', '大盘']
+];
 
 let STOCKS = [], CUR = null, PERIOD = 'w';
-let OV = null, SEL = {i0: 0, i1: 0}, H = 26;
+let OV = null, SEL = { i0: 0, i1: 0 }, H = 26;
 let ANALOG = null, TREND = null;
 let SEQ = 0;
 let PICKER_GEOM = null, dragging = false, dragFrom = 0;
+let DRAG_START_SEL = null;
 let CHART_INFO = null;
 let URLQ = new URLSearchParams(location.search);
 let APPLY_URL = true;
-let LS = {};
-try { LS = JSON.parse(localStorage.getItem('ssim_last') || '{}') || {}; } catch (e) { LS = {}; }
-let PENDING_SEL = null;
+const LS = readJson('ssim_last', {});
+let PENDING_SEL = null, PENDING_H = null;
+let SUG_IDX = -1, SUG_ITEMS = [];
+let SAVED = readJson('ssim_saved_v1', []);
+if (!Array.isArray(SAVED)) SAVED = [];
+let TOAST_TIMER = null;
 
-/* 单端口挂载（/compare/…）时：把 /api/... 请求自动带上 /compare 前缀（同一进程里的另一个站点） */
+/* 单端口挂载（/compare/…）时，把 /api/... 请求自动带上 /compare 前缀 */
 (function () {
   if (!/^\/compare(\/|$)/.test(location.pathname)) return;
   const of = window.fetch.bind(window);
   window.fetch = (u, o) => (typeof u === 'string' && u.indexOf('/api/') === 0)
     ? of('/compare' + u, o) : of(u, o);
 })();
+
+function readJson(key, fallback) {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) || 'null');
+    return v == null ? fallback : v;
+  } catch (e) { return fallback; }
+}
+function writeJson(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+}
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+function fmtPct(x, nd) {
+  if (x == null || !Number.isFinite(Number(x))) return '—';
+  nd = (nd == null) ? 1 : nd;
+  const n = Number(x);
+  return (n > 0 ? '+' : '') + n.toFixed(nd) + '%';
+}
+function fmtPrice(x) {
+  if (x == null || !Number.isFinite(Number(x))) return '—';
+  const n = Number(x);
+  return n.toFixed(Math.abs(n) < 100 ? 2 : 1);
+}
+function fmtAxis(x) {
+  if (x == null || !Number.isFinite(Number(x))) return '—';
+  const n = Number(x);
+  return n.toFixed(n < 20 ? 2 : 1);
+}
+function fmtVol(v) {
+  if (v == null || !Number.isFinite(Number(v))) return '—';
+  const n = Number(v);
+  if (n >= 1e8) return (n / 1e8).toFixed(2) + '亿';
+  if (n >= 1e4) return (n / 1e4).toFixed(1) + '万';
+  return n.toFixed(0);
+}
+function mktOf(code) { return String(code || '').slice(0, 2).toUpperCase(); }
+function periodCN(p) { return ({ d: '日线', w: '周线', m: '月线' })[p] || p; }
+function unitOf(p) { return ({ d: '天', w: '周', m: '月' })[p] || ''; }
+function plainCode(code) { return String(code || '').slice(2); }
+
+function toast(msg) {
+  const el = $('#toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('on');
+  clearTimeout(TOAST_TIMER);
+  TOAST_TIMER = setTimeout(() => el.classList.remove('on'), 2300);
+}
 
 function syncUrl() {
   if (!CUR || !OV) return;
@@ -35,35 +111,25 @@ function syncUrl() {
     u.searchParams.set('i1', SEL.i1);
     u.searchParams.set('H', H);
     history.replaceState(null, '', u.toString());
-    try {
-      localStorage.setItem('ssim_last', JSON.stringify({code: CUR.code, period: PERIOD, H: H}));
-    } catch (e2) {}
+    writeJson('ssim_last', { code: CUR.code, period: PERIOD, H: H });
   } catch (e) {}
 }
 
-function esc(s) {
-  return String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+function setSegUI() {
+  $$('#segP button').forEach(b => {
+    const on = b.dataset.v === PERIOD;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
 }
-function fmtPct(x, nd) {
-  if (x == null || !isFinite(x)) return '—';
-  nd = (nd == null) ? 1 : nd;
-  return (x > 0 ? '+' : '') + Number(x).toFixed(nd) + '%';
+
+function loadingHtml(msg, sub) {
+  return `<div class="loading" role="status"><div class="loading-mark" aria-hidden="true"></div><div>${esc(msg)}</div><small>${esc(sub || 'LOADING')}</small></div>`;
 }
-/* 小 sparkline：给定一串 % （从 0 起），画一条折线。涨=红、跌=绿（A 股色） */
-function sparkSvg(vals) {
-  if (!vals || vals.length < 2) return '';
-  const W = 180, HH = 30, p = 3;
-  const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
-  const rng = (hi - lo) || 1;
-  const X = i => p + i / (vals.length - 1) * (W - p * 2);
-  const Y = v => p + (1 - (v - lo) / rng) * (HH - p * 2);
-  let d = '';
-  vals.forEach((v, i) => { d += (i ? ' L ' : 'M ') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); });
-  const col = vals[vals.length - 1] >= 0 ? '#b02a1f' : '#1c6b4a';
-  return `<svg viewBox="0 0 ${W} ${HH}" preserveAspectRatio="none" style="width:100%;height:30px;display:block">
-    <line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="#e2ddcf"/>
-    <path d="${d}" fill="none" stroke="${col}" stroke-width="1.5"/></svg>`;
+function errorHtml(msg) {
+  return `<div class="error-state"><b>读取失败</b> · ${esc(msg)}</div>`;
 }
+
 async function jget(u) {
   const r = await fetch(u);
   const j = await r.json().catch(() => ({}));
@@ -71,135 +137,371 @@ async function jget(u) {
   return j;
 }
 
+/* ---------------- 小走势线 ---------------- */
+function sparkSvg(vals) {
+  if (!vals || vals.length < 2) return '';
+  const W = 200, HH = 34, p = 4;
+  const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
+  const rng = (hi - lo) || 1;
+  const X = i => p + i / (vals.length - 1) * (W - p * 2);
+  const Y = v => p + (1 - (v - lo) / rng) * (HH - p * 2);
+  let d = '';
+  vals.forEach((v, i) => { d += (i ? ' L ' : 'M ') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); });
+  const col = vals[vals.length - 1] >= 0 ? COL.up : COL.down;
+  const last = vals.length - 1;
+  const area = `${d} L ${X(last).toFixed(1)} ${Y(0).toFixed(1)} L ${X(0).toFixed(1)} ${Y(0).toFixed(1)} Z`;
+  return `<svg viewBox="0 0 ${W} ${HH}" preserveAspectRatio="none" aria-hidden="true">
+    <line x1="0" x2="${W}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="rgba(238,233,220,.14)" stroke-dasharray="2 3"/>
+    <path d="${area}" fill="${col}" opacity=".085"/>
+    <path d="${d}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${X(last).toFixed(1)}" cy="${Y(vals[last]).toFixed(1)}" r="2.1" fill="${col}"/>
+  </svg>`;
+}
+
 /* ---------------- 股票列表 / 搜索 ---------------- */
 async function loadStocks() {
   const j = await jget('/api/stocks?period=' + PERIOD);
-  STOCKS = j.stocks;
-  $('#lastDate').textContent = j.last;
+  STOCKS = j.stocks || [];
+  $('#lastDate').textContent = j.last || '—';
 }
 
-$('#q').addEventListener('input', e => {
-  const q = e.target.value.trim().toLowerCase();
+function closeSug() {
   const box = $('#sug');
-  if (!q) { box.classList.remove('on'); return; }
-  const f = STOCKS.filter(s => s.code.includes(q) || s.name.toLowerCase().includes(q)).slice(0, 20);
-  box.innerHTML = f.map(s => `<li data-code="${s.code}">${esc(s.name)} <span>${s.code.slice(2)}</span></li>`).join('');
-  box.classList.toggle('on', f.length > 0);
-});
-$('#sug').addEventListener('click', e => {
-  const li = e.target.closest('li'); if (!li) return;
-  const s = STOCKS.find(x => x.code === li.dataset.code); if (!s) return;
-  CUR = s;
-  $('#q').value = s.name + ' ' + s.code.slice(2);
-  $('#sug').classList.remove('on');
-  loadOverview();
-});
-document.addEventListener('click', e => {
-  if (!e.target.closest || !e.target.closest('.search')) $('#sug').classList.remove('on');
-});
+  if (box) box.classList.remove('on');
+  const q = $('#q');
+  if (q) {
+    q.setAttribute('aria-expanded', 'false');
+    q.removeAttribute('aria-activedescendant');
+  }
+  SUG_IDX = -1;
+}
 
-$('#segP').addEventListener('click', async e => {
-  const b = e.target.closest('button'); if (!b) return;
-  [...$('#segP').children].forEach(x => x.classList.toggle('on', x === b));
-  PERIOD = b.dataset.v;
-  try { await loadStocks(); await loadOverview(); }
-  catch (err) { $('#result').innerHTML = `<div class="err">${esc(err.message)}</div>`; }
-});
-$('#hsel').addEventListener('change', () => {
-  H = +$('#hsel').value;
-  runAnalysis();
-});
+function renderSug() {
+  const qEl = $('#q'), box = $('#sug');
+  if (!qEl || !box) return;
+  const q = qEl.value.trim().toLowerCase();
+  if (!q) { SUG_ITEMS = []; closeSug(); return; }
+  SUG_ITEMS = STOCKS.filter(s => s.code.includes(q) || String(s.name).toLowerCase().includes(q)).slice(0, 20);
+  SUG_IDX = -1;
+  if (!SUG_ITEMS.length) {
+    box.innerHTML = '<li class="sug-empty" role="option" aria-disabled="true">没有匹配的股票</li>';
+    box.classList.add('on');
+    qEl.setAttribute('aria-expanded', 'true');
+    qEl.removeAttribute('aria-activedescendant');
+    return;
+  }
+  box.innerHTML = SUG_ITEMS.map((s, i) => `
+    <li role="option" id="sug-opt-${i}" data-idx="${i}" aria-selected="false">
+      <span class="sug-name">${esc(s.name)}</span>
+      <span class="sug-meta"><span class="sug-code">${esc(plainCode(s.code))}</span><span class="sug-mkt">${esc(mktOf(s.code))}</span></span>
+    </li>`).join('');
+  box.classList.add('on');
+  qEl.setAttribute('aria-expanded', 'true');
+}
+
+function setSugIdx(i) {
+  if (!SUG_ITEMS.length) return;
+  SUG_IDX = (i + SUG_ITEMS.length) % SUG_ITEMS.length;
+  const box = $('#sug');
+  Array.from(box.children).forEach((li, j) => {
+    if (!li.dataset.idx) return;
+    const on = j === SUG_IDX;
+    li.classList.toggle('active', on);
+    li.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  const el = box.children[SUG_IDX];
+  if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+  $('#q').setAttribute('aria-activedescendant', 'sug-opt-' + SUG_IDX);
+}
+
+function chooseStock(s) {
+  if (!s) return;
+  CUR = s;
+  $('#q').value = s.name + ' ' + plainCode(s.code);
+  closeSug();
+  loadOverview();
+}
+
+/* ---------------- 研究档案（localStorage） ---------------- */
+function persistSaved() {
+  writeJson('ssim_saved_v1', SAVED.slice(0, 30));
+  renderArchive();
+}
+
+function renderArchive() {
+  const badge = $('#archiveBadge'), count = $('#archiveCount'), list = $('#archiveList');
+  if (badge) badge.textContent = String(SAVED.length);
+  if (count) count.textContent = String(SAVED.length);
+  if (!list) return;
+  if (!SAVED.length) {
+    list.innerHTML = '<div class="archive-empty">还没有档案。<br>看到想回头复核的窗口时，点「存入档案」。</div>';
+    return;
+  }
+  list.innerHTML = SAVED.map(m => `
+    <div class="archive-item">
+      <div class="archive-item-top">
+        <span class="code">${esc(mktOf(m.code))} ${esc(plainCode(m.code))}</span>
+        <span>${esc(periodCN(m.period))} · 未来 ${esc(m.H)} ${esc(unitOf(m.period))}</span>
+      </div>
+      <h3>${esc(m.name)}</h3>
+      <div class="archive-item-dates">${esc(m.date0)} → ${esc(m.date1)}</div>
+      <div class="archive-figs">
+        <span>80% 区间 <b>${fmtPct(m.lo, 0)} ~ ${fmtPct(m.hi, 0)}</b></span>
+        <span>覆盖 <b>${m.cov != null ? Number(m.cov).toFixed(1) + '%' : '—'}</b></span>
+        <span>波动 <b>${m.vol != null ? Number(m.vol).toFixed(1) + '%' : '—'}</b></span>
+      </div>
+      <div class="archive-actions">
+        <button type="button" class="btn btn-accent" data-open="${esc(m.id)}">打开对照</button>
+        <button type="button" class="icon-btn" data-del="${esc(m.id)}" title="删除这条档案" aria-label="删除 ${esc(m.name)} 的档案">×</button>
+      </div>
+    </div>`).join('');
+}
+
+function openArchive() {
+  document.body.classList.add('archive-open');
+  $('#archiveDrawer').setAttribute('aria-hidden', 'false');
+  $('#archiveScrim').setAttribute('aria-hidden', 'false');
+  $('#archiveBtn').setAttribute('aria-expanded', 'true');
+  setTimeout(() => {
+    if (!document.body.classList.contains('archive-open')) return;
+    const b = $('#archiveClose'); if (b) b.focus();
+  }, 240);
+}
+function closeArchive(restoreFocus) {
+  document.body.classList.remove('archive-open');
+  $('#archiveDrawer').setAttribute('aria-hidden', 'true');
+  $('#archiveScrim').setAttribute('aria-hidden', 'true');
+  $('#archiveBtn').setAttribute('aria-expanded', 'false');
+  if (restoreFocus) $('#archiveBtn').focus();
+}
+
+async function restoreSaved(id) {
+  const item = SAVED.find(x => x.id === id);
+  if (!item) return;
+  closeArchive(false);
+  if (item.period !== PERIOD) {
+    PERIOD = item.period;
+    setSegUI();
+    try { await loadStocks(); } catch (e) { toast('切换周期失败：' + e.message); return; }
+  }
+  const s = STOCKS.find(x => x.code === item.code);
+  if (!s) { toast('这条档案对应的股票已不在当前列表中'); return; }
+  PENDING_SEL = { i0: Number(item.i0), i1: Number(item.i1) };
+  PENDING_H = Number(item.H);
+  CUR = s;
+  $('#q').value = s.name + ' ' + plainCode(s.code);
+  closeSug();
+  await loadOverview();
+  toast('已打开档案：' + item.name);
+}
+
+function saveStudy(btn) {
+  if (!ANALOG || !TREND || !OV || !TREND.band) return;
+  const band = TREND.band;
+  const bp = (band.points || [])[band.points.length - 1] || { lo: band.price, hi: band.price };
+  const lo = (bp.lo / band.price - 1) * 100, hi = (bp.hi / band.price - 1) * 100;
+  const rk = ANALOG.risk || {};
+  const item = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    code: OV.code, name: OV.name, period: PERIOD, H: H,
+    i0: SEL.i0, i1: SEL.i1,
+    date0: OV.dates[SEL.i0], date1: OV.dates[SEL.i1],
+    price: band.price,
+    lo: Number.isFinite(lo) ? +lo.toFixed(1) : null,
+    hi: Number.isFinite(hi) ? +hi.toFixed(1) : null,
+    cov: band.measured_cov_pct,
+    vol: rk.vol_pct,
+    savedAt: new Date().toISOString()
+  };
+  const key = x => [x.code, x.period, x.i0, x.i1, x.H].join('|');
+  SAVED = SAVED.filter(x => key(x) !== key(item));
+  SAVED.unshift(item);
+  SAVED = SAVED.slice(0, 30);
+  persistSaved();
+  if (btn) {
+    btn.textContent = '已存入 ✓';
+    setTimeout(() => { if (btn.isConnected) btn.textContent = '存入档案'; }, 1600);
+  }
+  toast('已存入研究档案 · 可在右上角打开');
+}
 
 /* ---------------- 一只股票的全历史 ---------------- */
 async function loadOverview() {
+  if (!CUR) return;
   const seq = ++SEQ;
-  $('#result').innerHTML = '<div class="idle">加载中…</div>';
-  const d = await jget(`/api/overview?period=${PERIOD}&code=${CUR.code}`);
-  if (seq !== SEQ) return;
-  OV = d;
-  $('#cur').textContent = `${d.name} ${d.code.slice(2)}　${d.dates[0]} ~ ${d.dates[d.T - 1]}`;
-  let H0 = d.defaultH;
-  const qh = URLQ.get('H') || (LS && LS.H);
-  if (APPLY_URL && qh && d.horizons.indexOf(+qh) >= 0) H0 = +qh;
-  $('#hsel').innerHTML = d.horizons
-    .map(h => `<option value="${h}"${h === H0 ? ' selected' : ''}>${h} ${d.unit}</option>`).join('');
-  H = H0;
-  const L = Math.min(d.defaultL, d.T);
-  SEL = {i0: d.T - L, i1: d.T - 1};
-  if (APPLY_URL) {
-    const a = Number(URLQ.get('i0')), b = Number(URLQ.get('i1'));
-    if (Number.isInteger(a) && Number.isInteger(b) && a >= 0 && b < d.T && b - a + 1 >= 5) {
-      SEL = {i0: a, i1: b};
+  $('#result').innerHTML = loadingHtml('载入历史行情…', 'LOADING OVERVIEW');
+  try {
+    const d = await jget('/api/overview?period=' + PERIOD + '&code=' + encodeURIComponent(CUR.code));
+    if (seq !== SEQ) return;
+    OV = d;
+    $('#cur').innerHTML = `<b>${esc(d.name)}</b><span>${esc(plainCode(d.code))}</span><i>${esc(d.dates[0])} → ${esc(d.dates[d.T - 1])}</i>`;
+    let H0 = d.defaultH;
+    const qh = URLQ.get('H') || (LS && LS.H);
+    if (APPLY_URL && qh && d.horizons.indexOf(+qh) >= 0) H0 = +qh;
+    if (PENDING_H && d.horizons.indexOf(+PENDING_H) >= 0) H0 = +PENDING_H;
+    PENDING_H = null;
+    $('#hsel').innerHTML = d.horizons
+      .map(h => `<option value="${h}"${h === H0 ? ' selected' : ''}>${h} ${esc(d.unit)}</option>`).join('');
+    H = H0;
+    const L = Math.min(d.defaultL, d.T);
+    SEL = { i0: d.T - L, i1: d.T - 1 };
+    if (APPLY_URL) {
+      const a = Number(URLQ.get('i0')), b = Number(URLQ.get('i1'));
+      if (Number.isInteger(a) && Number.isInteger(b) && a >= 0 && b < d.T && b - a + 1 >= 5) {
+        SEL = { i0: a, i1: b };
+      }
     }
+    if (PENDING_SEL) {
+      const a = Number(PENDING_SEL.i0), b = Number(PENDING_SEL.i1);
+      PENDING_SEL = null;
+      if (Number.isInteger(a) && Number.isInteger(b) && a >= 0 && b < d.T && b - a + 1 >= 5) SEL = { i0: a, i1: b };
+    }
+    APPLY_URL = false;
+    renderQuickLens(d);
+    syncUrl();
+    drawPicker();
+    updateSelInfo();
+    runAnalysis();
+  } catch (e) {
+    if (seq === SEQ) $('#result').innerHTML = errorHtml(e.message);
   }
-  if (PENDING_SEL) {
-    const a = PENDING_SEL.i0, b = PENDING_SEL.i1;
-    PENDING_SEL = null;
-    if (a >= 0 && b < d.T && b > a && b - a + 1 >= 5) SEL = {i0: a, i1: b};
-  }
-  APPLY_URL = false;
-  syncUrl();
-  drawPicker();
-  runAnalysis();
+}
+
+function renderQuickLens(d) {
+  const box = $('#quickLens');
+  if (!box) return;
+  const lens = Array.from(new Set([
+    Math.max(5, Math.round(d.defaultL / 4)),
+    Math.round(d.defaultL / 2),
+    d.defaultL
+  ])).filter(n => n <= d.T).sort((a, b) => a - b);
+  box.innerHTML = '<span class="tool-label">快捷窗口</span>' + lens.map(n =>
+    `<button type="button" class="pill-btn" data-len="${n}" title="选中最近 ${n} ${esc(d.unit)}">${n} ${esc(d.unit)}</button>`).join('');
 }
 
 /* ---------------- 选区间图 ---------------- */
 function drawPicker() {
   const box = $('#picker');
-  const T = OV.T, w = 1280, h = 320, pad = {l: 58, r: 14, t: 12, b: 26};
+  if (!box || !OV) return;
+  const T = OV.T, w = 1280, h = 342, pad = { l: 64, r: 22, t: 20, b: 32 };
+  if (!T) { box.innerHTML = '<div class="idle">这个周期没有可画的 K 线</div>'; return; }
   const step = (w - pad.l - pad.r) / T;
   const X = i => pad.l + (i + 0.5) * step;
   let ys = [];
-  for (let i = 0; i < T; i++) if (OV.h[i] != null) ys.push(OV.h[i], OV.l[i]);
+  for (let i = 0; i < T; i++) if (OV.h[i] != null && OV.l[i] != null) ys.push(OV.h[i], OV.l[i]);
   if (!ys.length) { box.innerHTML = '<div class="idle">这个周期没有可画的 K 线</div>'; return; }
   const y0 = Math.min(...ys), y1 = Math.max(...ys), pd = (y1 - y0) * .05 || 1;
   const ylo = Math.max(0, y0 - pd), yhi = y1 + pd;
   const Y = v => pad.t + (1 - (v - ylo) / (yhi - ylo)) * (h - pad.t - pad.b);
+  const gridCol = 'rgba(238,233,220,.065)';
+  const axisCol = 'rgba(238,233,220,.42)';
+  const tickCol = 'rgba(238,233,220,.34)';
 
-  let s = `<svg viewBox="0 0 ${w} ${h}" id="psvg">`;
+  let s = `<svg viewBox="0 0 ${w} ${h}" id="psvg" role="img" aria-label="该股全历史 K 线，拖动选择要比对的区间">`;
+  s += `<defs><linearGradient id="selFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d7f26b" stop-opacity=".14"/>
+      <stop offset="1" stop-color="#d7f26b" stop-opacity=".04"/>
+    </linearGradient></defs>`;
   for (let k = 0; k <= 4; k++) {
     const v = ylo + (yhi - ylo) * k / 4;
-    s += `<line x1="${pad.l}" x2="${w - pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ece7db"/>`
-      + `<text x="${pad.l - 6}" y="${Y(v) + 3.5}" font-size="11" fill="#a9a294" text-anchor="end">${v.toFixed(v < 20 ? 2 : 1)}</text>`;
+    s += `<line x1="${pad.l}" x2="${w - pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${gridCol}"/>`
+      + `<text x="${pad.l - 7}" y="${Y(v) + 3.5}" font-size="11" fill="${axisCol}" text-anchor="end" font-family="Bahnschrift, sans-serif">${fmtAxis(v)}</text>`;
   }
-  const bw = Math.max(0.5, step * .7);
+  const xTicks = Array.from(new Set([0, Math.floor((T - 1) / 4), Math.floor((T - 1) / 2), Math.floor(3 * (T - 1) / 4), T - 1]));
+  xTicks.forEach((i, idx) => {
+    const an = idx === 0 ? 'start' : (idx === xTicks.length - 1 ? 'end' : 'middle');
+    s += `<line x1="${X(i)}" x2="${X(i)}" y1="${pad.t}" y2="${h - pad.b}" stroke="rgba(238,233,220,.035)"/>`
+      + `<text x="${X(i)}" y="${h - 7}" font-size="11" fill="${tickCol}" text-anchor="${an}" font-family="Bahnschrift, sans-serif">${OV.dates[i]}</text>`;
+  });
+
+  const bw = Math.max(0.6, step * .64);
   for (let i = 0; i < T; i++) {
-    if (OV.c[i] == null) continue;
-    const up = OV.c[i] >= OV.o[i], col = up ? '#b02a1f' : '#1c6b4a', x = X(i);
-    s += `<line x1="${x}" x2="${x}" y1="${Y(OV.h[i])}" y2="${Y(OV.l[i])}" stroke="${col}" stroke-width="${Math.max(0.5, step * 0.14)}"/>`;
+    if (OV.c[i] == null || OV.o[i] == null) continue;
+    const up = OV.c[i] >= OV.o[i], col = up ? COL.up : COL.down, x = X(i);
+    s += `<line x1="${x}" x2="${x}" y1="${Y(OV.h[i])}" y2="${Y(OV.l[i])}" stroke="${col}" stroke-width="${Math.max(0.6, step * 0.13)}"/>`;
     const yt = Y(Math.max(OV.o[i], OV.c[i])), yb = Y(Math.min(OV.o[i], OV.c[i]));
-    s += `<rect x="${x - bw / 2}" y="${yt}" width="${bw}" height="${Math.max(0.6, yb - yt)}" fill="${col}"/>`;
+    s += `<rect x="${x - bw / 2}" y="${yt}" width="${bw}" height="${Math.max(0.8, yb - yt)}" fill="${col}"/>`;
   }
+
   const xa = X(SEL.i0) - step / 2, xb = X(SEL.i1) + step / 2;
-  s += `<rect id="selrect" x="${xa}" y="${pad.t}" width="${Math.max(1, xb - xa)}" height="${h - pad.t - pad.b}" fill="#2f5d8a" opacity=".14"/>`
-    + `<line id="sell" x1="${xa}" x2="${xa}" y1="${pad.t}" y2="${h - pad.b}" stroke="#2f5d8a" stroke-width="1.2"/>`
-    + `<line id="selr" x1="${xb}" x2="${xb}" y1="${pad.t}" y2="${h - pad.b}" stroke="#2f5d8a" stroke-width="1.2"/>`;
-  [0, Math.floor(T / 2), T - 1].forEach(i => {
-    const an = i === 0 ? 'start' : (i === T - 1 ? 'end' : 'middle');
-    s += `<text x="${X(i)}" y="${h - 6}" font-size="11" fill="#a9a294" text-anchor="${an}">${OV.dates[i]}</text>`;
-  });
-  s += `<rect id="hit" x="${pad.l}" y="${pad.t}" width="${w - pad.l - pad.r}" height="${h - pad.t - pad.b}" fill="transparent" style="cursor:crosshair"/>`;
-  s += `</svg>`;
+  s += `<rect id="selrect" x="${xa}" y="${pad.t}" width="${Math.max(1, xb - xa)}" height="${h - pad.t - pad.b}" fill="url(#selFill)"/>`
+    + `<line id="sell" x1="${xa}" x2="${xa}" y1="${pad.t}" y2="${h - pad.b}" stroke="${COL.accent}" stroke-width="1.2"/>`
+    + `<line id="selr" x1="${xb}" x2="${xb}" y1="${pad.t}" y2="${h - pad.b}" stroke="${COL.accent}" stroke-width="1.2"/>`;
+  s += `<g id="pickGuide" visibility="hidden" pointer-events="none">
+      <line id="pickGline" x1="0" x2="0" y1="${pad.t}" y2="${h - pad.b}" stroke="${COL.accent}" stroke-width="1" stroke-dasharray="3 3" opacity=".55"/>
+      <circle id="pickGdot" r="3" fill="${COL.accent}" stroke="${COL.bg}" stroke-width="1.5"/>
+    </g>`;
+  s += `<rect id="hit" x="${pad.l}" y="${pad.t}" width="${w - pad.l - pad.r}" height="${h - pad.t - pad.b}" fill="transparent" style="cursor:crosshair;touch-action:none"/>`;
+  s += '</svg>';
   box.innerHTML = s;
-  PICKER_GEOM = {step: step, pad: pad, w: w};
-  document.getElementById('hit').addEventListener('mousedown', e => {
-    dragging = true; dragFrom = idxAt(e.clientX);
-    SEL = {i0: dragFrom, i1: dragFrom};
-    paintSel();
+  requestAnimationFrame(() => {
+    if (box.scrollWidth > box.clientWidth + 2) box.scrollLeft = box.scrollWidth - box.clientWidth;
   });
+  PICKER_GEOM = { step: step, pad: pad, w: w, h: h, Y: Y, hit: document.getElementById('hit') };
+  const hit = document.getElementById('hit');
+  if (hit) {
+    hit.addEventListener('pointerdown', e => {
+      if (!OV) return;
+      dragging = true;
+      dragFrom = idxAt(e.clientX);
+      DRAG_START_SEL = { i0: SEL.i0, i1: SEL.i1 };
+      try { hit.setPointerCapture(e.pointerId); } catch (err) {}
+      showPickerHover(dragFrom);
+      e.preventDefault();
+    });
+    hit.addEventListener('pointermove', e => {
+      if (dragging) return;
+      showPickerHover(idxAt(e.clientX));
+    });
+    hit.addEventListener('pointerleave', () => {
+      if (dragging) return;
+      hidePickerHover();
+    });
+  }
+  const pr = $('#pickRead');
+  if (pr) pr.textContent = '移动查看每根 K 线 · 按住左右拖动改选';
   updateSelInfo();
 }
 
 function idxAt(clientX) {
   const svg = document.getElementById('psvg');
-  if (!svg || !PICKER_GEOM) return 0;
+  if (!svg || !PICKER_GEOM || !OV) return 0;
   const r = svg.getBoundingClientRect();
+  if (!r.width) return 0;
   const x = (clientX - r.left) / r.width * PICKER_GEOM.w;
   const i = Math.round((x - PICKER_GEOM.pad.l) / PICKER_GEOM.step - 0.5);
   return Math.max(0, Math.min(OV.T - 1, i));
 }
+
+function showPickerHover(i) {
+  if (!OV || !PICKER_GEOM) return;
+  const g = PICKER_GEOM;
+  const guide = document.getElementById('pickGuide');
+  if (!guide) return;
+  const x = g.pad.l + (i + 0.5) * g.step;
+  const y = g.Y(OV.c[i]);
+  const gl = document.getElementById('pickGline'), gd = document.getElementById('pickGdot');
+  if (gl) { gl.setAttribute('x1', x); gl.setAttribute('x2', x); }
+  if (gd) { gd.setAttribute('cx', x); gd.setAttribute('cy', y); }
+  guide.setAttribute('visibility', 'visible');
+  const o = OV.o[i], hi = OV.h[i], lo = OV.l[i], c = OV.c[i], v = OV.v[i];
+  if (o == null || c == null) {
+    $('#pickRead').textContent = OV.dates[i] + ' · 暂无 K 线';
+    return;
+  }
+  const cls = c >= o ? 'read-up' : 'read-down';
+  $('#pickRead').innerHTML = `<b>${esc(OV.dates[i])}</b><span>开 ${fmtPrice(o)}</span><span>高 ${fmtPrice(hi)}</span><span>低 ${fmtPrice(lo)}</span><span>收 <b class="${cls}">${fmtPrice(c)}</b></span><span>量 ${fmtVol(v)}</span>`;
+}
+function hidePickerHover() {
+  const guide = document.getElementById('pickGuide');
+  if (guide) guide.setAttribute('visibility', 'hidden');
+  const pr = $('#pickRead');
+  if (pr) pr.textContent = '移动查看每根 K 线 · 按住左右拖动改选';
+}
+
 function paintSel() {
-  const g = PICKER_GEOM; if (!g) return;
+  const g = PICKER_GEOM;
+  if (!g) return;
   const X = i => g.pad.l + (i + 0.5) * g.step;
   const xa = X(SEL.i0) - g.step / 2, xb = X(SEL.i1) + g.step / 2;
   const rx = document.getElementById('selrect');
@@ -209,28 +511,48 @@ function paintSel() {
   if (r) { r.setAttribute('x1', xb); r.setAttribute('x2', xb); }
   updateSelInfo();
 }
+
 function updateSelInfo() {
+  if (!OV) return;
   const n = SEL.i1 - SEL.i0 + 1;
   const a = OV.dates[SEL.i0], b = OV.dates[SEL.i1];
   const el = $('#selInfo');
-  if (el) el.innerHTML = `已选 <b>${n}</b> ${OV.unit}：<b>${a} ~ ${b}</b>　·　在图上左右拖动可改选`;
+  if (el) el.innerHTML = `已选 <b>${n}</b> ${esc(OV.unit)}：<b>${esc(a)} → ${esc(b)}</b><em>· 在图上左右拖动改选</em>`;
+  $$('#quickLens .pill-btn').forEach(btn => {
+    btn.classList.toggle('on', Number(btn.dataset.len) === n && SEL.i1 === OV.T - 1);
+  });
+  const prev = $('#selPrev'), next = $('#selNext');
+  if (prev) prev.disabled = SEL.i0 <= 0;
+  if (next) next.disabled = SEL.i1 >= OV.T - 1;
 }
-window.addEventListener('mousemove', e => {
-  if (!dragging) return;
+
+/* 全局拖动（鼠标 / 触屏） */
+window.addEventListener('pointermove', e => {
+  if (!dragging || !OV) return;
   const i = idxAt(e.clientX);
-  SEL = {i0: Math.min(dragFrom, i), i1: Math.max(dragFrom, i)};
+  SEL = { i0: Math.min(dragFrom, i), i1: Math.max(dragFrom, i) };
   paintSel();
+  showPickerHover(i);
 });
-window.addEventListener('mouseup', () => {
+window.addEventListener('pointerup', () => {
   if (!dragging) return;
   dragging = false;
-  if (SEL.i1 - SEL.i0 + 1 < 5) {
-    const L = Math.min(OV.defaultL, OV.T);
-    SEL = {i0: OV.T - L, i1: OV.T - 1};
-    drawPicker();
+  const len = SEL.i1 - SEL.i0 + 1;
+  if (len < 5) {
+    if (DRAG_START_SEL) SEL = { i0: DRAG_START_SEL.i0, i1: DRAG_START_SEL.i1 };
+    DRAG_START_SEL = null;
+    paintSel();
     return;
   }
+  DRAG_START_SEL = null;
   runAnalysis();
+});
+window.addEventListener('pointercancel', () => {
+  if (!dragging) return;
+  dragging = false;
+  if (DRAG_START_SEL) SEL = { i0: DRAG_START_SEL.i0, i1: DRAG_START_SEL.i1 };
+  DRAG_START_SEL = null;
+  paintSel();
 });
 
 /* ---------------- 分析 ---------------- */
@@ -239,160 +561,301 @@ async function runAnalysis() {
   const seq = ++SEQ;
   const L = SEL.i1 - SEL.i0 + 1;
   syncUrl();
-  $('#result').innerHTML = '<div class="idle">正在全市场找相似形态…</div>';
+  $('#result').innerHTML = loadingHtml('正在全市场寻找相似形态…', 'SEARCHING 5,000+ STOCKS');
   try {
     const [an, tr] = await Promise.all([
-      jget(`/api/analog?period=${PERIOD}&code=${CUR.code}&i0=${SEL.i0}&i1=${SEL.i1}&H=${H}`),
-      jget(`/api/trend?period=${PERIOD}&code=${CUR.code}&i1=${SEL.i1}&L=${L}&H=${H}`),
+      jget(`/api/analog?period=${PERIOD}&code=${encodeURIComponent(CUR.code)}&i0=${SEL.i0}&i1=${SEL.i1}&H=${H}`),
+      jget(`/api/trend?period=${PERIOD}&code=${encodeURIComponent(CUR.code)}&i1=${SEL.i1}&L=${L}&H=${H}`)
     ]);
     if (seq !== SEQ) return;
     ANALOG = an; TREND = tr;
     renderResult();
   } catch (e) {
-    if (seq === SEQ) $('#result').innerHTML = `<div class="err">${esc(e.message)}</div>`;
+    if (seq === SEQ) $('#result').innerHTML = errorHtml(e.message);
   }
+}
+
+/* ---------------- 结果 ---------------- */
+function dimsRow(m) {
+  if (!m || !m.dims) return '';
+  const bits = DIMS.map(([k, label]) => {
+    const v = Math.max(0, Math.min(1, Number(m.dims[k]) || 0));
+    return `<span style="height:${Math.max(4, Math.round(v * 18))}px"></span>`;
+  }).join('');
+  const title = DIMS.map(([k, label]) => `${label} ${Number(m.dims[k] || 0).toFixed(2)}`).join(' · ');
+  return `<div class="dims-row" title="${esc(title)}" aria-label="六维分：${esc(title)}"><span class="dims-label">六维</span><div class="dims">${bits}</div></div>`;
 }
 
 function renderResult() {
   const a = ANALOG, tr = TREND, d = OV;
+  if (!a || !tr || !d) return;
   const L = SEL.i1 - SEL.i0 + 1;
   const rk = a.risk || {};
-  const band = tr.band;
-  const bp = band.points[band.points.length - 1];
+  const band = tr.band || {};
+  const bandPts = band.points || [];
+  const bp = bandPts[bandPts.length - 1] || { lo: band.price, hi: band.price };
   const loPct = (bp.lo / band.price - 1) * 100, hiPct = (bp.hi / band.price - 1) * 100;
   const endDay = d.dates[SEL.i1];
+  const path = tr.path || {};
+  const pathPts = path.main || [];
+  const pathEnd = pathPts.length ? (pathPts[pathPts.length - 1].price / band.price - 1) * 100 : null;
+  const cov = band.measured_cov_pct != null ? Number(band.measured_cov_pct).toFixed(1) + '%' : '—';
+  const nScen = path.n_scen != null ? path.n_scen : (a.n_kept != null ? a.n_kept : '—');
+  const unit = d.unit;
+  const capTxt = path.step_capped
+    ? `已把 ${path.step_capped} 期 >${path.step_cap_sigma}σ 的单期跳动压回`
+    : '未触发单期跳动上限';
+  const matches = a.matches || [];
+  const scanRows = a.scan || [];
 
-  const cases = (a.matches || []).map(m => `
-    <div class="case pick" data-code="${m.code}" data-i0="${m.t_start}" data-i1="${m.t}" title="点开这只股票在当时的走势">
-      <div class="cname">${esc(m.name)}<span>${m.code.slice(2)}</span></div>
-      <div class="cdate">${m.start} ~ ${m.end}</div>
-      <div class="cscore">相似度 ${Number(m.score).toFixed(2)}</div>
-      <div class="cfwd ${m.fwd_ret_pct >= 0 ? 'up' : 'down'}">之后 ${H} ${d.unit} ${fmtPct(m.fwd_ret_pct)}</div>
-      <div class="spark">${sparkSvg(m.fwd_path || [])}</div>
-    </div>`).join('');
-
-  const stat = (v, k, s, cls) => `
-    <div class="stat">
-      <div class="v ${cls || ''}">${v}</div>
-      <div class="k">${k}</div>
-      <div class="s">${s}</div>
+  const stat = (idx, label, val, desc, cls) => `
+    <div class="metric">
+      <div class="metric-top"><span class="metric-idx">${idx}</span><span>${label}</span></div>
+      <div class="metric-val ${cls || ''}">${val}</div>
+      <div class="metric-desc">${desc}</div>
     </div>`;
 
-  $('#result').innerHTML = `
-    <div class="cardhd"><span class="no">02</span><h2>结果</h2></div>
-    <div class="rephead">
-      <b>${esc(d.name)}</b><span class="code">${d.code.slice(2)}</span>
-      <span class="metaline">截至 ${endDay}　区间末价 <b>${band.price}</b></span>
-      <span class="metaline">比对 ${L} ${d.unit}　·　看未来 ${H} ${d.unit}</span>
-      <button id="csvbtn" class="ghost" style="margin-left:auto">导出 CSV</button>
-    </div>
-    <div class="caption">
-      <div class="cap1"><b>80% 区间（以现价为轴，不跟紫线走）</b>　${fmtPct(loPct, 0)} ~ ${fmtPct(hiPct, 0)}
-        　·　该档样本外实测覆盖 <b>${band.measured_cov_pct != null ? Number(band.measured_cov_pct).toFixed(1) + '%' : '—'}</b>
-        　·　<b>紫线</b> = 可能的样子，不是目标价</div>
-      <div class="cap2">${({d: '日线', w: '周线', m: '月线'})[PERIOD]} ${H} ${d.unit}
-        　·　数据截至 ${band.as_of}　·　现价 ${band.price}　·　EWMA σ ${band.sigma_pct}%
-        ${tr.path && tr.path.step_capped ? `　·　已把 ${tr.path.step_capped} 期 >${tr.path.step_cap_sigma}σ 的单期跳动压回` : ''}</div>
-      <div class="zdread" id="zdread">鼠标在右侧未来区移动：竖线指到哪一期，这里显示那一期的紫线与 80% 区间读数</div>
-    </div>
-    <div id="chart"></div>
-    <div class="legend">
-      <span><i style="background:#c9bcd8"></i>80% 区间（以现价为轴）</span>
-      <span><i style="background:#6b3fa0"></i>紫线（可能的样子）</span>
-      <span><i style="background:#cbbfe0"></i>其他可能</span>
-    </div>
+  const mtfHtml = ((a.mtf && a.mtf.items) || []).map(it => {
+    const cls = it.trend === '上涨' ? 'up' : (it.trend === '下跌' ? 'down' : 'flat');
+    const pos = Math.max(0, Math.min(100, Number(it.pos_pct) || 0));
+    const arrow = cls === 'up' ? '↗' : (cls === 'down' ? '↘' : '→');
+    return `<div class="mtfcard ${cls}">
+      <div class="mtf-head"><span>${esc(it.label)} · ${esc(it.bars)} ${esc(unit)}</span><span class="trend ${cls}">${arrow} ${esc(it.trend)}</span></div>
+      <div class="mtf-ret ${cls}">${fmtPct(it.ret_pct)}</div>
+      <div class="pos-track"><span class="pos-fill" style="width:${pos.toFixed(1)}%"></span><i style="left:${pos.toFixed(1)}%"></i></div>
+      <div class="mtf-foot"><span>区间位置</span><b>${it.pos_pct != null ? Number(it.pos_pct).toFixed(1) + '%' : '—'}</b></div>
+    </div>`;
+  }).join('');
+  const mtfVerdict = (a.mtf && a.mtf.verdict) ? `${esc(a.mtf.verdict)}<span> · 不预测转折</span>` : '只说明当前处在什么位置，不预测转折。';
 
-    <div class="stats">
-      ${stat(rk.vol_pct != null ? rk.vol_pct.toFixed(1) + '%' : '—', `近期波动（未来 ${H} ${d.unit}）`,
-        `越大＝晃得越厉害；它平时约 ${rk.vol_p50 != null ? rk.vol_p50.toFixed(1) + '%' : '—'}`)}
-      ${stat(rk.mdd2 ? rk.mdd2.p50.toFixed(1) + '%' : '—', '最坏能跌多深',
-        rk.mdd2 ? `从阶段高点到低点，多在 ${rk.mdd2.p10}% ~ ${rk.mdd2.p90}%（历史 ${rk.n_windows} 段）` : '样本不足', 'neg')}
-      ${stat(rk.mdd1 ? rk.mdd1.p50.toFixed(1) + '%' : '—', '从今天算起的回撤',
-        `现在买入后，${H} ${d.unit}内最可能先跌这么多`, 'neg')}
-    </div>
-
-    <div class="mtfwrap">
-      <div class="mtf">
-        ${(a.mtf && a.mtf.items || []).map(it => `
-          <div class="mtfcard">
-            <div class="h">${it.label} · ${it.bars} ${d.unit}</div>
-            <div class="t ${it.trend === '上涨' ? 'up' : (it.trend === '下跌' ? 'down' : 'flat')}">${it.trend}</div>
-            <div class="n">${it.ret_pct != null ? fmtPct(it.ret_pct) : '—'}　位置 ${it.pos_pct != null ? it.pos_pct + '%' : '—'}</div>
-          </div>`).join('')}
+  let industryHtml = '';
+  if (a.industry && a.industry.available) {
+    const ind = a.industry;
+    const ucls = v => v >= 0 ? 'up' : 'down';
+    industryHtml = `<div class="context-block industry-card">
+      <div class="industry-top"><span class="tag">同行业</span><span>申万一级 · ${esc(ind.sw1)}${ind.sw2 ? ' / ' + esc(ind.sw2) : ''}</span></div>
+      <div class="industry-body">
+        <div class="industry-rank"><span class="big">${esc(ind.rank)}</span><small>/ ${esc(ind.n)} 只</small></div>
+        <div class="industry-pct">近 ${esc(ind.window)} ${esc(unit)} · 本股 <b class="${ucls(ind.ret_pct)}">${fmtPct(ind.ret_pct)}</b><br>强于 <b>${Number(ind.pct).toFixed(1)}%</b> 同行</div>
       </div>
-      <div class="mtfv">${esc((a.mtf && a.mtf.verdict) || '')}　·　只说明现在处在什么位置，不预测转折</div>
+      <div class="industry-facts">
+        <div><span>行业中位</span><b class="${ucls(ind.ind_median_pct)}">${fmtPct(ind.ind_median_pct)}</b></div>
+        <div><span>行业平均</span><b class="${ucls(ind.ind_avg_pct)}">${fmtPct(ind.ind_avg_pct)}</b></div>
+        <div><span>本股表现</span><b class="${ucls(ind.ret_pct)}">${fmtPct(ind.ret_pct)}</b></div>
+      </div>
+      <p class="industry-note">只用价格算，不含基本面 / 事件。</p>
+      <div class="reading-note"><span>READING NOTE</span><p>区间越宽 = 不确定性越大；当前位置 ≠ 未来方向。</p></div>
+    </div>`;
+  } else {
+    industryHtml = `<div class="context-block">
+      <div class="block-head"><p class="eyebrow">READING NOTE</p><h3>读图提示</h3></div>
+      <div class="reading-note"><span>READING NOTE</span><p>区间越宽 = 不确定性越大；当前位置 ≠ 未来方向。</p></div>
+    </div>`;
+  }
+
+  const cases = matches.map((m, i) => `
+    <article class="case pick" role="button" tabindex="0" data-code="${esc(m.code)}" data-i0="${esc(m.t_start)}" data-i1="${esc(m.t)}" aria-label="打开 ${esc(m.name)} 在 ${esc(m.start)} 至 ${esc(m.end)} 的走势">
+      <div class="case-top"><span class="case-idx">${String(i + 1).padStart(2, '0')}</span><span class="case-score">相似度 <b>${Number(m.score).toFixed(2)}</b></span></div>
+      <div class="cname">${esc(m.name)}<span>${esc(plainCode(m.code))}</span></div>
+      <div class="cdate">${esc(m.start)} → ${esc(m.end)}</div>
+      <div class="cfwd ${m.fwd_ret_pct >= 0 ? 'up' : 'down'}"><span>之后 ${H} ${esc(unit)}</span><b>${fmtPct(m.fwd_ret_pct)}</b></div>
+      <div class="spark">${sparkSvg(m.fwd_path || [])}</div>
+      ${dimsRow(m)}
+    </article>`).join('');
+
+  const scans = scanRows.map((s2, i) => `
+    <li class="scan-item" role="button" tabindex="0" data-code="${esc(s2.code)}" aria-label="切换到 ${esc(s2.name)} 的当前走势">
+      <span class="scan-rank">${String(i + 1).padStart(2, '0')}</span>
+      <span class="scan-main">
+        <span class="scan-name">${esc(s2.name)}<small>${esc(plainCode(s2.code))}</small></span>
+        <span class="scan-sub">${esc(s2.end)} 止 · ${esc(s2.window)} ${esc(unit)} <b class="${s2.chg_pct >= 0 ? 'up' : 'down'}">${fmtPct(s2.chg_pct)}</b></span>
+      </span>
+      <span class="scan-score"><b>${Number(s2.score).toFixed(2)}</b><i style="--w:${Math.max(0, Math.min(100, Number(s2.score) * 100)).toFixed(0)}%"></i></span>
+    </li>`).join('');
+
+  $('#result').innerHTML = `
+    <div class="section-head result-head">
+      <span class="section-num" aria-hidden="true">02</span>
+      <div class="head-copy"><p class="eyebrow">THE ANALOGUE</p><h2>对照结果</h2></div>
+      <div class="head-actions">
+        <button type="button" id="sharebtn" class="btn btn-ghost" title="复制当前视图链接">复制链接</button>
+        <button type="button" id="savebtn" class="btn btn-ghost" title="把当前窗口存入研究档案">存入档案</button>
+        <button type="button" id="csvbtn" class="btn btn-accent" title="把当前结果导出为 CSV">导出 CSV <span aria-hidden="true">↗</span></button>
+      </div>
     </div>
 
-    ${a.industry && a.industry.available ? `
-    <div class="industry">
-      <span class="ilabel">同行业</span>
-      申万一级 <b>${esc(a.industry.sw1)}</b>${a.industry.sw2 ? '（' + esc(a.industry.sw2) + '）' : ''}
-      · ${a.industry.n} 只　·　近 ${a.industry.window} ${d.unit}：本股 <b>${fmtPct(a.industry.ret_pct)}</b>，
-      行业第 <b>${a.industry.rank} / ${a.industry.n}</b>（强于 ${a.industry.pct}% 的同行），
-      行业平均 ${fmtPct(a.industry.ind_avg_pct)}
-      <span class="imuted">　只用价格算，不含基本面 / 事件</span>
-    </div>` : ''}
+    <div class="quote-row">
+      <div class="quote-id">
+        <div class="quote-code">${esc(mktOf(d.code))} · ${esc(plainCode(d.code))} <i>/</i> ${esc(periodCN(PERIOD))} · ${L} ${esc(unit)}</div>
+        <div class="quote-name"><h3>${esc(d.name)}</h3></div>
+      </div>
+      <div class="quote-price"><span>区间末价</span><strong>${fmtPrice(band.price)}</strong><small>截至 ${esc(endDay)}</small></div>
+      <div class="quote-facts">
+        <div><span>比对窗口</span><b>${L} ${esc(unit)}</b></div>
+        <div><span>观察未来</span><b>${H} ${esc(unit)}</b></div>
+        <div><span>数据截至</span><b>${esc(band.as_of)}</b></div>
+        <div><span>相似样本</span><b>${esc(nScen)} 段</b></div>
+      </div>
+    </div>
 
-    <details class="fold"><summary><b>回放</b>：把时钟拨回 N 期前，那次的「紫线 + 80% 区间」vs 后来实际</summary>
-      <div class="rprow">回看 <select id="rpback">${(d.horizons || []).map(k =>
-        `<option value="${k}"${k === H ? ' selected' : ''}>${k} ${d.unit}前</option>`).join('')}</select></div>
-      <div id="trackstat" class="rpstat"></div>
-      <div id="rpchart"><div class="idle">回放中…</div></div>
+    <div class="verdict">
+      <div class="range-box">
+        <p class="eyebrow">80% RANGE <i>/</i> 以现价为轴</p>
+        <div class="range-values"><span class="range-lo">${fmtPct(loPct, 0)}</span><span class="range-sep">—</span><span class="range-hi">${fmtPct(hiPct, 0)}</span></div>
+        <p>从 ${fmtPrice(band.price)} 出发，未来 ${H} ${esc(unit)}的标定区间；只描述幅度，不判断方向。</p>
+      </div>
+      <div class="coverage-box">
+        <p class="eyebrow">OUT-OF-SAMPLE</p>
+        <b>${cov}</b>
+        <p>该档样本外实测覆盖<br><span>名义 80% · 不是胜率</span></p>
+      </div>
+      <div class="verdict-notes">
+        <p class="note-line"><i class="swatch sw-path"></i><span><b>紫线</b> = 相似片段未来路径的 medoid（“可能的样子”），<em>不是目标价</em>。</span></p>
+        <p class="note-line"><i class="swatch sw-band"></i><span>区间以<strong>现价</strong>为轴上下张开，不是跟随紫线的通道。</span></p>
+        <p class="note-line"><i class="swatch sw-now"></i><span>样本外体检：紫线逐期误差并不优于「不涨不跌」平线。</span></p>
+        <div class="meta-row">
+          <span>EWMA σ <b>${band.sigma_pct != null ? Number(band.sigma_pct).toFixed(2) + '%' : '—'}</b></span>
+          <span>紫线终点 <b>${fmtPct(pathEnd)}</b></span>
+          <span>相似路径 <b>${esc(nScen)} 条</b></span>
+          <span>${esc(capTxt)}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-bar">
+        <div class="legend">
+          <span><i class="sw-band"></i>80% 区间</span>
+          <span><i class="sw-path"></i>紫线 · 可能的样子</span>
+          <span><i class="sw-alt"></i>其他可能</span>
+          <span><i class="sw-base"></i>现价基线</span>
+        </div>
+        <div class="zdread" id="zdread">鼠标移到右侧未来区：查看每一期的紫线与 80% 区间读数</div>
+      </div>
+      <div id="chart"></div>
+      <div class="chart-foot"><span class="scroll-hint">← 左右滑动查看全图 →</span><span>${esc(nScen)} 条相似路径的 medoid · ${esc(capTxt)}</span><span>${esc(band.as_of)} · EWMA σ ${band.sigma_pct != null ? Number(band.sigma_pct).toFixed(2) + '%' : '—'}</span></div>
+    </div>
+
+    <div class="metrics">
+      ${stat('A', '近期波动', rk.vol_pct != null ? Number(rk.vol_pct).toFixed(1) + '%' : '—',
+        `未来 ${H} ${esc(unit)}的波动估计<br><small>越大 = 晃得越厉害；它平时约 <b>${rk.vol_p50 != null ? Number(rk.vol_p50).toFixed(1) + '%' : '—'}</b></small>`)}
+      ${stat('B', '最坏能跌多深', rk.mdd2 ? Number(rk.mdd2.p50).toFixed(1) + '%' : '—',
+        `从阶段高点到低点，多在 <b>${rk.mdd2 ? fmtPct(rk.mdd2.p10) : '—'}</b> ~ <b>${rk.mdd2 ? fmtPct(rk.mdd2.p90) : '—'}</b><small>历史 ${rk.n_windows != null ? rk.n_windows : '—'} 段 · P50</small>`, 'is-down')}
+      ${stat('C', '从今天算起的回撤', rk.mdd1 ? Number(rk.mdd1.p50).toFixed(1) + '%' : '—',
+        `假设现在买入，未来 ${H} ${esc(unit)}内最低点相对现价<br><small>P10–P90：<b>${rk.mdd1 ? fmtPct(rk.mdd1.p10) : '—'}</b> ~ <b>${rk.mdd1 ? fmtPct(rk.mdd1.p90) : '—'}</b></small>`, 'is-down')}
+    </div>
+
+    <div class="context-grid">
+      <div class="context-block">
+        <div class="block-head"><p class="eyebrow">MULTI-TIMEFRAME</p><h3>多周期位置</h3><span class="block-note">只说明现在处在什么位置</span></div>
+        <div class="mtf">${mtfHtml || '<div class="case-empty">暂无多周期数据</div>'}</div>
+        <p class="mtf-verdict">${mtfVerdict}</p>
+      </div>
+      ${industryHtml}
+    </div>
+
+    <details class="fold replay-fold" id="replayFold">
+      <summary><span class="eyebrow">REPLAY</span><b>把时钟拨回 N 期前</b><span class="sum-hint">当时的「紫线 + 80% 区间」vs 后来实际</span></summary>
+      <div class="fold-body">
+        <div class="rprow"><label for="rpback">回看</label><select id="rpback">${(d.horizons || []).map(k => `<option value="${k}"${k === H ? ' selected' : ''}>${k} ${esc(unit)}前</option>`).join('')}</select><span class="sum-hint">看当时的区间与紫线，在后来是否对得上。</span></div>
+        <div id="trackstat" class="rpstat"></div>
+        <div id="rpchart"><div class="idle">展开后加载回放…</div></div>
+      </div>
     </details>
 
-    <div class="sect"><h3>历史相似片段（${(a.matches || []).length} 段 · 候选 ${a.n_cand} 段 / 去重后 ${a.n_kept} 段）</h3>
-      <p class="sectnote">历史相似 ≠ 未来重演。这里只摆「后来真的发生了什么」，不当预测用。</p>
-      <div class="cases">${cases || '<div class="idle">没有找到形态足够相似的片段</div>'}</div>
+    <div class="sect">
+      <div class="sect-head"><h3>历史相似片段</h3><span class="count-pill">${matches.length} 段</span></div>
+      <p class="sectnote">候选 <b>${a.n_cand != null ? a.n_cand : '—'}</b> 段 → 同股重叠去重后 <b>${a.n_kept != null ? a.n_kept : '—'}</b> 段。历史相似 ≠ 未来重演；这里只摆“后来真的发生了什么”。</p>
+      <div class="cases">${cases || '<div class="case-empty">没有找到形态足够相似的片段。</div>'}</div>
     </div>
 
-    ${(a.scan && a.scan.length) ? `
+    ${scanRows.length ? `
     <div class="sect">
-      <h3>全市场扫描：截至 ${endDay}，还有谁和这段形态像</h3>
-      <p class="sectnote">同一天收尾的窗口横向比出来的（横截面，不是历史检索）。点卡片切过去看它。</p>
-      <div class="cases">
-        ${a.scan.map(s2 => `
-          <div class="case scan" data-code="${s2.code}">
-            <div class="cname">${esc(s2.name)}<span>${s2.code.slice(2)}</span></div>
-            <div class="cdate">${s2.end} 止 · ${s2.window} ${d.unit} ${fmtPct(s2.chg_pct)}</div>
-            <div class="cscore">相似度 ${Number(s2.score).toFixed(2)}</div>
-          </div>`).join('')}
-      </div>
+      <div class="sect-head"><h3>全市场扫描</h3><span class="count-pill">${scanRows.length} 只</span></div>
+      <p class="sectnote">截至 <b>${esc(endDay)}</b>，还有谁和这段形态像：同一天收尾的窗口横向比出来的六维分（横截面，不是历史检索）。点击切换。</p>
+      <ol class="scanlist">${scans}</ol>
     </div>` : ''}
 
-    <details class="method"><summary>这些数字怎么来的（口径）</summary>
-      <ul>
-        <li><b>相似度</b>：六维加权 —— 价格形态 0.45 / 量能 0.18 / 振幅 0.09 / KDJ 0.09 / MACD 0.09 / 大盘 0.10；形态通道低于 0.70 的片段不要。</li>
-        <li><b>全因果</b>：候选只用「截至 ${endDay} 之前的历史」，且要求窗口之后 ${H} 期也已经走完——不使用查询日之后的任何数据。</li>
-        <li><b>紫线</b>：把这些相似片段当时之后 ${H} ${d.unit}的真实走势摆出来，取最中间的一条（medoid）；相邻两期的跳动夹到 ±2σ。</li>
-        <li><b>80% 区间</b>：以现价为轴上下张开（p0·exp(z·σ·√k)）；z 表由历史标定，样本外实测覆盖 ${band.measured_cov_pct != null ? band.measured_cov_pct.toFixed(1) + '%' : '—'}。</li>
-        <li><b>三个数字</b>只用这只股票自己的历史算（EWMA 波动 / 自己的最大回撤分布），相似案例不参与。</li>
-        <li><b>不提供</b>：目标价、上涨概率、买卖信号。价位的方向与幅度没有可验证的预测力。</li>
-      </ul>
+    <details class="method">
+      <summary><span class="eyebrow">METHOD</span><b>这些数字怎么来的</b></summary>
+      <div class="method-body"><ol>
+        <li><b>相似度</b>：六维加权——价格形态 0.45 / 量能 0.18 / 振幅 0.09 / KDJ 0.09 / MACD 0.09 / 大盘 0.10；形态通道低于 0.70 的候选不要。</li>
+        <li><b>全因果</b>：候选窗口及其之后 ${H} ${esc(unit)}都必须早于或等于查询日，不使用查询日之后的任何数据。</li>
+        <li><b>紫线</b>：把相似片段当时之后 ${H} ${esc(unit)}的真实走势摆出来，取最中间的一条（medoid）；相邻两期的对数增量夹到 ±2σ。</li>
+        <li><b>80% 区间</b>：以现价为轴上下张开（p0·exp(z·σ·√k)）；z 表由更早的历史标定，再在后面折上数覆盖率。</li>
+        <li><b>三个数字</b>只用这只股票自己的历史：EWMA σ / 自己的最大回撤分布；相似案例不参与。</li>
+        <li><b>不提供</b>：目标价、上涨概率、买卖信号。方向与幅度的预测力没有通过样本外体检。</li>
+      </ol><span class="note">完整口径与验证表见「方法与验证」页；数据一变，以重跑验证脚本的结果为准。</span></div>
     </details>`;
 
   drawChart();
-  const rpb = document.getElementById('rpback');
-  if (rpb) rpb.onchange = loadReplay;
-  loadReplay();
-  const csvb = document.getElementById('csvbtn');
-  if (csvb) csvb.onclick = exportCsv;
-  document.querySelectorAll('#result .case.pick').forEach(el => {
-    el.style.cursor = 'pointer';
-    el.onclick = () => {
+  bindResult();
+}
+
+function bindResult() {
+  $$('#result .case.pick').forEach(el => {
+    const go = () => {
       const s = STOCKS.find(x => x.code === el.dataset.code);
-      if (!s) return;
-      PENDING_SEL = {i0: +el.dataset.i0, i1: +el.dataset.i1};
-      CUR = s; $('#q').value = s.name + ' ' + s.code.slice(2);
+      if (!s) { toast('这只股票不在当前列表'); return; }
+      PENDING_SEL = { i0: Number(el.dataset.i0), i1: Number(el.dataset.i1) };
+      CUR = s;
+      $('#q').value = s.name + ' ' + plainCode(s.code);
+      closeSug();
       loadOverview();
     };
+    el.addEventListener('click', go);
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
   });
-  document.querySelectorAll('#result .case.scan').forEach(el => {
-    el.style.cursor = 'pointer';
-    el.onclick = () => {
+  $$('#result .scan-item').forEach(el => {
+    const go = () => {
       const s = STOCKS.find(x => x.code === el.dataset.code);
-      if (s) { CUR = s; $('#q').value = s.name + ' ' + s.code.slice(2); loadOverview(); }
+      if (!s) { toast('这只股票不在当前列表'); return; }
+      PENDING_SEL = null;
+      CUR = s;
+      $('#q').value = s.name + ' ' + plainCode(s.code);
+      closeSug();
+      loadOverview();
     };
+    el.addEventListener('click', go);
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
   });
+  const csvb = $('#csvbtn');
+  if (csvb) csvb.addEventListener('click', exportCsv);
+  const shareb = $('#sharebtn');
+  if (shareb) shareb.addEventListener('click', () => copyLink(shareb));
+  const saveb = $('#savebtn');
+  if (saveb) saveb.addEventListener('click', () => saveStudy(saveb));
+  const fold = $('#replayFold');
+  if (fold) fold.addEventListener('toggle', () => { if (fold.open) loadReplay(); });
+  const rpb = $('#rpback');
+  if (rpb) rpb.addEventListener('change', loadReplay);
+}
+
+async function copyLink(btn) {
+  syncUrl();
+  const url = location.href;
+  let ok = false;
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(url);
+      ok = true;
+    }
+  } catch (e) {}
+  if (!ok) {
+    const ta = document.createElement('textarea');
+    ta.value = url;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus(); ta.select();
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+  }
+  if (btn) {
+    btn.textContent = ok ? '已复制 ✓' : '复制失败';
+    setTimeout(() => { if (btn.isConnected) btn.textContent = '复制链接'; }, 1600);
+  }
+  toast(ok ? '当前视图链接已复制' : '复制失败，请手动复制地址栏链接');
 }
 
 /* 导出当前结果 CSV（带 BOM，Excel 直接打开中文不乱码） */
@@ -400,11 +863,13 @@ function exportCsv() {
   if (!ANALOG || !TREND || !OV) return;
   const a = ANALOG, tr = TREND, d = OV;
   const rows = [];
-  rows.push(['形态比对导出', d.code, d.name, 'period=' + PERIOD, 'H=' + H,
+  rows.push(['形态对比导出', d.code, d.name, 'period=' + PERIOD, 'H=' + H,
     'L=' + a.L, 'i0=' + a.i0, 'i1=' + a.i1, 'as_of=' + tr.band.as_of]);
-  rows.push(['现价', tr.band.price]);
+  rows.push(['区间末价', tr.band.price]);
   const bp = tr.band.points[tr.band.points.length - 1];
   rows.push(['80%区间下沿', bp.lo], ['80%区间上沿', bp.hi],
+    ['下沿%', ((bp.lo / tr.band.price - 1) * 100).toFixed(2)],
+    ['上沿%', ((bp.hi / tr.band.price - 1) * 100).toFixed(2)],
     ['该档样本外覆盖%', tr.band.measured_cov_pct]);
   const rk = a.risk || {};
   rows.push(['近期波动%', rk.vol_pct],
@@ -426,34 +891,38 @@ function exportCsv() {
     const t = (x == null) ? '' : String(x);
     return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
   }).join(',')).join('\r\n');
-  const blob = new Blob([csv], {type: 'text/csv;charset=utf-8'});
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a2 = document.createElement('a');
   a2.href = url;
-  a2.download = `形态比对_${d.code}_${PERIOD}${H}.csv`;
+  a2.download = `形态对比_${d.code}_${PERIOD}${H}.csv`;
   document.body.appendChild(a2); a2.click(); a2.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast('CSV 已开始下载');
 }
 
 /* ---------------- 主图：K 线 + 现价轴 + 80% 区间 + 紫线 ---------------- */
 function drawChart() {
   const box = document.getElementById('chart');
+  if (!box) return;
   const d = OV, tr = TREND;
+  if (!d || !tr || !tr.band) { box.innerHTML = '<div class="idle">无数据</div>'; return; }
+  const W = VIEW.W, HH = VIEW.H, PAD = VIEW.PAD;
   const L = SEL.i1 - SEL.i0 + 1, Hn = H;
   const bars = [];
   for (let i = SEL.i0; i <= SEL.i1; i++) bars.push([d.o[i], d.h[i], d.l[i], d.c[i]]);
-  const band = tr.band, path = tr.path;
+  const band = tr.band, path = tr.path || {};
   const p0 = band.price;
   const xmin = -(L - 1), xmax = Hn;
   const X = i => PAD.l + (i - xmin) / (xmax - xmin) * (W - PAD.l - PAD.r);
   const step = (W - PAD.l - PAD.r) / (xmax - xmin);
 
   let ys = [];
-  bars.forEach(b => { ys.push(b[1], b[2]); });
-  band.points.forEach(q => { ys.push(q.lo, q.hi); });
+  bars.forEach(b => { if (b[1] != null && b[2] != null) ys.push(b[1], b[2]); });
+  (band.points || []).forEach(q => { if (q.lo != null && q.hi != null) ys.push(q.lo, q.hi); });
   if (path.available) {
-    path.main.forEach(q => ys.push(q.price));
-    (path.alts || []).forEach(al => al.forEach(q => ys.push(q.price)));
+    (path.main || []).forEach(q => { if (q.price != null) ys.push(q.price); });
+    (path.alts || []).forEach(al => (al || []).forEach(q => { if (q.price != null) ys.push(q.price); }));
   }
   ys = ys.filter(v => Number.isFinite(v));
   if (!ys.length) { box.innerHTML = '<div class="idle">无数据</div>'; return; }
@@ -461,78 +930,84 @@ function drawChart() {
   const ylo = Math.max(0, y0 - pd), yhi = y1 + pd;
   const Y = v => PAD.t + (1 - (v - ylo) / (yhi - ylo)) * (HH - PAD.t - PAD.b);
 
-  let s = `<svg viewBox="0 0 ${W} ${HH}">`;
-  s += `<defs><clipPath id="cm"><rect x="${PAD.l}" y="${PAD.t}" width="${W - PAD.l - PAD.r}" height="${HH - PAD.t - PAD.b}"/></clipPath>`
-    + `<pattern id="hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">`
-    + `<rect width="12" height="12" fill="#f9f6ee"/><line x1="0" y1="0" x2="0" y2="12" stroke="#ece5d4" stroke-width="1.2"/></pattern></defs>`;
+  let s = `<svg viewBox="0 0 ${W} ${HH}" role="img" aria-label="选中窗口 K 线、未来 80% 区间与紫线">`;
+  s += `<defs>
+    <clipPath id="chartClip"><rect x="${PAD.l}" y="${PAD.t}" width="${W - PAD.l - PAD.r}" height="${HH - PAD.t - PAD.b}"/></clipPath>
+    <pattern id="futureHatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="10" height="10" fill="#0d1512"/>
+      <line x1="0" y1="0" x2="0" y2="10" stroke="rgba(238,233,220,.055)" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="bandFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b79bff" stop-opacity=".15"/>
+      <stop offset="1" stop-color="#b79bff" stop-opacity=".055"/>
+    </linearGradient>
+  </defs>`;
 
   for (let t = 0; t <= 5; t++) {
     const v = ylo + (yhi - ylo) * t / 5;
     const pc = (v / p0 - 1) * 100;
-    s += `<line x1="${PAD.l}" x2="${W - PAD.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ece7db"/>`
-      + `<text x="${PAD.l - 6}" y="${Y(v) + 3.5}" font-size="11" fill="#a9a294" text-anchor="end">${v.toFixed(v < 20 ? 2 : 1)}</text>`
-      + `<text x="${W - PAD.r + 5}" y="${Y(v) + 3.5}" font-size="10.5" fill="#b3ab9b">${pc > 0 ? '+' : ''}${pc.toFixed(0)}%</text>`;
+    s += `<line x1="${PAD.l}" x2="${W - PAD.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${COL.grid}"/>`
+      + `<text x="${PAD.l - 7}" y="${Y(v) + 3.5}" font-size="11" fill="${COL.axis}" text-anchor="end" font-family="Bahnschrift, sans-serif">${fmtAxis(v)}</text>`
+      + `<text x="${W - PAD.r + 6}" y="${Y(v) + 3.5}" font-size="10.5" fill="${COL.axisFaint}" font-family="Bahnschrift, sans-serif">${pc > 0 ? '+' : ''}${pc.toFixed(0)}%</text>`;
   }
 
-  s += `<g clip-path="url(#cm)">`;
-  s += `<rect x="${X(0)}" y="${PAD.t}" width="${W - PAD.r - X(0)}" height="${HH - PAD.t - PAD.b}" fill="url(#hatch)"/>`;
+  s += `<g clip-path="url(#chartClip)">`;
+  s += `<rect x="${X(0)}" y="${PAD.t}" width="${W - PAD.r - X(0)}" height="${HH - PAD.t - PAD.b}" fill="url(#futureHatch)"/>`;
 
-  // ⓪ 现价基准线（= 80% 区间的轴）
-  s += `<line x1="${X(0)}" x2="${X(Hn)}" y1="${Y(p0)}" y2="${Y(p0)}" stroke="#8b8272" stroke-width="1" stroke-dasharray="1 4"/>`;
-  s += `<text x="${X(Hn)}" y="${Y(p0) + 17}" font-size="10.5" fill="#7c7465" text-anchor="end"
-    paint-order="stroke" stroke="#fffdf7" stroke-width="3" stroke-linejoin="round">现价 ${p0}（80% 区间的轴）</text>`;
+  s += `<line x1="${X(0)}" x2="${X(Hn)}" y1="${Y(p0)}" y2="${Y(p0)}" stroke="rgba(238,233,220,.44)" stroke-width="1" stroke-dasharray="2 4"/>`;
+  s += `<text x="${X(Hn)}" y="${Y(p0) + 17}" font-size="10.5" fill="${COL.axis}" text-anchor="end" paint-order="stroke" stroke="${COL.bg}" stroke-width="4" stroke-linejoin="round" font-family="Noto Sans SC, Microsoft YaHei, sans-serif">现价 ${fmtPrice(p0)} · 80% 区间的轴</text>`;
 
-  // ① 80% 区间（以现价为轴，上下张开）
-  const BP = [{step: 0, lo: p0, hi: p0}].concat(band.points);
+  const BP = [{ step: 0, lo: p0, hi: p0 }].concat(band.points || []);
   let da = `M ${X(BP[0].step)} ${Y(BP[0].hi)}`;
   for (let i = 1; i < BP.length; i++) da += ` L ${X(BP[i].step)} ${Y(BP[i].hi)}`;
   for (let i = BP.length - 1; i >= 0; i--) da += ` L ${X(BP[i].step)} ${Y(BP[i].lo)}`;
-  s += `<path d="${da} Z" fill="#8d6bb0" opacity=".10"/>`;
+  s += `<path d="${da} Z" fill="url(#bandFill)"/>`;
   ['hi', 'lo'].forEach(kk => {
     let dp = `M ${X(BP[0].step)} ${Y(BP[0][kk])}`;
     for (let i = 1; i < BP.length; i++) dp += ` L ${X(BP[i].step)} ${Y(BP[i][kk])}`;
-    s += `<path d="${dp}" fill="none" stroke="#8d6bb0" stroke-width="1.1" stroke-dasharray="4 3" opacity=".9"/>`;
+    s += `<path d="${dp}" fill="none" stroke="${COL.band}" stroke-width="1.1" stroke-dasharray="4 3" opacity=".8"/>`;
   });
   const zl = BP[BP.length - 1];
-  s += `<text x="${X(zl.step)}" y="${Y(zl.hi) - 7}" font-size="10.5" fill="#6b4a9a" text-anchor="end">${fmtPct((zl.hi / p0 - 1) * 100, 0)}</text>`
-    + `<text x="${X(zl.step)}" y="${Y(zl.lo) + 13}" font-size="10.5" fill="#6b4a9a" text-anchor="end">${fmtPct((zl.lo / p0 - 1) * 100, 0)}</text>`;
+  s += `<text x="${X(zl.step)}" y="${Y(zl.hi) - 7}" font-size="10.5" fill="#c9b4ff" text-anchor="end" font-family="Bahnschrift, sans-serif">${fmtPct((zl.hi / p0 - 1) * 100, 0)}</text>`
+    + `<text x="${X(zl.step)}" y="${Y(zl.lo) + 14}" font-size="10.5" fill="#c9b4ff" text-anchor="end" font-family="Bahnschrift, sans-serif">${fmtPct((zl.lo / p0 - 1) * 100, 0)}</text>`;
 
-  // ③ 其他可能（淡色）
-  let altPaths = [];
   if (path.available) {
-    (path.alts || []).forEach((al, ai) => {
-      const pts = [{step: 0, price: p0}].concat(al);
+    (path.alts || []).forEach(al => {
+      const pts = [{ step: 0, price: p0 }].concat(al || []);
       if (pts.length < 2) return;
       let dd = `M ${X(0)} ${Y(p0)}`;
       for (let i = 1; i < pts.length; i++) dd += ` L ${X(pts[i].step)} ${Y(pts[i].price)}`;
-      s += `<path d="${dd}" fill="none" stroke="#b9a8d4" stroke-width="1.3" opacity=".55"/>`;
+      s += `<path d="${dd}" fill="none" stroke="${COL.alt}" stroke-width="1.2" opacity=".48"/>`;
     });
   }
 
-  // ② 紫线
   let mainPts = null;
   if (path.available && path.main && path.main.length) {
-    mainPts = [{step: 0, price: p0}].concat(path.main);
+    mainPts = [{ step: 0, price: p0 }].concat(path.main);
     let dm = `M ${X(0)} ${Y(p0)}`;
     for (let i = 1; i < mainPts.length; i++) dm += ` L ${X(mainPts[i].step)} ${Y(mainPts[i].price)}`;
-    s += `<path d="${dm}" fill="none" stroke="#6b3fa0" stroke-width="2.2"/>`;
+    s += `<path d="${dm}" fill="none" stroke="${COL.path}" stroke-width="5" opacity=".11" stroke-linejoin="round" stroke-linecap="round"/>`;
+    s += `<path d="${dm}" fill="none" stroke="${COL.path}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
     const last = mainPts[mainPts.length - 1];
-    s += `<text x="${X(last.step)}" y="${Y(last.price) - 14}" font-size="10.5" fill="#4f2c74" text-anchor="end">${fmtPct((last.price / p0 - 1) * 100)}</text>`;
+    s += `<circle cx="${X(last.step)}" cy="${Y(last.price)}" r="2.6" fill="${COL.path}" stroke="${COL.bg}" stroke-width="1.4"/>`;
+    s += `<text x="${X(last.step)}" y="${Y(last.price) - 14}" font-size="10.5" fill="#d9ccff" text-anchor="end" font-family="Bahnschrift, sans-serif">${fmtPct((last.price / p0 - 1) * 100)}</text>`;
   }
 
-  // K 线
-  const bw = Math.max(1.5, step * .66);
+  const bw = Math.max(1.4, step * .62);
   for (let k = 0; k < L; k++) {
     const b = bars[k];
     if (!b || b[3] == null) continue;
-    const up = b[3] >= b[0], col = up ? '#b02a1f' : '#1c6b4a';
+    const up = b[3] >= b[0], col = up ? COL.up : COL.down;
     const x = X(k - (L - 1));
-    s += `<line x1="${x}" x2="${x}" y1="${Y(b[1])}" y2="${Y(b[2])}" stroke="${col}" stroke-width="1"/>`;
+    s += `<line x1="${x}" x2="${x}" y1="${Y(b[1])}" y2="${Y(b[2])}" stroke="${col}" stroke-width="${Math.max(0.8, step * 0.12)}"/>`;
     const yt = Y(Math.max(b[0], b[3])), yb2 = Y(Math.min(b[0], b[3]));
     s += `<rect x="${x - bw / 2}" y="${yt}" width="${bw}" height="${Math.max(0.8, yb2 - yt)}" fill="${col}"/>`;
   }
 
-  // 悬停层：准星 + 提示（读数写在标题条 #zdread）
+  s += `<line x1="${X(0)}" x2="${X(0)}" y1="${PAD.t}" y2="${HH - PAD.b}" stroke="${COL.accent}" stroke-width="1" stroke-dasharray="4 4" opacity=".6"/>`;
+  s += `<text x="${X(0) + 5}" y="${PAD.t + 13}" font-size="11" fill="${COL.accent}" font-family="Bahnschrift, Noto Sans SC, sans-serif">此时 →</text>`;
+  s += `<text x="${X(0) + 5}" y="${PAD.t + 27}" font-size="10" fill="${COL.axis}" font-family="Bahnschrift, sans-serif">${esc(d.dates[SEL.i1])}</text>`;
+
   const rows = [];
   if (path.available && mainPts) {
     for (let k = 1; k < mainPts.length; k++) {
@@ -542,36 +1017,38 @@ function drawChart() {
         midPct: (mainPts[k].price / p0 - 1) * 100,
         loPct: bq ? (bq.lo / p0 - 1) * 100 : null,
         hiPct: bq ? (bq.hi / p0 - 1) * 100 : null,
-        x: X(k), y: Y(mainPts[k].price),
+        x: X(k), y: Y(mainPts[k].price)
       });
     }
   }
   if (rows.length) {
-    s += `<g id="zdGuide" visibility="hidden">`
-      + `<line id="zdGline" y1="${PAD.t}" y2="${HH - PAD.b}" stroke="#6b3fa0" stroke-width="1" stroke-dasharray="3 3" opacity=".55"/>`
-      + `<circle id="zdGdot" r="3.2" fill="#6b3fa0" stroke="#fff" stroke-width="1.4"/></g>`
-      + `<rect id="zdHit" x="${X(0)}" y="${PAD.t}" width="${W - PAD.r - X(0)}" height="${HH - PAD.t - PAD.b}" fill="transparent" style="cursor:crosshair"/>`;
+    s += `<g id="zdGuide" visibility="hidden" pointer-events="none">
+        <line id="zdGline" x1="0" x2="0" y1="${PAD.t}" y2="${HH - PAD.b}" stroke="${COL.accent}" stroke-width="1" stroke-dasharray="3 3" opacity=".55"/>
+        <circle id="zdGdot" r="3.2" fill="${COL.accent}" stroke="${COL.bg}" stroke-width="1.4"/>
+      </g>
+      <rect id="zdHit" x="${X(0)}" y="${PAD.t}" width="${W - PAD.r - X(0)}" height="${HH - PAD.t - PAD.b}" fill="transparent" style="cursor:crosshair"/>`;
   }
-  s += `</g>`;
+  s += '</g>';
 
-  // 「此时」竖线 + 日期
-  s += `<line x1="${X(0)}" x2="${X(0)}" y1="${PAD.t}" y2="${HH - PAD.b}" stroke="#555" stroke-dasharray="4 3"/>`;
-  s += `<text x="${X(0) + 4}" y="${PAD.t + 12}" font-size="11.5" fill="#555">此时 →</text>`;
-  s += `<text x="${X(0) + 4}" y="${PAD.t + 25}" font-size="10" fill="#a9a294">${d.dates[SEL.i1]}</text>`;
-  s += `<text x="${X(xmin)}" y="${HH - 5}" font-size="11.5" fill="#a9a294">${d.dates[SEL.i0]}</text>`;
-  [Math.round(Hn / 4), Math.round(Hn / 2), Math.round(3 * Hn / 4), Hn].forEach(k => {
-    if (k >= 1) s += `<text x="${X(k)}" y="${HH - 5}" font-size="10.5" fill="#8d8878" text-anchor="middle">+${k}${d.unit}</text>`;
+  s += `<text x="${X(xmin)}" y="${HH - 6}" font-size="11" fill="${COL.axis}" font-family="Bahnschrift, sans-serif">${esc(d.dates[SEL.i0])}</text>`;
+  Array.from(new Set([Math.round(Hn / 4), Math.round(Hn / 2), Math.round(3 * Hn / 4), Hn])).forEach(k => {
+    if (k >= 1) s += `<text x="${X(k)}" y="${HH - 6}" font-size="10.5" fill="${COL.axisFaint}" text-anchor="middle" font-family="Bahnschrift, sans-serif">+${k}${esc(d.unit)}</text>`;
   });
-  s += `</svg>`;
+  s += '</svg>';
 
   box.innerHTML = s;
-  CHART_INFO = {rows: rows, p0: p0};
+  requestAnimationFrame(() => {
+    if (box.scrollWidth > box.clientWidth + 2) box.scrollLeft = box.scrollWidth - box.clientWidth;
+  });
+  CHART_INFO = { rows: rows, p0: p0 };
 
   const hit = document.getElementById('zdHit');
   if (hit && rows.length) {
     const guide = document.getElementById('zdGuide');
     const gl = document.getElementById('zdGline');
     const gd = document.getElementById('zdGdot');
+    const rd = document.getElementById('zdread');
+    const defaultText = '鼠标移到右侧未来区：查看每一期的紫线与 80% 区间读数';
     hit.addEventListener('mousemove', ev => {
       const svg = box.querySelector('svg');
       const r = svg.getBoundingClientRect();
@@ -579,23 +1056,21 @@ function drawChart() {
       const vx = (ev.clientX - r.left) / r.width * W;
       let best = rows[0];
       rows.forEach(q => { if (Math.abs(q.x - vx) < Math.abs(best.x - vx)) best = q; });
-      gl.setAttribute('x1', best.x); gl.setAttribute('x2', best.x);
-      gd.setAttribute('cx', best.x); gd.setAttribute('cy', best.y);
+      if (gl) { gl.setAttribute('x1', best.x); gl.setAttribute('x2', best.x); }
+      if (gd) { gd.setAttribute('cx', best.x); gd.setAttribute('cy', best.y); }
       let t = `第 ${best.k} ${d.unit}后　｜　紫线 ${fmtPct(best.midPct)}`;
       if (best.loPct != null) t += `　｜　80% 区间 ${fmtPct(best.loPct)} ~ ${fmtPct(best.hiPct)}`;
-      const rd = document.getElementById('zdread');
-      if (rd) rd.innerHTML = `<b style="color:#2f2c26">${t}</b>`;
-      guide.setAttribute('visibility', 'visible');
+      if (rd) rd.innerHTML = `<b>${esc(t)}</b>`;
+      if (guide) guide.setAttribute('visibility', 'visible');
     });
     hit.addEventListener('mouseleave', () => {
-      guide.setAttribute('visibility', 'hidden');
-      const rd = document.getElementById('zdread');
-      if (rd) rd.textContent = '鼠标在右侧未来区移动：竖线指到哪一期，这里显示那一期的紫线与 80% 区间读数';
+      if (guide) guide.setAttribute('visibility', 'hidden');
+      if (rd) rd.textContent = defaultText;
     });
   }
 }
 
-/* ---------------- 回放：N 期前的「紫线 + 80% 区间」 vs 后来实际 ---------------- */
+/* ---------------- 回放 ---------------- */
 async function loadReplay() {
   const box = document.getElementById('rpchart');
   if (!box || !CUR) return;
@@ -605,30 +1080,32 @@ async function loadReplay() {
   box.innerHTML = '<div class="idle">回放中…</div>';
   loadTrackStat();
   try {
-    const j = await jget(`/api/replay?period=${PERIOD}&code=${CUR.code}&i1=${SEL.i1}&back=${back}&H=${H}&L=${L}`);
+    const j = await jget(`/api/replay?period=${PERIOD}&code=${encodeURIComponent(CUR.code)}&i1=${SEL.i1}&back=${back}&H=${H}&L=${L}`);
     drawReplay(box, j);
   } catch (e) {
-    box.innerHTML = `<div class="err">回放不可用：${esc(e.message)}</div>`;
+    box.innerHTML = `<div class="error-state">回放不可用：${esc(e.message)}</div>`;
   }
 }
 
 async function loadTrackStat() {
   const el = document.getElementById('trackstat');
   if (!el) return;
-  el.textContent = '';
+  el.innerHTML = '';
   try {
-    const j = await jget(`/api/track?period=${PERIOD}&H=${H}&details=1`);
+    const j = await jget('/api/track?period=' + PERIOD + '&H=' + H + '&details=1');
     if (!j.available) return;
-    let html = `过去 ${j.n} 次回放（同一档位，随机时点）：紫线逐期误差 <b>${j.mae_pred_pt}pt</b>，
-      不涨不跌平线 ${j.mae_flat_pt}pt（紫线更准的比例 ${j.win_pct}%）；80% 区间平均命中 ${j.cover_pct}%；
-      紫线终点方向命中 ${j.dir_hit_pct != null ? j.dir_hit_pct + '%' : '—'}`;
+    let html = `<div class="track-grid">
+      <div class="track-cell"><span>过去 ${esc(j.n)} 次回放</span><b>${esc(j.mae_pred_pt)}<small>pt</small></b><em>紫线逐期误差</em></div>
+      <div class="track-cell"><span>不涨不跌平线</span><b>${esc(j.mae_flat_pt)}<small>pt</small></b><em>紫线更准 ${esc(j.win_pct)}%</em></div>
+      <div class="track-cell"><span>80% 区间命中</span><b>${esc(j.cover_pct)}<small>%</small></b><em>终点方向命中 ${j.dir_hit_pct != null ? esc(j.dir_hit_pct) + '%' : '—'}</em></div>
+    </div>`;
     const rows = j.rows || [];
     if (rows.length) {
-      html += `<details class="rptable"><summary>明细（${rows.length} 个时点）</summary>
-        <table><tr><th>股票</th><th>as_of</th><th>紫线误差 pt</th><th>平线 pt</th><th>区间覆盖</th><th>方向</th></tr>
-        ${rows.map(r => `<tr><td>${esc(r.code)}</td><td>${r.as_of}</td><td>${r.mae_pred_pt}</td>
-          <td>${r.mae_flat_pt}</td><td>${r.cover_pct}%</td><td>${r.dir_hit ? '对' : '错'}</td></tr>`).join('')}
-        </table></details>`;
+      html += `<details class="rptable"><summary>展开 ${rows.length} 个历史时点的明细</summary>
+        <div class="table-wrap"><table>
+          <tr><th>股票</th><th>as_of</th><th>紫线误差 pt</th><th>平线 pt</th><th>区间覆盖</th><th>方向</th></tr>
+          ${rows.map(r => `<tr><td>${esc(r.code)}</td><td>${esc(r.as_of)}</td><td>${esc(r.mae_pred_pt)}</td><td>${esc(r.mae_flat_pt)}</td><td>${esc(r.cover_pct)}%</td><td>${r.dir_hit ? '对' : '错'}</td></tr>`).join('')}
+        </table></div></details>`;
     }
     el.innerHTML = html;
   } catch (e) { /* 没有汇总就算了 */ }
@@ -639,41 +1116,46 @@ function drawReplay(box, r) {
     box.innerHTML = `<div class="idle">回放不可用：${esc((r && r.reason) || '该时点算不出紫线')}</div>`;
     return;
   }
-  const unit = ({d: '天', w: '周', m: '月'})[r.period] || '';
+  const unit = unitOf(r.period);
   const n = r.avail;
-  const W = 1180, HH = 210, pad = {l: 52, r: 18, t: 12, b: 24};
+  const W = 1180, HH = 216, pad = { l: 52, r: 24, t: 14, b: 28 };
   const X = i => pad.l + i / n * (W - pad.l - pad.r);
   const lo = [0].concat(r.band_lo), hi = [0].concat(r.band_hi);
   const pred = [0].concat(r.pred), act = [0].concat(r.actual);
   const ys = lo.concat(hi, pred, act).filter(Number.isFinite);
   const y0 = Math.min(...ys), y1 = Math.max(...ys), pd = (y1 - y0) * .15 || 1;
   const Y = v => pad.t + (1 - (v - (y0 - pd)) / ((y1 + pd) - (y0 - pd))) * (HH - pad.t - pad.b);
-  let s = `<svg viewBox="0 0 ${W} ${HH}">`;
-  s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="#cfc8b6" stroke-dasharray="2 4"/>`;
+
+  let s = `<div class="legend rplegend">
+      <span><i class="sw-path"></i>当时紫线</span>
+      <span><i class="sw-band"></i>当时 80% 区间</span>
+      <span><i class="sw-actual"></i>后来实际</span>
+    </div>`;
+  s += `<svg viewBox="0 0 ${W} ${HH}" role="img" aria-label="回放：当时紫线与 80% 区间对后来实际走势">`;
+  for (let t = 0; t <= 2; t++) {
+    const v = (y0 - pd) + ((y1 + pd) - (y0 - pd)) * t / 2;
+    s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${COL.grid}"/>`
+      + `<text x="${pad.l - 6}" y="${Y(v) + 3.5}" font-size="10.5" fill="${COL.axis}" text-anchor="end" font-family="Bahnschrift, sans-serif">${fmtPct(v, 0)}</text>`;
+  }
+  s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="rgba(238,233,220,.32)" stroke-dasharray="2 4"/>`;
   let da = `M ${X(0)} ${Y(hi[0])}`;
   for (let i = 1; i <= n; i++) da += ` L ${X(i)} ${Y(hi[i])}`;
   for (let i = n; i >= 0; i--) da += ` L ${X(i)} ${Y(lo[i])}`;
-  s += `<path d="${da} Z" fill="#8d6bb0" opacity=".10"/>`;
-  let d1 = `M ${X(0)} ${Y(hi[0])}`;
-  let d2 = `M ${X(0)} ${Y(lo[0])}`;
-  for (let i = 1; i <= n; i++) {
-    d1 += ` L ${X(i)} ${Y(hi[i])}`; d2 += ` L ${X(i)} ${Y(lo[i])}`;
-  }
-  s += `<path d="${d1}" fill="none" stroke="#8d6bb0" stroke-width="1" stroke-dasharray="4 3" opacity=".9"/>`;
-  s += `<path d="${d2}" fill="none" stroke="#8d6bb0" stroke-width="1" stroke-dasharray="4 3" opacity=".9"/>`;
+  s += `<path d="${da} Z" fill="rgba(183,155,255,.10)"/>`;
+  let d1 = `M ${X(0)} ${Y(hi[0])}`, d2 = `M ${X(0)} ${Y(lo[0])}`;
+  for (let i = 1; i <= n; i++) { d1 += ` L ${X(i)} ${Y(hi[i])}`; d2 += ` L ${X(i)} ${Y(lo[i])}`; }
+  s += `<path d="${d1}" fill="none" stroke="${COL.band}" stroke-width="1" stroke-dasharray="4 3" opacity=".78"/>`;
+  s += `<path d="${d2}" fill="none" stroke="${COL.band}" stroke-width="1" stroke-dasharray="4 3" opacity=".78"/>`;
   let dp = `M ${X(0)} ${Y(0)}`;
   for (let i = 1; i <= n; i++) dp += ` L ${X(i)} ${Y(pred[i])}`;
-  s += `<path d="${dp}" fill="none" stroke="#6b3fa0" stroke-width="2"/>`;
+  s += `<path d="${dp}" fill="none" stroke="${COL.path}" stroke-width="2.2" stroke-linejoin="round"/>`;
   let dact = `M ${X(0)} ${Y(0)}`;
   for (let i = 1; i <= n; i++) dact += ` L ${X(i)} ${Y(act[i])}`;
-  s += `<path d="${dact}" fill="none" stroke="#3c3931" stroke-width="2"/>`;
-  s += `<text x="${pad.l}" y="${HH - 4}" font-size="10.5" fill="#a9a294">${r.as_of}（当时）</text>`;
-  s += `<text x="${W - pad.r}" y="${HH - 4}" font-size="10.5" fill="#a9a294" text-anchor="end">之后 ${n} ${unit}</text>`;
-  s += `</svg>`;
-  box.innerHTML = s + `<div class="rpstat">回看 ${r.back} ${unit}（当时 ${r.as_of}，现价 ${r.price}）：
-    <b>紫线逐期误差 ${r.mae_pred_pt}pt</b>，不涨不跌平线 ${r.mae_flat_pt}pt → ${r.better_than_flat ? '略好' : '更差'}；
-    80% 区间命中 ${r.cover_pct}%；紫线终点 ${fmtPct(r.pred_end_pct)}，实际 ${fmtPct(r.act_end_pct)}
-    <span class="muted">（紫线＝可能的样子，不是预测）</span></div>`;
+  s += `<path d="${dact}" fill="none" stroke="${COL.gold}" stroke-width="2.2" stroke-linejoin="round"/>`;
+  s += `<text x="${pad.l}" y="${HH - 5}" font-size="10.5" fill="${COL.axis}" font-family="Bahnschrift, sans-serif">${esc(r.as_of)}（当时）</text>`;
+  s += `<text x="${W - pad.r}" y="${HH - 5}" font-size="10.5" fill="${COL.axis}" text-anchor="end" font-family="Bahnschrift, sans-serif">之后 ${n} ${esc(unit)}</text>`;
+  s += '</svg>';
+  box.innerHTML = s + `<div class="rpstat">回看 <b>${esc(r.back)} ${esc(unit)}</b>（当时 ${esc(r.as_of)} · 现价 ${fmtPrice(r.price)}）：紫线逐期误差 <b>${esc(r.mae_pred_pt)}pt</b>，不涨不跌平线 ${esc(r.mae_flat_pt)}pt → ${r.better_than_flat ? '紫线略好' : '紫线更差'}；80% 区间命中 <b>${esc(r.cover_pct)}%</b>；紫线终点 ${fmtPct(r.pred_end_pct)}，实际 ${fmtPct(r.act_end_pct)} <span class="muted">（紫线＝可能的样子，不是预测）</span></div>`;
 }
 
 /* ---------------- 核对最新数据（只抓当前这一只） ---------------- */
@@ -683,7 +1165,7 @@ if (_updbtn) _updbtn.addEventListener('click', async () => {
   const tip = document.getElementById('updtip');
   _updbtn.disabled = true; tip.textContent = '核对中…';
   try {
-    const r = await fetch('/api/update?code=' + encodeURIComponent(CUR.code), {method: 'POST'});
+    const r = await fetch('/api/update?code=' + encodeURIComponent(CUR.code), { method: 'POST' });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || j.error) throw new Error(j.error || ('HTTP ' + r.status));
     for (;;) {
@@ -706,7 +1188,7 @@ if (_updall) _updall.addEventListener('click', async () => {
   const tip = document.getElementById('updtip');
   _updall.disabled = true; tip.textContent = '更新全市场：启动…';
   try {
-    const r = await fetch('/api/update_all', {method: 'POST'});
+    const r = await fetch('/api/update_all', { method: 'POST' });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || j.error) throw new Error(j.error || ('HTTP ' + r.status));
     for (;;) {
@@ -728,28 +1210,139 @@ if (_updall) _updall.addEventListener('click', async () => {
   }
 });
 
+/* ---------------- 事件绑定 ---------------- */
+$('#q').addEventListener('input', renderSug);
+$('#q').addEventListener('focus', () => {
+  if (CUR && $('#q').value === CUR.name + ' ' + plainCode(CUR.code)) {
+    setTimeout(() => { try { $('#q').select(); } catch (e) {} }, 0);
+  }
+});
+$('#q').addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); setSugIdx(SUG_IDX + 1); return; }
+  if (e.key === 'ArrowUp') { e.preventDefault(); setSugIdx(SUG_IDX - 1); return; }
+  if (e.key === 'Enter') {
+    if (SUG_IDX >= 0 && SUG_ITEMS[SUG_IDX]) { e.preventDefault(); chooseStock(SUG_ITEMS[SUG_IDX]); }
+    else if (SUG_ITEMS.length && $('#sug').classList.contains('on')) { e.preventDefault(); chooseStock(SUG_ITEMS[0]); }
+    return;
+  }
+  if (e.key === 'Escape') { closeSug(); $('#q').blur(); }
+});
+$('#sug').addEventListener('click', e => {
+  const li = e.target.closest('li[data-idx]');
+  if (!li) return;
+  chooseStock(SUG_ITEMS[Number(li.dataset.idx)]);
+});
+$('#sug').addEventListener('mousemove', e => {
+  const li = e.target.closest('li[data-idx]');
+  if (li && Number(li.dataset.idx) !== SUG_IDX) setSugIdx(Number(li.dataset.idx));
+});
+document.addEventListener('click', e => {
+  if (!e.target.closest || !e.target.closest('.search')) closeSug();
+});
+
+$('#segP').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-v]');
+  if (!b || b.dataset.v === PERIOD) return;
+  PERIOD = b.dataset.v;
+  setSegUI();
+  closeSug();
+  try {
+    await loadStocks();
+    await loadOverview();
+  } catch (err) {
+    $('#result').innerHTML = errorHtml(err.message);
+  }
+});
+$('#hsel').addEventListener('change', () => {
+  H = +$('#hsel').value;
+  runAnalysis();
+});
+
+$('#quickLens').addEventListener('click', e => {
+  const b = e.target.closest('button[data-len]');
+  if (!b || !OV) return;
+  const n = Math.min(Number(b.dataset.len), OV.T);
+  SEL = { i0: OV.T - n, i1: OV.T - 1 };
+  drawPicker();
+  updateSelInfo();
+  runAnalysis();
+});
+$('#selPrev').addEventListener('click', () => {
+  if (!OV || SEL.i0 <= 0) return;
+  SEL.i0 -= 1; SEL.i1 -= 1;
+  paintSel();
+  runAnalysis();
+});
+$('#selNext').addEventListener('click', () => {
+  if (!OV || SEL.i1 >= OV.T - 1) return;
+  SEL.i0 += 1; SEL.i1 += 1;
+  paintSel();
+  runAnalysis();
+});
+
+$('#archiveBtn').addEventListener('click', openArchive);
+$('#archiveClose').addEventListener('click', () => closeArchive(true));
+$('#archiveScrim').addEventListener('click', () => closeArchive(true));
+$('#archiveList').addEventListener('click', async e => {
+  const open = e.target.closest('[data-open]');
+  if (open) { await restoreSaved(open.dataset.open); return; }
+  const del = e.target.closest('[data-del]');
+  if (del) {
+    SAVED = SAVED.filter(x => x.id !== del.dataset.del);
+    persistSaved();
+    toast('已删除这条档案');
+  }
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && document.body.classList.contains('archive-open')) { closeArchive(true); return; }
+  const tag = (e.target && e.target.tagName ? e.target.tagName : '').toLowerCase();
+  const typing = ['input', 'textarea', 'select'].indexOf(tag) >= 0 || (e.target && e.target.isContentEditable);
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    const q = $('#q'); if (q) { q.focus(); q.select(); }
+    return;
+  }
+  if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    const q = $('#q'); if (q) { q.focus(); q.select(); }
+  }
+});
+
+window.addEventListener('scroll', () => {
+  const tb = $('#toolbar');
+  if (tb) tb.classList.toggle('is-stuck', window.scrollY > 36);
+}, { passive: true });
+
+/* ---------------- 健康状态 ---------------- */
+async function loadHealth() {
+  try {
+    const h = await jget('/api/health');
+    if (!h || !h.ok) return;
+    const nTxt = h.N != null ? Number(h.N).toLocaleString('en-US') : '—';
+    const statN = $('#statN'), statT = $('#statT'), fi = $('#footinfo');
+    if (statN) statN.textContent = nTxt;
+    if (statT) statT.textContent = h.T != null ? String(h.T) : '—';
+    if (fi) fi.textContent = `周线面板 ${h.T} 根 × ${nTxt} 只 · 区间标定 ${h.band_z} 档`;
+  } catch (e) {}
+}
+
 /* ---------------- 启动 ---------------- */
 (async function init() {
+  renderArchive();
   try {
     const wp = URLQ.get('period') || (LS && LS.period);
-    if (wp && ['d', 'w', 'm'].indexOf(wp) >= 0) {
-      PERIOD = wp;
-      [...$('#segP').children].forEach(x => x.classList.toggle('on', x.dataset.v === PERIOD));
-    }
+    if (wp && ['d', 'w', 'm'].indexOf(wp) >= 0) PERIOD = wp;
+    setSegUI();
     await loadStocks();
     const want = URLQ.get('code') || (LS && LS.code);
     CUR = (want && STOCKS.find(s => s.code === want))
       || STOCKS.find(s => s.code === 'sz300979') || STOCKS[0];
-    $('#q').value = CUR.name + ' ' + CUR.code.slice(2);
+    if (!CUR) throw new Error('股票列表为空，请先更新数据');
+    $('#q').value = CUR.name + ' ' + plainCode(CUR.code);
+    loadHealth();
     await loadOverview();
-    try {
-      const h = await jget('/api/health');
-      const fi = document.getElementById('footinfo');
-      if (fi && h.ok) {
-        fi.textContent = `　·　周线面板 ${h.T} 根 × ${h.N} 只 · 区间标定 ${h.band_z} 档`;
-      }
-    } catch (e2) {}
   } catch (e) {
-    $('#result').innerHTML = `<div class="err">${esc(e.message)}</div>`;
+    $('#result').innerHTML = errorHtml(e.message);
   }
 })();
