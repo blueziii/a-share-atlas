@@ -18,7 +18,9 @@ python scripts/fetch_industry.py   # 抓申万一级/二级行业分类（新浪
 python scripts/build_panel.py      # 建 日/周/月 面板 + 通道特征，约 10 秒
 python scripts/calibrate_band.py   # 标定 13 个档位的 80% 区间 z 表，约 5 秒
 python scripts/build_track.py      # 13 档回放汇总（误差追踪），约 1.5 分钟
-python web/app.py                  # 启动：http://127.0.0.1:8600/
+python ../a-share-today/app.py     # 推荐：单端口两个站点 → http://127.0.0.1:8600/compare/（本页）
+                                   #        /home 是「A股·今日」，/szzs/… 会 301 到 /compare/…
+python web/app.py                  # 单独跑本页：http://127.0.0.1:8600/（菜单里的 /home 会打不开）
 ```
 
 自检：

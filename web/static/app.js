@@ -17,6 +17,14 @@ let LS = {};
 try { LS = JSON.parse(localStorage.getItem('ssim_last') || '{}') || {}; } catch (e) { LS = {}; }
 let PENDING_SEL = null;
 
+/* 单端口挂载（/compare/…）时：把 /api/... 请求自动带上 /compare 前缀（同一进程里的另一个站点） */
+(function () {
+  if (!/^\/compare(\/|$)/.test(location.pathname)) return;
+  const of = window.fetch.bind(window);
+  window.fetch = (u, o) => (typeof u === 'string' && u.indexOf('/api/') === 0)
+    ? of('/compare' + u, o) : of(u, o);
+})();
+
 function syncUrl() {
   if (!CUR || !OV) return;
   try {

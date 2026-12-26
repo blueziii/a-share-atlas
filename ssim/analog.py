@@ -178,6 +178,9 @@ class Searcher:
         cv_now = self.cum_valid[t_idx + 1] - self.cum_valid[t_idx + 1 - L]   # (nt, N)
         ok = cv_now == L
         ok &= (dims["price"] >= config.PRICE_GATE)
+        # 候选窗口「之后 H 期」也要有数据（否则 fwd 统计是 NaN → 页面 JSON 解析失败）
+        cv_fut = self.cum_valid[t_idx + 1 + H] - self.cum_valid[t_idx + 1]
+        ok &= (cv_fut == H)
         # 同股票、与查询窗口重叠的窗口剔掉（那是它自己）
         overlap = t_idx > (i1 - L)
         ok[overlap, j0] = False

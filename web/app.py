@@ -73,6 +73,12 @@ def index():
     html = html.replace('href="/app.css"', 'href="/app.css?v=%d"' % v_css)
     html = html.replace('src="/app.js"', 'src="/app.js?v=%d"' % v_js)
     html = html.replace("__BUILD__", "构建 %s" % stamp)
+    # 单端口挂载（/szzs/）时，把页面里的绝对路径都带上 script_root 前缀
+    root = request.script_root or ""
+    if root:
+        html = html.replace('href="/app.css', 'href="%s/app.css' % root)
+        html = html.replace('src="/app.js', 'src="%s/app.js' % root)
+        html = html.replace('href="/about"', 'href="%s/about"' % root)
     r = make_response(html)
     r.headers["Content-Type"] = "text/html; charset=utf-8"
     r.headers["Cache-Control"] = "no-store"
@@ -104,15 +110,16 @@ def about():
         except OSError:
             return "<p>（docs/%s 缺失）</p>" % name
 
-    page = ("<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'>"
+    root = request.script_root or ""
+    head = ("<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'>"
             "<meta name='viewport' content='width=device-width,initial-scale=1'>"
             "<title>方法与验证 · 形态对比</title>"
-            "<link rel='stylesheet' href='/app.css'></head><body>"
-            "<div class='doc'><p><a href='/'>&larr; 回到页面</a></p>"
+            "<link rel='stylesheet' href='" + root + "/app.css'></head><body>"
+            "<div class='doc'><p><a href='" + root + "/'>&larr; 回到页面</a></p>"
             "<h1>方法与验证</h1>"
             "<p style='color:#7c7668;font-size:13px'>两页文档合并渲染：方法（怎么算） + 验证（准不准）。"
-            "内容来自 <code>docs/method.md</code> 与 <code>docs/validation.md</code>。</p>"
-            + _doc("method.md") + "<hr>" + _doc("validation.md") + "</div></body></html>")
+            "内容来自 <code>docs/method.md</code> 与 <code>docs/validation.md</code>。</p>")
+    page = head + _doc("method.md") + "<hr>" + _doc("validation.md") + "</div></body></html>"
     r = make_response(page)
     r.headers["Content-Type"] = "text/html; charset=utf-8"
     return r
