@@ -8,6 +8,13 @@
 </head>
 <body>
 
+<div class="menubar">
+  <div class="menuin">
+    <a href="http://127.0.0.1:8700/" class="mi" title="首页：A股今日（指数 / 涨跌家数 / 行业 / 国家队 ETF 资金）">A股·今日</a>
+    <a href="/" class="mi on" title="单只股票的历史相似行情 / 80% 区间 / 紫线">形态对比</a>
+  </div>
+</div>
+
 <header class="top">
   <div class="wrap">
     <div class="brand">
@@ -20,7 +27,6 @@
     <div class="meta">
       <span>数据截至 <b id="lastDate">—</b></span>
       <a class="ghost" href="/about" target="_blank">方法与验证</a>
-      <a class="ghost" href="http://127.0.0.1:8700/" title="A股今日：指数 / 涨跌家数 / 行业 / 国家队 ETF 资金">A股·今日 →</a>
       <button id="updbtn" class="ghost" title="只抓当前这只股票的最新日线；有新 K 线才写回并重建面板">核对最新数据</button>
       <button id="updallbtn" class="ghost" title="重抓全市场日线并重建面板（约 4 分钟）">更新全市场</button>
       <span id="updtip" class="updtip"></span>
