@@ -1395,9 +1395,9 @@ body.archive-open .archive-drawer { transform: none; visibility: visible; }
 .doc li::marker { color: var(--accent); }
 .doc b { color: var(--text); font-weight: 600; }
 .doc a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
-.doc code { padding: 1px 5px; border-radius: 2px; color: var(--accent); background: rgba(215, 242, 107, .08); font-family: var(--font-mono); font-size: 11.8px; }
+.doc code { padding: 1px 5px; border-radius: 2px; color: var(--accent); background: rgba(215, 242, 107, .08); font-family: var(--font-mono); font-size: 11.8px; overflow-wrap: anywhere; word-break: break-word; }
 .doc pre { margin: 13px 0; padding: 12px 14px; overflow: auto; border: 1px solid var(--line); border-radius: 2px; background: #0a100e; }
-.doc pre code { padding: 0; color: var(--text-soft); background: none; }
+.doc pre code { padding: 0; color: var(--text-soft); background: none; overflow-wrap: normal; word-break: normal; }
 .doc blockquote {
   margin: 14px 0;
   padding: 10px 14px;

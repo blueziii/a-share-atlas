@@ -33,6 +33,16 @@ let SECTORS = [];
 let secSort = 'pct';
 let etfTab = 'core';
 const etfSort = { core: '', movers: '', watch: '' };
+let LAST_TODAY = null, TOAST_TIMER = null;
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('on');
+  clearTimeout(TOAST_TIMER);
+  TOAST_TIMER = setTimeout(() => el.classList.remove('on'), 2300);
+}
 
 /* ---------------- 01 指数 ---------------- */
 function renderIndexes(list) {
@@ -76,7 +86,6 @@ function renderBreadth(b) {
       <div><span class="k">全部 A 股成交</span><span class="v">${amt(b.amount_yi)}</span></div>
       <div><span class="k">股票数</span><span class="v">${b.n}</span></div>
     </div>
-    <span class="shscroll hist-hint">← 左右滑动查看全部区间 →</span>
     <div class="hist">
       ${dist.map(d => {
         const p = (d.n / n * 100).toFixed(1);
@@ -397,6 +406,7 @@ function renderPulse(j, clock) {
 
 /* ---------------- 汇总渲染 ---------------- */
 function render(j) {
+  LAST_TODAY = j;
   const clock = (j.asof_time || '') <= '15:00:00' ? '盘中' : '收盘';
   $('#asof').textContent = `${j.asof} 周${wd(j.asof)} · ${clock} ${j.asof_time || ''}`;
   $('#built').textContent = `数据生成 ${j.built_at}`;
@@ -405,6 +415,51 @@ function render(j) {
   renderBreadth(j.breadth);
   renderSectors(j.sectors || []);
   renderNational(j.national);
+}
+
+/* ---------------- 复制今日摘要 ---------------- */
+function summaryText(j) {
+  const b = j.breadth || {};
+  const idx = (j.indexes || []).find(x => x.code === 'sh000001') || (j.indexes || [])[0] || {};
+  const secs = (j.sectors || []).slice().sort((a, c) => (c.pct || 0) - (a.pct || 0));
+  const top = secs[0], bot = secs[secs.length - 1];
+  const t = (j.national && j.national.totals) || {};
+  const clock = (j.asof_time || '') <= '15:00:00' ? '盘中' : '收盘';
+  return [
+    `A股图鉴 · A股·今日｜${j.asof} 周${wd(j.asof)} ${clock}`,
+    `上证指数 ${fx(idx.price)} ${spct(idx.pct)}｜涨 ${b.up ?? '—'} / 平 ${b.flat ?? '—'} / 跌 ${b.down ?? '—'}｜涨跌中位数 ${spct(b.median_pct)}`,
+    `涨停 ${b.limit_up ?? '—'} / 跌停 ${b.limit_down ?? '—'}｜全部 A 股成交 ${amt(b.amount_yi)}`,
+    top && bot ? `行业：领涨 ${top.name} ${spct(top.pct)}；领跌 ${bot.name} ${spct(bot.pct)}` : '',
+    `国家队核心池 ETF：份额 ${fx(t.shares_yi, 0)} 亿份，日变动 ${sgn(t.delta_yi, 1)} 亿份（${spct(t.delta_pct)}），估算净申购 ${sgn(t.money_yi, 1)} 亿元`,
+    `数据生成 ${j.built_at || '—'}｜仅供研究参考`
+  ].filter(Boolean).join('\n');
+}
+
+async function copySummary(btn) {
+  if (!LAST_TODAY) { toast('数据还在加载中'); return; }
+  const text = summaryText(LAST_TODAY);
+  let ok = false;
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    }
+  } catch (e) {}
+  if (!ok) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus(); ta.select();
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+  }
+  if (btn) {
+    btn.textContent = ok ? '已复制 ✓' : '复制失败';
+    setTimeout(() => { if (btn.isConnected) btn.textContent = '复制摘要'; }, 1600);
+  }
+  toast(ok ? '今日市场摘要已复制' : '复制失败，请检查浏览器剪贴板权限');
 }
 
 /* ---------------- 轮询 / 刷新 ---------------- */
@@ -445,6 +500,8 @@ async function poll() {
   }
   polling = false;
 }
+
+$('#copySummary').addEventListener('click', () => copySummary($('#copySummary')));
 
 $('#refresh').addEventListener('click', async () => {
   const b = $('#refresh');
