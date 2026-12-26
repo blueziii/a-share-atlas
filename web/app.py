@@ -106,7 +106,7 @@ def about():
 
     page = ("<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'>"
             "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-            "<title>方法与验证 · 形态比对</title>"
+            "<title>方法与验证 · 形态对比</title>"
             "<link rel='stylesheet' href='/app.css'></head><body>"
             "<div class='doc'><p><a href='/'>&larr; 回到页面</a></p>"
             "<h1>方法与验证</h1>"
