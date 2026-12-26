@@ -24,7 +24,7 @@ body {
 .menubar { background: #2b2a26; }
 .menuin {
   max-width: 1320px; margin: 0 auto; padding: 0 20px;
-  display: flex; justify-content: space-between; align-items: stretch;
+  display: flex; justify-content: flex-start; gap: 22px; align-items: stretch;
 }
 .mi {
   color: #b8b09a; text-decoration: none; font-size: 13px;
