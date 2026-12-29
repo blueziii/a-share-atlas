@@ -605,6 +605,7 @@ async function poll() {
     poll();
     return;
   }
+  await loadShareHistory();
   polling = false;
 }
 
@@ -621,6 +622,7 @@ $('#refresh').addEventListener('click', async () => {
       if (j.ok && !j.building && !j.stale) { render(j); break; }
     } catch (e) {}
   }
+  await loadShareHistory();
   b.disabled = false; b.textContent = '刷新数据';
 });
 
@@ -691,4 +693,3 @@ document.addEventListener('keydown', e => {
 });
 
 poll();
-loadShareHistory();

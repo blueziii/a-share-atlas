@@ -55,12 +55,17 @@ def build() -> dict:
     breadth = market.compute_breadth(sl["rows"])
     sectors = market.compute_sectors(sl["rows"])
     national = etf_flow.build_panel(asof, n_days=10)
+    try:
+        from build_share_history import update_latest as _update_share_history
+        share_update = _update_share_history()
+    except Exception as e:  # noqa: BLE001
+        share_update = {"ok": False, "error": f"{type(e).__name__}: {e}"}
     return {
         "ok": True, "asof": asof, "asof_time": idx["time"],
         "built_at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "took": round(time.time() - t0, 1),
         "indexes": idx["rows"], "breadth": breadth, "sectors": sectors,
-        "national": national, "_ts": time.time(),
+        "national": national, "share_update": share_update, "_ts": time.time(),
     }
 
 
@@ -167,12 +172,24 @@ def api_health():
                     "age_sec": round(time.time() - float((STATE["data"] or {}).get("_ts") or 0), 1)})
 
 
-_SHARE = {"payload": None}
+_SHARE = {"payload": None, "sig": None}
+
+
+def _share_files_sig():
+    sig = []
+    for name in ("share_hist.csv", "index_hist.csv", "core_close_hist.csv"):
+        try:
+            st = (DATA / name).stat()
+            sig.append((st.st_mtime_ns, st.st_size))
+        except OSError:
+            sig.append(None)
+    return tuple(sig)
 
 
 def load_share_payload() -> dict:
     """近 5 年核心池 ETF 份额 × 上证指数（日/周/月）—— 读 build_share_history.py 生成的 CSV。"""
-    if _SHARE["payload"] is not None:
+    sig = _share_files_sig()
+    if _SHARE["payload"] is not None and _SHARE.get("sig") == sig:
         return _SHARE["payload"]
 
     import csv as _csv
@@ -253,6 +270,7 @@ def load_share_payload() -> dict:
            "codes": core_codes, "names": {c: n for c, n in core},
            "periods": {"d": _agg("d"), "w": _agg("w"), "m": _agg("m")}}
     _SHARE["payload"] = out
+    _SHARE["sig"] = sig if _share_files_sig() == sig else None
     return out
 
 

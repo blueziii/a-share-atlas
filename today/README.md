@@ -35,7 +35,7 @@ python app.py        # 在项目根运行，启动整个 A股图鉴（:8600）
 | **涨跌幅榜** | 涨幅 / 跌幅前 10（剔除新股），**点股票名 → 新标签打开「形态对比」**（`?code=sz300340` 深链接） | 同上 |
 | **行业（申万一级）** | 31 个行业等权平均涨跌 + 「上涨家数/总数」 | 同上 + `data/sw1_map.json` |
 | **国家队资金 · ETF 份额** | 核心池 8 只宽基的份额 / 日变动 / 估算净申购；近 10 日累计；全市场异动榜 | 上交所「ETF规模」+ 深交所「基金规模」+ 新浪收盘价 |
-| **ETF 份额 × 上证指数（近 5 年）** | 双轴图：核心池 ETF 份额（左轴，亿份，可切单只 ETF）+ 上证指数（右轴）+ 估算净申购柱；**日 / 周 / 月** 切换；hover 十字线读数 | `python build_share_history.py` 回补的 5 年日频（上交所按日 + 深交所按季度 xlsx）|
+| **ETF 份额 × 上证指数（近 5 年）** | 双轴图：核心池 ETF 份额（左轴，亿份，可切单只 ETF）+ 上证指数（右轴）+ 估算净申购柱；**日 / 周 / 月** 切换；hover 十字线读数 | `python build_share_history.py` 回补的 5 年日频（上交所按日 + 深交所按季度 xlsx）；之后每个新份额快照自动增量并入 |
 
 ## 交互与视觉（与「形态对比」统一）
 
@@ -95,7 +95,8 @@ today/            A股图鉴 功能一
   app.py            功能路由（/home）+ 缓存/后台刷新 + 挂载 compare/
   market.py       指数 / 全市场个股快照 / 涨跌家数 / 涨跌停 / 行业
   etf_flow.py     国家队 ETF 份额数据层（SSE / SZSE / 新浪 / 核心池汇总 / 异动榜 / 历史）
-  build_share_history.py  回补近 5 年份额历史（SSE 按日 + SZSE 按季度 + 上证指数/ETF 日线）
+build_share_history.py  回补近 5 年份额历史（SSE 按日 + SZSE 按季度 + 上证指数/ETF 日线）；
+                        日常抓取后自动调用 update_latest() 增量补新；也可手工 `python today/build_share_history.py --update`
   tracker.py      命令行版：python today/tracker.py --date 2026-12-25 → reports/2026-12-25.md
   config.json     core_pool / watch_pool / scan 参数
   static/         index.html · app.css · app.js（无外部依赖）

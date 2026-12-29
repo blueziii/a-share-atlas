@@ -194,21 +194,24 @@ def load_day(day: str, refresh: bool = False) -> dict[str, dict]:
     return {r["code"]: r for r in rows}
 
 
-_AVAIL: dict[str, bool] = {}
+_AVAIL: dict[str, tuple[bool, float]] = {}
+_AVAIL_NEG_TTL = 180.0          # 「今天还没公布」只记 3 分钟，之后重试
 
 
 def has_day(day: str) -> bool:
     """这天有没有 ETF 份额数据（= 是不是交易日）。"""
-    if day in _AVAIL:
-        return _AVAIL[day]
+    now = time.time()
     if day_csv(day).exists():
-        _AVAIL[day] = True
+        _AVAIL[day] = (True, now)
         return True
+    hit = _AVAIL.get(day)
+    if hit and (hit[0] or now - hit[1] < _AVAIL_NEG_TTL):
+        return hit[0]
     try:
         ok = len(load_day(day)) > 0          # 顺手把这一天的快照存下来，不白抓
     except Exception:  # noqa: BLE001
         ok = False
-    _AVAIL[day] = ok
+    _AVAIL[day] = (ok, now)
     return ok
 
 

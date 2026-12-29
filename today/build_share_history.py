@@ -121,8 +121,113 @@ def fetch_szse_range(a: str, b: str, pool: dict) -> dict:
     return out
 
 
+def update_latest() -> dict:
+    """增量补新：只把本地新快照里的交易日接在 5 年历史上，不重抓全量。"""
+    sd = DATA / "share_hist.csv"
+    idf = DATA / "index_hist.csv"
+    cdf = DATA / "core_close_hist.csv"
+    if not sd.exists() or not idf.exists():
+        return {"ok": False, "reason": "还没有 share_hist.csv / index_hist.csv"}
+
+    with sd.open(encoding="utf-8") as fh:
+        share_dates = {r["date"] for r in csv.DictReader(fh)}
+    if not share_dates:
+        return {"ok": False, "reason": "share_hist.csv 为空"}
+
+    old_end = max(share_dates)
+    cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+    pool = load_pool()
+    core_codes = [x["code"] for x in cfg["core_pool"]]
+
+    candidates: list[tuple[str, dict]] = []
+    for path in sorted(DATA.glob("etf_shares_*.csv")):
+        stem = path.stem.replace("etf_shares_", "")
+        if len(stem) != 8 or not stem.isdigit():
+            continue
+        day = f"{stem[:4]}-{stem[4:6]}-{stem[6:]}"
+        if day <= old_end:
+            continue
+        try:
+            with path.open(encoding="utf-8") as fh:
+                snap = {r["code"]: float(r["shares_wan"]) for r in csv.DictReader(fh)
+                        if r.get("code") and r.get("shares_wan")}
+        except (OSError, ValueError):
+            continue
+        if any(c not in snap for c in core_codes):
+            continue
+        candidates.append((day, snap))
+    if not candidates:
+        return {"ok": True, "updated": [], "end": old_end, "n_days": len(share_dates)}
+
+    # 指数日线（取近 300 个交易日，顺便补上还没有份额的当天指数）
+    idx_recent = fetch_index(300)
+    idx_map = {d: v for d, v in idx_recent}
+    candidates = [(d, snap) for d, snap in candidates if d in idx_map]
+    if not candidates:
+        return {"ok": True, "updated": [], "end": old_end, "n_days": len(share_dates)}
+
+    with idf.open(encoding="utf-8") as fh:
+        idx_rows = list(csv.DictReader(fh))
+    idx_dates = {r["date"] for r in idx_rows}
+    idx_old_end = max(idx_dates) if idx_dates else ""
+    new_idx = [(d, v) for d, v in idx_recent if d > idx_old_end]
+    if new_idx:
+        with idf.open("a", encoding="utf-8", newline="") as fh:
+            w = csv.writer(fh)
+            for d, v in new_idx:
+                w.writerow([d, v])
+
+    if cdf.exists():
+        with cdf.open(encoding="utf-8") as fh:
+            close_dates = {r["date"] for r in csv.DictReader(fh)}
+        close_old_end = max(close_dates) if close_dates else ""
+        new_close_days = [d for d, _ in idx_recent if d > close_old_end]
+        if new_close_days:
+            with cdf.open("a", encoding="utf-8", newline="") as fh:
+                w = csv.writer(fh)
+                for item in cfg["core_pool"]:
+                    code = item["code"]
+                    mp = fetch_kline(code, 300)
+                    for d in new_close_days:
+                        if d in mp:
+                            w.writerow([d, code, mp[d]])
+
+    appended: list[str] = []
+    with sd.open("a", encoding="utf-8", newline="") as fh:
+        w = csv.writer(fh)
+        for day, snap in candidates:
+            if day in share_dates:
+                continue
+            appended.append(day)
+            for code in pool:
+                if code in snap:
+                    w.writerow([day, code, round(snap[code], 2)])
+            share_dates.add(day)
+    if not appended:
+        return {"ok": True, "updated": [], "end": old_end, "n_days": len(share_dates)}
+
+    meta_path = DATA / "share_hist_meta.json"
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        meta = {}
+    meta.update({
+        "generated_at": time.strftime("%Y-%m-%d %H:%M"),
+        "start": min(share_dates),
+        "end": max(share_dates),
+        "n_days": len(share_dates),
+    })
+    meta.setdefault("missing_days", [])
+    meta["n_missing"] = len(meta.get("missing_days") or [])
+    meta_path.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+    return {"ok": True, "updated": appended, "end": max(share_dates), "n_days": len(share_dates)}
+
+
 def main():
     import sys
+    if "--update" in sys.argv:
+        print(json.dumps(update_latest(), ensure_ascii=False))
+        return
     years = 5
     if "--years" in sys.argv:
         years = int(sys.argv[sys.argv.index("--years") + 1])
