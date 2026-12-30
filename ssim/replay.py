@@ -18,8 +18,8 @@ from .risk import _lc_sigma
 
 
 def replay(period: str, code: str, i1: int, back: int, H: int | None = None,
-           L: int | None = None) -> dict:
-    p = load_panel(period)
+           L: int | None = None, market: str = "cn") -> dict:
+    p = load_panel(period, market)
     j = p.pos.get(code)
     if j is None:
         raise ValueError(f"面板里没有 {code}")
@@ -35,13 +35,13 @@ def replay(period: str, code: str, i1: int, back: int, H: int | None = None,
     if avail < 3:
         raise ValueError("回看期数太短，没法对比")
 
-    lc, _ = _lc_sigma(period)
+    lc, _ = _lc_sigma(period, market)
     p0 = float(np.exp(lc[i0, j]))
     act = lc[i0 + 1:i0 + 1 + avail, j].astype(np.float64) - float(lc[i0, j])
     act_pct = (np.exp(act) - 1) * 100
 
-    pa = pm.path(period, code, i0, L, H)
-    bd = pm.band(period, code, i0, H)
+    pa = pm.path(period, code, i0, L, H, market=market)
+    bd = pm.band(period, code, i0, H, market=market)
     out = {"period": period, "code": code, "name": p.names[j], "as_of": p.dates[i0],
            "back": back, "horizon": H, "avail": avail, "price": round(p0, 2),
            "actual": [round(float(x), 2) for x in act_pct]}

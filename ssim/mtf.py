@@ -20,8 +20,8 @@ WINDOWS = {"d": [20, 60, 120], "w": [13, 26, 52], "m": [3, 6, 12]}
 LABELS = ["短", "中", "长"]
 
 
-def mtf(period: str, code: str, i1: int) -> dict:
-    p = load_panel(period)
+def mtf(period: str, code: str, i1: int, market: str = "cn") -> dict:
+    p = load_panel(period, market)
     j = p.pos.get(code)
     if j is None:
         raise ValueError(f"面板里没有 {code}")

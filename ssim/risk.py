@@ -18,10 +18,10 @@ from . import config
 from .panel import load as load_panel
 
 
-@lru_cache(maxsize=3)
-def _lc_sigma(period: str):
+@lru_cache(maxsize=6)
+def _lc_sigma(period: str, market: str = "cn"):
     """(logC, sigma) 两个 (T,N) 矩阵；σ 是逐根 EWMA(λ) 对数收益标准差。"""
-    p = load_panel(period)
+    p = load_panel(period, market)
     with np.errstate(divide="ignore", invalid="ignore"):
         lc = np.log(p.C).astype(np.float32)
     r = np.diff(lc, axis=0, prepend=np.full((1, p.N), np.nan, dtype=np.float32))
@@ -32,8 +32,8 @@ def _lc_sigma(period: str):
     return lc, sig
 
 
-def sigma_at(period: str, j: int, i: int) -> float:
-    _, sig = _lc_sigma(period)
+def sigma_at(period: str, j: int, i: int, market: str = "cn") -> float:
+    _, sig = _lc_sigma(period, market)
     return float(sig[i, j])
 
 
@@ -48,12 +48,12 @@ def _dd_stats(x: np.ndarray, H: int):
     return dd1, mdd, win.shape[0]
 
 
-def risk(period: str, code: str, i1: int, H: int) -> dict:
-    p = load_panel(period)
+def risk(period: str, code: str, i1: int, H: int, market: str = "cn") -> dict:
+    p = load_panel(period, market)
     j = p.pos.get(code)
     if j is None:
         raise ValueError(f"面板里没有 {code}")
-    lc, sig = _lc_sigma(period)
+    lc, sig = _lc_sigma(period, market)
     x = lc[:i1 + 1, j].astype(np.float64)
     sig_now = float(sig[i1, j])
     ok = np.isfinite(x)

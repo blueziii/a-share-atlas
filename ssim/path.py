@@ -24,13 +24,12 @@ from . import config
 from .panel import load as load_panel
 from .risk import _lc_sigma
 
-Z_PATH = str(config.DATA / "band_z_{period}_H{H}.json")
-
-
 # ------------------------------------------------------------------ z 标定
-def _z_file(period: str, H: int):
+def _z_file(period: str, H: int, market: str = "cn"):
     from pathlib import Path
-    return Path(Z_PATH.format(period=period, H=H))
+    if market == "cn":
+        return config.DATA / f"band_z_{period}_H{H}.json"
+    return config.DATA / f"band_z_{market}_{period}_H{H}.json"
 
 
 def _sample_y(lc, sig, idx: np.ndarray, ks: np.ndarray) -> np.ndarray:
@@ -44,9 +43,10 @@ def _sample_y(lc, sig, idx: np.ndarray, ks: np.ndarray) -> np.ndarray:
     return y
 
 
-def calibrate(period: str, H: int, n_samp: int = 120000, seed: int = 7, save: bool = True) -> dict:
-    p = load_panel(period)
-    lc, sig = _lc_sigma(period)
+def calibrate(period: str, H: int, n_samp: int = 120000, seed: int = 7, save: bool = True,
+              market: str = "cn") -> dict:
+    p = load_panel(period, market)
+    lc, sig = _lc_sigma(period, market)
     T, N = p.T, p.N
     ks = np.arange(1, H + 1)
     # 可用的 (i, j)：i+k 都在有效区间内、σ>0、i 之后有 H 根
@@ -98,27 +98,27 @@ def calibrate(period: str, H: int, n_samp: int = 120000, seed: int = 7, save: bo
         "calibrated_at": time.strftime("%Y-%m-%d %H:%M"),
     }
     if save:
-        _z_file(period, H).write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+        _z_file(period, H, market).write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     return out
 
 
-def z_table(period: str, H: int) -> dict:
-    fp = _z_file(period, H)
+def z_table(period: str, H: int, market: str = "cn") -> dict:
+    fp = _z_file(period, H, market)
     if not fp.exists():
-        return calibrate(period, H)
+        return calibrate(period, H, market=market)
     return json.loads(fp.read_text(encoding="utf-8"))
 
 
 # ------------------------------------------------------------------ 80% 区间
-def band(period: str, code: str, i1: int, H: int) -> dict:
-    p = load_panel(period)
+def band(period: str, code: str, i1: int, H: int, market: str = "cn") -> dict:
+    p = load_panel(period, market)
     j = p.pos.get(code)
     if j is None:
         raise ValueError(f"面板里没有 {code}")
-    lc, sig = _lc_sigma(period)
+    lc, sig = _lc_sigma(period, market)
     p0 = float(np.exp(lc[i1, j]))
     sv = float(sig[i1, j])
-    zt = z_table(period, H)
+    zt = z_table(period, H, market)
     zmap = {q["k"]: q for q in zt["z"]}
     pts = []
     for k in range(1, H + 1):
@@ -156,20 +156,26 @@ def _cap_steps(logr: np.ndarray, sigma: float, cap: float = config.STEP_CAP):
     return np.cumsum(d), n_hit
 
 
-def path(period: str, code: str, i1: int, L: int, H: int, k_scen: int = 30) -> dict:
-    from .analog import searcher
-    p = load_panel(period)
+def path(period: str, code: str, i1: int, L: int, H: int, k_scen: int = 30,
+         market: str = "cn", kept_refs: list[tuple] | None = None) -> dict:
+    p = load_panel(period, market)
     j = p.pos.get(code)
-    lc, sig = _lc_sigma(period)
+    lc, sig = _lc_sigma(period, market)
     p0 = float(np.exp(lc[i1, j]))
     sv = float(sig[i1, j])
-    sr = searcher(period).search(code, i1, L, H, top=k_scen)
-    kept = sr.get("kept") or []
+    if kept_refs is None:
+        from .analog import searcher
+        sr = searcher(period, market).search(code, i1, L, H, top=k_scen)
+        kept = [(market, s, t, j) for s, t, j in (sr.get("kept") or [])]
+    else:
+        kept = kept_refs
     if not kept:
         return {"available": False, "reason": "没有可用的历史相似片段"}
     paths = []
-    for s, t, jj in kept[:k_scen]:
-        fwd = lc[t + 1:t + 1 + H, jj].astype(np.float64) - float(lc[t, jj])
+    from .analog import searcher
+    for mk, s, t, jj in kept[:k_scen]:
+        lc_i = lc if mk == market else searcher(period, mk).logC
+        fwd = lc_i[t + 1:t + 1 + H, jj].astype(np.float64) - float(lc_i[t, jj])
         if fwd.size == H and np.all(np.isfinite(fwd)):
             paths.append(fwd)
     if not paths:

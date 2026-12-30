@@ -13,10 +13,13 @@ PANELS = DATA / "panels"
 START_DATE = "2019-01-01"
 
 # 六个相似度通道的权重：形态是主角，其它是"顺带确认"（量能 / 振幅 / KDJ / MACD / 大盘）
-WEIGHTS = {"price": 0.45, "vol": 0.18, "amp": 0.09, "kdj": 0.09, "macd": 0.09, "mkt": 0.10}
+WEIGHTS = {"price": 0.60, "vol": 0.12, "amp": 0.06, "kdj": 0.06, "macd": 0.06, "mkt": 0.10}
 DIMS = tuple(WEIGHTS)
 # 形态通道的入池门槛：低于它就不算"形态相似"（候选宁缺毋滥）
 PRICE_GATE = 0.70
+
+# 涨跌节奏（逐期收益相关）的入池门槛：形状像但节奏完全对不上，不算相似
+RHYTHM_GATE = 0.20
 
 PERIODS = ("d", "w", "m")
 PERIOD_CN = {"d": "日线", "w": "周线", "m": "月线"}

@@ -15,9 +15,9 @@ from . import config
 from .panel import load as load_panel
 
 
-@lru_cache(maxsize=1)
-def _load() -> dict:
-    fp = config.DATA / "industry.json"
+@lru_cache(maxsize=2)
+def _load(market: str = "cn") -> dict:
+    fp = config.DATA / ("industry.json" if market == "cn" else f"industry_{market}.json")
     if not fp.exists():
         return {"map": {}}
     try:
@@ -26,16 +26,17 @@ def _load() -> dict:
         return {"map": {}}
 
 
-def industry_of(code: str) -> dict | None:
-    return _load().get("map", {}).get(code)
+def industry_of(code: str, market: str = "cn") -> dict | None:
+    return _load(market).get("map", {}).get(code)
 
 
-def strength(period: str, code: str, i1: int, H: int) -> dict:
+def strength(period: str, code: str, i1: int, H: int, market: str = "cn") -> dict:
     """同行业（申万一级）内近 H 期涨跌排名。"""
-    info = industry_of(code)
+    info = industry_of(code, market)
     if not info or not info.get("sw1"):
-        return {"available": False, "reason": "该股不在申万行业分类里"}
-    p = load_panel(period)
+        return {"available": False,
+                "reason": "该股不在申万行业分类里" if market == "cn" else "美股暂无行业分类数据"}
+    p = load_panel(period, market)
     j0 = p.pos.get(code)
     if j0 is None:
         return {"available": False, "reason": "面板里没有这只"}
@@ -44,7 +45,7 @@ def strength(period: str, code: str, i1: int, H: int) -> dict:
     sw1 = info["sw1"]
     C = p.C
     rets = {}
-    for c, mm in _load().get("map", {}).items():
+    for c, mm in _load(market).get("map", {}).items():
         if mm.get("sw1") != sw1:
             continue
         jj = p.pos.get(c)

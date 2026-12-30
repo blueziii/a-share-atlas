@@ -26,6 +26,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from ssim import config, path as path_mod, risk as risk_mod  # noqa: E402
+from ssim import combined  # noqa: E402
 from ssim import industry as industry_mod  # noqa: E402
 from ssim import mtf as mtf_mod  # noqa: E402
 from ssim import panel as panel_mod  # noqa: E402
@@ -40,7 +41,7 @@ import threading  # noqa: E402
 UPD = {"running": False, "ok": None, "msg": "", "changed": None, "code": None,
        "mode": None, "percent": None, "detail": "", "phase": "",
        "done": 0, "total": 0, "ok_count": 0, "fail_count": 0,
-       "started_at": None, "finished_at": None, "job_id": 0}
+       "started_at": None, "finished_at": None, "job_id": 0, "market": None}
 _UPD_LOCK = threading.Lock()
 _UPD_SEQ = 0
 
@@ -60,7 +61,8 @@ def _upd_start(**kw) -> None:
     _UPD_SEQ += 1
     UPD.update(running=True, ok=None, msg="", changed=None, code=None, mode=None,
                percent=None, detail="", phase="", done=0, total=0, ok_count=0,
-               fail_count=0, started_at=time.time(), finished_at=None, job_id=_UPD_SEQ)
+               fail_count=0, started_at=time.time(), finished_at=None, job_id=_UPD_SEQ,
+               market=None)
     UPD.update(kw)
 
 
@@ -164,9 +166,21 @@ def about():
 def api_stocks():
     try:
         period = _period()
-        p = panel_mod.load(period)
-        return jsonify({"period": period, "last": p.dates[-1],
-                        "stocks": [{"code": c, "name": n} for c, n in zip(p.codes, p.names)]})
+        stocks: list[dict] = []
+        counts: dict[str, int] = {}
+        last = ""
+        for mk in ("cn", "us"):
+            try:
+                p = panel_mod.load(period, mk)
+            except Exception:  # noqa: BLE001
+                continue
+            counts[mk] = len(p.codes)
+            last = max(last, p.dates[-1])
+            stocks.extend({"code": c, "name": n, "market": mk}
+                          for c, n in zip(p.codes, p.names))
+        if not stocks:
+            raise FileNotFoundError("还没有任何市场面板")
+        return jsonify({"period": period, "last": last, "counts": counts, "stocks": stocks})
     except Exception as e:  # noqa: BLE001
         return jsonify({"error": str(e)}), 400
 
@@ -176,7 +190,8 @@ def api_overview():
     try:
         period = _period()
         code = (request.args.get("code") or "").strip()
-        p = panel_mod.load(period)
+        market = combined.market_of(code)
+        p = panel_mod.load(period, market)
         j = p.pos.get(code)
         if j is None:
             return jsonify({"error": "没有这只股票：%s" % code}), 404
@@ -187,7 +202,8 @@ def api_overview():
         return jsonify({
             "period": period, "unit": config.UNIT[period],
             "period_cn": config.PERIOD_CN[period],
-            "code": code, "name": p.names[j],
+            "code": code, "name": p.names[j], "market": market,
+            "currency": "USD" if market == "us" else "CNY",
             "dates": p.dates, "o": col(p.O), "h": col(p.H), "l": col(p.L),
             "c": col(p.C), "v": col(p.V),
             "T": p.T, "last": p.dates[-1],
@@ -211,20 +227,22 @@ def api_analog():
         L = i1 - i0 + 1
         if L < 5:
             raise ValueError("区间至少要 5 根")
-        sr = searcher(period).search(code, i1, L, H, top=10)
-        rk = risk_mod.risk(period, code, i1, H)
-        mt = mtf_mod.mtf(period, code, i1)
-        ind = industry_mod.strength(period, code, i1, H)
+        market = combined.market_of(code)
+        sr = combined.search(period, code, i1, L, H, top=10)
+        rk = risk_mod.risk(period, code, i1, H, market=market)
+        mt = mtf_mod.mtf(period, code, i1, market=market)
+        ind = industry_mod.strength(period, code, i1, H, market=market)
         out = dict(sr)
         out.pop("kept", None)
         out["risk"] = rk
         out["mtf"] = mt
         out["industry"] = ind
         try:
-            out["scan"] = searcher(period).scan(code, i1, L, top=15)
+            out["scan"] = combined.scan(period, code, i1, L, top=15)
         except Exception:
             out["scan"] = []
         out["i0"], out["i1"], out["L"], out["H"] = i0, i1, L, H
+        out["market"] = market
         return jsonify(out)
     except Exception as e:  # noqa: BLE001
         return jsonify({"error": str(e)}), 400
@@ -238,8 +256,10 @@ def api_trend():
         i1 = int(request.args.get("i1", "0"))
         L = int(request.args.get("L", "0"))
         H = int(request.args.get("H") or config.DEFAULT_H[period])
-        b = path_mod.band(period, code, i1, H)
-        pa = path_mod.path(period, code, i1, L, H)
+        market = combined.market_of(code)
+        kept = combined.kept_refs(period, code, i1, L, H, k=30)
+        b = path_mod.band(period, code, i1, H, market=market)
+        pa = path_mod.path(period, code, i1, L, H, market=market, kept_refs=kept)
         return jsonify({"band": b, "path": pa})
     except Exception as e:  # noqa: BLE001
         return jsonify({"error": str(e)}), 400
@@ -255,7 +275,8 @@ def api_replay():
         back = int(request.args.get("back", "0"))
         H = int(request.args.get("H") or config.DEFAULT_H[period])
         L = int(request.args.get("L") or config.DEFAULT_L[period])
-        return jsonify(replay_mod.replay(period, code, i1, back, H=H, L=L))
+        market = combined.market_of(code)
+        return jsonify(replay_mod.replay(period, code, i1, back, H=H, L=L, market=market))
     except Exception as e:  # noqa: BLE001
         return jsonify({"error": str(e)}), 400
 
@@ -266,9 +287,11 @@ def api_track():
     try:
         period = _period()
         H = int(request.args.get("H") or config.DEFAULT_H[period])
-        fp = config.DATA / "track.json"
+        market = (request.args.get("market") or "cn").strip()
+        fp = config.DATA / ("track.json" if market == "cn" else f"track_{market}.json")
         if not fp.exists():
-            return jsonify({"available": False, "reason": "还没生成 data/track.json（跑 scripts/build_track.py）"})
+            return jsonify({"available": False,
+                            "reason": "还没生成 %s（跑 scripts/build_track.py）" % fp.name})
         j = json.loads(fp.read_text(encoding="utf-8"))
         v = (j.get("by_period", {}).get(period) or {}).get(str(H))
         if not v or not v.get("n"):
@@ -290,15 +313,20 @@ def api_update():
     code = (request.args.get("code") or "").strip()
     if not code:
         return jsonify({"error": "缺少 code"}), 400
+    market = combined.market_of(code)
     with _UPD_LOCK:
         if UPD["running"]:
             msg = "正在更新全市场，完成后可核对单只" if UPD["mode"] == "all" else "已经在核对中"
             return jsonify({"error": msg, "busy": True, "status": _upd_snapshot()}), 409
-        _upd_start(mode="one", msg="正在核对…", code=code, phase="one", detail="只抓当前这一只最新日线")
+        _upd_start(mode="one", msg="正在核对…", code=code, phase="one",
+                   detail="只抓当前这一只最新日线", market=market)
 
     def work():
         try:
-            from ssim import update as update_mod
+            if market == "us":
+                from ssim import update_us as update_mod
+            else:
+                from ssim import update as update_mod
             res = update_mod.fetch_and_update(code)
             UPD["changed"] = bool(res["changed"])
             UPD["msg"] = ("有新数据：+%d 根，已重建面板" % res["n_new"]) if res["changed"] \
@@ -325,17 +353,23 @@ def api_update():
 @app.post("/api/update_all")
 def api_update_all():
     """更新全市场数据（后台线程，约 4 分钟）：重抓全部日线 → 重建面板 → 清缓存。"""
+    market = (request.args.get("market") or "cn").strip()
+    if market not in ("cn", "us"):
+        return jsonify({"error": "market 只能是 cn / us"}), 400
     with _UPD_LOCK:
         if UPD["running"]:
             # 已有任务在跑：不报错，直接返回当前状态，前端据此接上进度条
             return jsonify({"started": False, "already": True, "status": _upd_snapshot()})
         _upd_start(mode="all", msg="正在更新全市场…", percent=0, phase="universe",
-                   detail="抓取股票清单…")
+                   detail="抓取股票清单…", market=market)
         snapshot = _upd_snapshot()
 
     def work():
         try:
-            from ssim import update as update_mod
+            if market == "us":
+                from ssim import update_us as update_mod
+            else:
+                from ssim import update as update_mod
 
             def cb(i, n, ok, fail, secs):
                 UPD.update(
@@ -354,7 +388,7 @@ def api_update_all():
                 fail_count=res.get("fail", UPD.get("fail_count", 0)),
                 detail="抓取完成，正在重建日 / 周 / 月面板…",
             )
-            panel_mod.build_all(verbose=False)
+            panel_mod.build_all(verbose=False, market=market)
             UPD.update(phase="cache", detail="清理旧缓存…")
             panel_mod.load.cache_clear()
             risk_mod._lc_sigma.cache_clear()
@@ -387,11 +421,27 @@ def api_update_status():
 @app.get("/api/health")
 def api_health():
     """数据/标定自检：一眼看数据到哪天、面板多大、标定和汇总在不在。"""
+    market = (request.args.get("market") or "cn").strip()
     out = {"ok": True, "last": None, "T": 0, "N": 0,
-           "band_z": 0, "track": False, "industry": False}
+           "band_z": 0, "track": False, "industry": False, "markets": {}}
     try:
-        p = panel_mod.load("w")
-        out.update(last=p.dates[-1], T=p.T, N=p.N)
+        if market == "all":
+            ps = []
+            for mk in ("cn", "us"):
+                try:
+                    ps.append((mk, panel_mod.load("w", mk)))
+                except Exception:  # noqa: BLE001
+                    continue
+            if not ps:
+                raise FileNotFoundError("还没有任何市场面板")
+            pcn = panel_mod.load("w", "cn")
+            out.update(last=max(p.dates[-1] for _, p in ps), T=pcn.T,
+                       N=sum(p.N for _, p in ps),
+                       markets={mk: {"N": p.N, "T": p.T, "last": p.dates[-1]} for mk, p in ps})
+        else:
+            p = panel_mod.load("w", market)
+            out.update(last=p.dates[-1], T=p.T, N=p.N,
+                       markets={market: {"N": p.N, "T": p.T, "last": p.dates[-1]}})
     except Exception as e:  # noqa: BLE001
         out["ok"] = False
         out["error"] = str(e)
@@ -399,9 +449,14 @@ def api_health():
     out["track"] = (config.DATA / "track.json").exists()
     out["industry"] = (config.DATA / "industry.json").exists()
     try:
+        if market == "all":
+            files = [panel_mod.panel_path("w", mk) for mk in ("cn", "us")]
+            files = [f for f in files if f.exists()]
+            mt = max(f.stat().st_mtime for f in files)
+        else:
+            mt = panel_mod.panel_path("w", market).stat().st_mtime
         out["panel_mtime"] = time.strftime(
-            "%Y-%m-%d %H:%M",
-            time.localtime((config.PANELS / "panel_w.npz").stat().st_mtime))
+            "%Y-%m-%d %H:%M", time.localtime(mt))
     except OSError:
         pass
     return jsonify(out)
@@ -410,12 +465,16 @@ def api_health():
 def _warm():
     """启动预热：把面板 / 检索器 / 标定都在后台加载好，首个请求就不用等。"""
     try:
-        for per in config.PERIODS:
-            panel_mod.load(per)
-            searcher(per)
-        for per in config.PERIODS:
-            for H in config.HORIZONS[per]:
-                path_mod.z_table(per, H)
+        for mk in ("cn", "us"):
+            try:
+                for per in config.PERIODS:
+                    panel_mod.load(per, mk)
+                    searcher(per, mk)
+                for per in config.PERIODS:
+                    for H in config.HORIZONS[per]:
+                        path_mod.z_table(per, H, mk)
+            except Exception:  # noqa: BLE001
+                continue
     except Exception:
         pass
 

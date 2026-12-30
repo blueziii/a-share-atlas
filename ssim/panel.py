@@ -24,8 +24,22 @@ from . import features
 MIN_BARS = 200          # 上市太短（<200 根日线）的不进面板
 
 
-def _read_raw() -> dict:
-    with open(config.RAW / "daily.pkl", "rb") as fh:
+def raw_path(market: str = "cn"):
+    return config.RAW / ("daily.pkl" if market == "cn" else f"daily_{market}.pkl")
+
+
+def panel_path(period: str, market: str = "cn"):
+    name = f"panel_{period}.npz" if market == "cn" else f"panel_{market}_{period}.npz"
+    return config.PANELS / name
+
+
+def feat_path(period: str, market: str = "cn"):
+    name = f"feat_{period}.npz" if market == "cn" else f"feat_{market}_{period}.npz"
+    return config.PANELS / name
+
+
+def _read_raw(market: str = "cn") -> dict:
+    with open(raw_path(market), "rb") as fh:
         return pickle.load(fh)
 
 
@@ -87,9 +101,10 @@ def _market(C: np.ndarray) -> np.ndarray:
     return out
 
 
-def build_all(verbose: bool = True) -> None:
-    raw = _read_raw()
-    uni = json.loads((config.DATA / "universe.json").read_text(encoding="utf-8"))
+def build_all(verbose: bool = True, market: str = "cn") -> None:
+    raw = _read_raw(market)
+    uni_name = "universe.json" if market == "cn" else f"universe_{market}.json"
+    uni = json.loads((config.DATA / uni_name).read_text(encoding="utf-8"))
     name_of = {u["code"]: u["name"] for u in uni}
 
     dates, codes, O, H, L, C, V = _daily_arrays(raw)
@@ -106,11 +121,11 @@ def build_all(verbose: bool = True) -> None:
     def save(period, dts, o, h, l, c, v):
         mkt = _market(c)
         valid = np.isfinite(c)
-        np.savez(config.PANELS / f"panel_{period}.npz",
+        np.savez(panel_path(period, market),
                  dates=np.array(dts), codes=np.array(codes), names=np.array(names),
                  O=o, H=h, L=l, C=c, V=v, valid=valid, mkt=mkt)
         ch = features.build_channels(c, h, l, v)
-        np.savez(config.PANELS / f"feat_{period}.npz",
+        np.savez(feat_path(period, market),
                  vol=ch["vol"], kdj=ch["kdj"], macd=ch["macd"])
         if verbose:
             print(f"  {period}: {len(dts)} × {len(codes)}  -> panel_{period}.npz", flush=True)
@@ -127,9 +142,10 @@ def build_all(verbose: bool = True) -> None:
 class Panel:
     """一个周期面板的只读视图。"""
 
-    def __init__(self, period: str):
-        z = np.load(config.PANELS / f"panel_{period}.npz", allow_pickle=False)
+    def __init__(self, period: str, market: str = "cn"):
+        z = np.load(panel_path(period, market), allow_pickle=False)
         self.period = period
+        self.market = market
         self.dates = [str(x) for x in z["dates"]]
         self.codes = [str(x) for x in z["codes"]]
         self.names = [str(x) for x in z["names"]]
@@ -147,6 +163,6 @@ class Panel:
         return self.C[:, self.pos[code]]
 
 
-@lru_cache(maxsize=4)
-def load(period: str) -> Panel:
-    return Panel(period)
+@lru_cache(maxsize=6)
+def load(period: str, market: str = "cn") -> Panel:
+    return Panel(period, market)

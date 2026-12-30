@@ -1,11 +1,11 @@
 # A股图鉴 · A-SHARE ATLAS
 
-一个本地 A 股研究项目：**一个 Flask 进程、两个功能、一套视觉**。
+一个本地 **A 股 + 美股** 研究项目：**一个 Flask 进程、两个功能、一套视觉**。
 
 | 功能 | 页面 | 目录 | 做什么 |
 |---|---|---|---|
 | **A股·今日** | `/home` | `today/` | 指数全景 · 市场温度 · 申万一级行业 · 国家队 ETF 份额 · 5 年份额图 |
-| **形态对比** | `/compare/` | `compare/` + `ssim/` | 找一段走势在 A 股历史里的相似片段；用 80% 区间参考未来波动与回撤 |
+| **形态对比** | `/compare/` | `compare/` + `ssim/` | 在 A 股 + 美股历史里找相似片段；用 80% 区间参考未来波动与回撤 |
 | **方法与验证** | `/compare/about` | `compare/` + `docs/` | 把方法说明和验证报告渲染成一页 |
 
 两个功能共用同一套「夜读研究档案」设计：墨绿黑底、象牙白文字、荧光黄绿交互强调，
@@ -35,13 +35,23 @@ python scripts/calibrate_band.py   # 标定 13 个档位的 80% 区间 z 表，�
 python scripts/build_track.py      # 13 档回放汇总（误差追踪），约 1.5 分钟
 ```
 
+要接全美普通股（约 5,500 只进面板，Yahoo 日线 + SEC 清单）：
+
+```bash
+python scripts/fetch_us.py              # 抓全美普通股日线，约 20 分钟（Yahoo 会限速，可断点续抓）
+python scripts/build_panel.py --market us   # 美股独立 日/周/月 面板 + 等权美股大盘
+python scripts/calibrate_band.py --market us  # 美股自己的 13 档 80% 区间 z 表
+python scripts/build_track.py --market us     # 可选：美股误差追踪
+```
+
 `data/`（形态对比）与 `today/data/`（首页缓存 / ETF 快照）都不进 Git，见 `.gitignore`。
 首页的详细说明在 [`today/README.md`](today/README.md)。
 
 自检：
 
 ```bash
-python tests/run_tests.py          # 37 项回归测试（不联网，含 HTTP 接口冒烟）
+python tests/run_tests.py          # 39 项回归测试（不联网，含 HTTP 接口冒烟）
+python scripts/experiment_match_weights.py  # 匹配质量权重对照（周线 24 窗口；只比像不像）
 python scripts/validate.py         # 样本外体检（紫线 vs 平线 / 区间实际覆盖）
 python scripts/experiment_vol.py   # 波动可预测性实验（EWMA σ vs 之后实际 |涨跌|）
 python scripts/experiment_weights.py  # 换六维权重能不能提高准确率（29 组权重 + 复验）
@@ -68,7 +78,7 @@ python scripts/fetch_one.py 300979    # 只核对这一只的最新日线（有�
 
 ## 功能二：形态对比（`/compare/`）
 
-选一段走势 → 在 A 股 2019 年以来的历史里找**形态相似**的片段，看它们后来怎么走；
+选一段走势 → 在 A 股 + 美股 2019 年以来的历史里找**形态相似**的片段，看它们后来怎么走；
 同时只用这只股票**自己的历史**，估它未来能晃多宽、最坏能跌多深。
 
 > **这个工具不预测股价。**
@@ -81,7 +91,7 @@ python scripts/fetch_one.py 300979    # 只核对这一只的最新日线（有�
 ```
 顶部：品牌导航 · 数据截至日 · 「研究档案」抽屉 · 「方法与验证」→ /compare/about · 构建时间
 首屏：大标题 + 研究原则（不猜方向 / 不给目标价）+ 「80% 区间不是胜率」卡与数据规模
-吸顶工具条：搜索框（代码/名称联想；Ctrl/⌘K 或 / 聚焦）· 日线/周线/月线 · 「看未来 N 期」
+吸顶工具条：搜索框（A 股 + 美股同一个列表，按代码/名称联想；Ctrl/⌘K 或 / 聚焦）· 日线/周线/月线 · 「看未来 N 期」
             · 当前股票 · 「核对最新」「更新全市场」
             「更新全市场」在右下角显示进度面板（阶段 / 已抓只数 / 成功失败 / 已用时）；
             刷新页面或重复点击会接上正在跑的任务，不会重复启动。
@@ -102,12 +112,12 @@ python scripts/fetch_one.py 300979    # 只核对这一只的最新日线（有�
         窄屏初始聚焦未来区，并提示「← 左右滑动查看全图 →」
    三个数字：近期波动 · 最坏能跌多深 · 从今天算起的回撤（只用该股自己的历史）
    多周期三卡：短 / 中 / 长 三个回看窗口的涨跌与区间位置（只说明现在处在什么位置）
-   同行业：申万一级行业里近 N 期的涨跌排名（强于多少同行）
+   同行业：A 股用申万一级行业里近 N 期的涨跌排名（强于多少同行）；美股暂无行业分类
    回放（折叠）：把时钟拨回 N 期前，那次的「紫线 + 80% 区间」vs 后来实际，逐期误差 / 命中率
               + 该档位过去 12 次回放的平均（误差追踪，可展开 12 个时点的明细表）
    历史相似片段：历史相似 ≠ 未来重演，只摆「后来真的发生了什么」（卡片带一条之后 H 期的迷你走势线
               与六维分微条，悬停可看各维分数；点卡片 → 跳到那只股票当时的窗口）
-   全市场扫描：截至同一天，全市场还有谁和这段形态像（横截面；点一行切过去看它）
+   全市场扫描：截至同一天，A 股 + 美股里还有谁和这段形态像（横截面；点一行切过去看它）
    口径（折叠）：相似度六维 / 全因果 / 紫线 / 80% 区间 / 三个数字的边界
 研究档案：右上角抽屉，把想复核的股票 + 周期 + 窗口 + 档位存入本机 localStorage，可恢复 / 删除
 URL：带 ?code=&period=&i0=&i1=&H= 可直接分享 / 复现当前画面（操作后地址栏自动更新）
@@ -118,7 +128,7 @@ URL：带 ?code=&period=&i0=&i1=&H= 可直接分享 / 复现当前画面（操�
 
 | 块 | 口径 |
 |---|---|
-| **形态相似检索** | 六维加权：价格形态 0.45 / 量能 0.18 / 振幅 0.09 / KDJ 0.09 / MACD 0.09 / 大盘 0.10；每维先归一到 0~1。价格形态低于 **0.70** 的候选不要。同股票重叠窗口贪心去重。 |
+| **形态相似检索** | 六维加权：价格形态 **0.60** / 量能 0.12 / 振幅 0.06 / KDJ 0.06 / MACD 0.06 / 大盘 0.10；每维先归一到 0~1。价格形态低于 **0.70** 的候选不要，涨跌节奏（逐期收益相关）低于 **0.20** 的也不要。同股票重叠窗口贪心去重。查询股票在 A 股，候选同时查 A 股 + 美股（反之亦然）；两边各自面板、各自交易日历与等权大盘，按同一套分数合并。权重按 24 窗口 × 2 轮“匹配质量”对照实验选定（只优化像不像，不提高预测准确率）。 |
 | **全因果** | 候选窗口末 `t ≤ i1 − H`：窗口本身和「之后 H 期」都在查询日之前。不使用查询日之后的任何数据。 |
 | **近期波动** | EWMA(λ) 的对数收益标准差 σ → σ·√H；给该股自己历史 σ 的中位数当"平时"对照。 |
 | **最坏能跌多深** | 该股自己历史里所有长度 H 窗口的「阶段高点到之后低点」最大回撤分布（P50 / P10~P90）。 |
@@ -129,7 +139,7 @@ URL：带 ?code=&period=&i0=&i1=&H= 可直接分享 / 复现当前画面（操�
 | **回放** | 把 as_of 拨回 `back` 期，跑同一套流水线（检索 → medoid → 区间），和之后实际比：紫线逐期误差 / 平线误差 / 区间命中率。 |
 | **同行业** | 申万一级（新浪，31 个行业，面板 100% 覆盖）里，近 H 期涨跌排第几 / 强于多少同行 + 行业平均。只用价格，不含基本面。 |
 | **误差追踪** | 每个档位随机抽 12 个历史时点做回放并汇总（`data/track.json`）：紫线误差 vs 平线、区间平均命中率、终点方向命中率。 |
-| **全市场扫描** | 所有股票**截至同一天 i1** 的 L 窗口，和查询窗口比同一套六维分（横截面，不是历史检索），取 top 15。 |
+| **全市场扫描** | A 股 + 美股所有股票**截至同一天 i1** 的 L 窗口，和查询窗口比同一套六维分（横截面，不是历史检索），取 top 15。 |
 
 ### 实测（数字表见 `docs/validation.md`，`python scripts/report_validation.py` 自动生成）
 
@@ -165,6 +175,9 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
   ssim/               形态对比核心库
     config.py         路径与常量（权重、档位、λ、STEP_CAP）
     fetch.py          新浪抓取（清单 / 日线 / 前复权因子）
+    fetch_us.py       全美普通股清单（SEC）+ Yahoo 复权日线
+    update_us.py      美股单只核对 / 全市场更新
+    combined.py       跨市场（A股↔美股）检索、合并 kept 与横截面扫描
     panel.py          日/周/月面板（numpy 矩阵）+ 等权全市场指数
     features.py       vol / KDJ / MACD 通道序列
     analog.py         形态相似检索（FFT 滑窗相关）
@@ -172,7 +185,7 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
     path.py           紫线（medoid）+ 80% 区间（z 标定）
     mtf.py / replay.py / industry.py / update.py
   scripts/            抓数 / 建面板 / 标定 / 误差追踪 / 验证实验
-  tests/              run_tests.py + 37 项测试
+  tests/              run_tests.py + 39 项测试
   docs/method.md      方法说明
   docs/validation.md  验证报告（自动生成）
   data/               形态对比数据（不进 Git）
@@ -193,14 +206,14 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
 
 | 路径 | 说明 |
 |---|---|
-| `GET /compare/api/stocks?period=w` | 股票清单 + 数据截至日 |
+| `GET /compare/api/stocks?period=w` | A 股 + 美股合并股票清单 + 数据截至日（`market`: cn / us） |
 | `GET /compare/api/overview?period=w&code=sz300979` | 一只股票的全历史 OHLCV + 默认区间长度 / 档位 |
 | `GET /compare/api/analog?period=w&code=...&i0=..&i1=..&H=26` | 形态相似检索 + 风险参考 |
 | `GET /compare/api/trend?period=w&code=...&i1=..&L=..&H=26` | 80% 区间 + 紫线（含 3 条其他可能） |
 | `GET /compare/api/replay?period=w&code=...&i1=..&back=26&H=26&L=52` | 回放：N 期前的紫线/区间 vs 后来实际 |
 | `GET /compare/api/track?period=w&H=26` | 该档位过去 12 次回放的平均（误差追踪） |
 | `POST /compare/api/update?code=sz300979` | 核对这只股票的最新日线（后台线程） |
-| `POST /compare/api/update_all` | 启动全市场更新（重抓 5000+ 只 → 重建面板，约 4 分钟）；已有任务时返回 `already + status` 而非报错 |
+| `POST /compare/api/update_all?market=cn|us` | 启动当前市场全市场更新（A 股约 4 分钟 / 美股约 20 分钟）；已有任务时返回 `already + status` 而非报错 |
 | `GET /compare/api/update/status` | 更新进度：`phase / percent / done / total / ok_count / fail_count / elapsed_sec` |
 | `GET /compare/api/health` | 形态对比数据/标定自检 |
 

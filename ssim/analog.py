@@ -22,7 +22,7 @@ from functools import lru_cache
 import numpy as np
 
 from . import config
-from .panel import Panel, load as load_panel
+from .panel import Panel, feat_path, load as load_panel
 
 
 def _cum(a: np.ndarray) -> np.ndarray:
@@ -35,22 +35,26 @@ def _cum(a: np.ndarray) -> np.ndarray:
 class Searcher:
     """一个周期的检索器（前缀和、频域变换缓存；第一次用的时候建）。"""
 
-    def __init__(self, period: str):
+    def __init__(self, period: str, market: str = "cn"):
         self.period = period
-        p = load_panel(period)
+        self.market = market
+        p = load_panel(period, market)
         self.p: Panel = p
         self.T, self.N = p.T, p.N
-        f = np.load(config.PANELS / f"feat_{period}.npz", allow_pickle=False)
+        f = np.load(feat_path(period, market), allow_pickle=False)
         self.ch = {k: f[k].astype(np.float32) for k in ("vol", "kdj", "macd")}
         with np.errstate(divide="ignore", invalid="ignore"):
             self.logC = np.log(p.C).astype(np.float32)
         self.valid = np.isfinite(p.C)
         self.cum_valid = _cum(self.valid.astype(np.float32)).astype(np.int32)
         self.logmkt = np.log(np.asarray(p.mkt, dtype=np.float64)).astype(np.float64)
+        d = np.diff(self.logC, axis=0, prepend=self.logC[:1]).astype(np.float64)
+        self.ret = np.where(np.isfinite(d), d, 0.0)
 
         # 各通道 → 前缀和（corr 要用 Σx、Σx²）
         self.series = {
             "price": np.where(self.valid, self.logC, 0.0).astype(np.float64),
+            "ret": self.ret,
             "vol": self.ch["vol"].astype(np.float64),
             "kdj": self.ch["kdj"].astype(np.float64),
             "macd": self.ch["macd"].astype(np.float64),
@@ -59,9 +63,8 @@ class Searcher:
         self.S2 = {k: _cum(v * v) for k, v in self.series.items()}
 
         # 振幅：|ΔlogC| 的前缀和（第 0 行 = 0）
-        d = np.diff(self.logC, axis=0, prepend=self.logC[:1]).astype(np.float64)
         # NaN 必须先清掉：cumsum 里一个 NaN 会把这一列后面的前缀和全部污染
-        self.absr = np.where(np.isfinite(d), np.abs(d), 0.0)
+        self.absr = np.abs(self.ret)
         self.absr_cum = _cum(self.absr)
 
         # 大盘 1 列（塞进同样的矩阵公式里）
@@ -103,41 +106,45 @@ class Searcher:
         return y, float(np.sum(y * y))
 
     # ---------- 检索 ----------
-    def search_dims(self, code: str, i1: int, L: int, H: int) -> dict:
+    def search_dims(self, code: str, i1: int, L: int, H: int,
+                    query_src=None, query_i1: int | None = None) -> dict:
         """算六维打分的数组（与权重无关）。
 
-        换权重实验（scripts/experiment_weights.py）靠它：同一个时点只算一次打分数组，
-        之后对几十组权重只重新加权排序（`_select`）。
+        query_src=None 时就是「本面板内检索」；传 query_src 时是跨市场检索：
+        查询形态从 query_src 面板取，候选窗口与之后 H 期仍从 self 面板取。
         """
         p = self.p
-        j0 = p.pos.get(code)
+        qs = query_src if query_src is not None else self
+        qi1 = i1 if query_i1 is None else query_i1
+        j0 = qs.p.pos.get(code)
         if j0 is None:
             raise ValueError(f"面板里没有 {code}")
         T, N = self.T, self.N
         if i1 is None or not (0 <= i1 < T):
             raise ValueError("as_of 越界")
-        if i1 - L + 1 < 0:
+        if qi1 is None or not (0 <= qi1 < qs.T):
+            raise ValueError("查询时点越界")
+        if qi1 - L + 1 < 0:
             raise ValueError("查询区间太靠前（长度超过可用历史）")
         if i1 - H < L - 1:
             raise ValueError("可用历史不够：查询日之前没有完整的「窗口+H 期」可参考")
-        if not np.all(self.valid[i1 - L + 1:i1 + 1, j0]):
+        if not np.all(qs.valid[qi1 - L + 1:qi1 + 1, j0]):
             raise ValueError("查询区间里有停牌/缺数据，换一段")
 
         t_hi = i1 - H               # 候选窗口末的最大下标
         t_lo = L - 1
-        off = t_lo
         nt = t_hi - t_lo + 1
 
         # ---- 查询向量逐维打分 ----
         dims = {}
         for name in self.series:
-            x = self.series[name][i1 - L + 1:i1 + 1, j0]
+            x = qs.series[name][qi1 - L + 1:qi1 + 1, j0]
             z = self._z(x)
             if z is None:
                 dims[name] = np.zeros((nt, N), dtype=np.float32)
                 continue
             y, ss = z
-            sd = self._sliding_dot(name, y)                  # (T-L+1, N)
+            sd = self._sliding_dot(name, y)
             S1 = self.S1[name][L:] - self.S1[name][:-L]
             S2 = self.S2[name][L:] - self.S2[name][:-L]
             den = np.sqrt(np.maximum(S2 - S1 * S1 / L, 0.0) * ss)
@@ -145,8 +152,9 @@ class Searcher:
                 c = np.where(den > 1e-12, sd / np.where(den > 1e-12, den, 1.0), -1.0)
             dims[name] = np.clip(c[:nt], 0.0, 1.0).astype(np.float32)
 
-        # ---- 大盘 ----
-        xm = self.mkt_series[i1 - L + 1:i1 + 1, 0]
+        # ---- 大盘：本面板（候选市场）在查询日附近的窗口 ----
+        mqi1 = qi1 if query_src is None else i1
+        xm = self.mkt_series[mqi1 - L + 1:mqi1 + 1, 0]
         zm = self._z(xm)
         if zm is None:
             dims["mkt"] = np.zeros((nt, 1), dtype=np.float32)
@@ -161,7 +169,7 @@ class Searcher:
             dims["mkt"] = np.clip(c[:nt], 0.0, 1.0).astype(np.float32)
 
         # ---- 振幅（比值，不是相关）----
-        q_abs = self.absr_cum[i1 + 1, j0] - self.absr_cum[i1 - L + 2, j0]
+        q_abs = qs.absr_cum[qi1 + 1, j0] - qs.absr_cum[qi1 - L + 2, j0]
         amp_q = float(q_abs / max(1, L - 1))
         if amp_q > 0:
             c_abs = self.absr_cum[L:T + 1] - self.absr_cum[1:T - L + 2]   # 窗口末 L-1..T-1
@@ -172,20 +180,20 @@ class Searcher:
         else:
             dims["amp"] = np.zeros((nt, N), dtype=np.float32)
 
-
         # ---- 掩码：窗口完整、形态过闸、因果上界 ----
-        t_idx = np.arange(t_lo, t_hi + 1)                   # 候选窗口末下标
-        cv_now = self.cum_valid[t_idx + 1] - self.cum_valid[t_idx + 1 - L]   # (nt, N)
+        t_idx = np.arange(t_lo, t_hi + 1)
+        cv_now = self.cum_valid[t_idx + 1] - self.cum_valid[t_idx + 1 - L]
         ok = cv_now == L
         ok &= (dims["price"] >= config.PRICE_GATE)
-        # 候选窗口「之后 H 期」也要有数据（否则 fwd 统计是 NaN → 页面 JSON 解析失败）
+        if "ret" in dims:
+            ok &= (dims["ret"] >= config.RHYTHM_GATE)
         cv_fut = self.cum_valid[t_idx + 1 + H] - self.cum_valid[t_idx + 1]
         ok &= (cv_fut == H)
-        # 同股票、与查询窗口重叠的窗口剔掉（那是它自己）
-        overlap = t_idx > (i1 - L)
-        ok[overlap, j0] = False
-        return {"code": code, "name": p.names[j0], "L": L, "H": H, "i1": i1,
-                "i0": i1 - L + 1, "t_lo": t_lo, "t_hi": t_hi,
+        if qs is self:
+            overlap = t_idx > (i1 - L)
+            ok[overlap, j0] = False
+        return {"code": code, "name": qs.p.names[j0], "L": L, "H": H, "i1": i1,
+                "i0": qi1 - L + 1, "t_lo": t_lo, "t_hi": t_hi,
                 "dims": dims, "ok": ok}
 
     def _select(self, meta: dict, weights: dict | None = None,
@@ -238,9 +246,11 @@ class Searcher:
 
 
     def search(self, code: str, i1: int, L: int, H: int, pool: int = 4000,
-               top: int = 12, weights: dict | None = None):
-        return self._select(self.search_dims(code, i1, L, H), weights=weights,
-                            pool=pool, top=top)
+               top: int = 12, weights: dict | None = None,
+               query_src=None, query_i1: int | None = None):
+        return self._select(self.search_dims(code, i1, L, H,
+                                             query_src=query_src, query_i1=query_i1),
+                            weights=weights, pool=pool, top=top)
 
     def _match_row(self, t: int, j: int, score: float, dims: dict, t_lo: int,
                    L: int, H: int, i1: int) -> dict:
@@ -269,31 +279,38 @@ class Searcher:
         }
 
     # ---------- 全市场横向扫描 ----------
-    def scan(self, code: str, i1: int, L: int, top: int = 15) -> list[dict]:
+    def scan(self, code: str, i1: int, L: int, top: int = 15,
+             query_src=None, query_i1: int | None = None) -> list[dict]:
         """全市场横向扫描：**所有股票截至同一天 i1** 的 L 窗口，和查询窗口比六维分。
 
-        和历史检索（search）不一样：这里只比"同一时点收尾"的窗口，回答的是
-        「截至这一天，全市场还有谁和它长得像」——不是历史类比，是横截面。
+        query_src 传入时做跨市场扫描：查询形态来自 query_src，候选是 self 市场
+        截至 <= 查询日的最后一个交易日。query_src 为 None 时同市场。
         """
         p = self.p
-        j0 = p.pos.get(code)
+        qs = query_src if query_src is not None else self
+        qi1 = i1 if query_i1 is None else query_i1
+        qp = qs.p
+        j0 = qp.pos.get(code)
         if j0 is None:
             raise ValueError(f"面板里没有 {code}")
-        a = i1 - L + 1
-        if a < 0:
+        qa = qi1 - L + 1
+        ta = i1 - L + 1
+        if qa < 0 or ta < 0:
             raise ValueError("窗口太靠前")
-        sl = slice(a, i1 + 1)
-        ok = self.valid[sl].all(axis=0).copy()
-        ok[j0] = False
+        qsl = slice(qa, qi1 + 1)
+        tsl = slice(ta, i1 + 1)
+        ok = self.valid[tsl].all(axis=0).copy()
+        if qs is self:
+            ok[j0] = False
         N = self.N
         dims = {}
-        for name in ("price", "vol", "kdj", "macd"):
-            zq = self._z(self.series[name][sl, j0].astype(np.float64))
+        for name in ("price", "ret", "vol", "kdj", "macd"):
+            zq = self._z(qs.series[name][qsl, j0].astype(np.float64))
             if zq is None:
                 dims[name] = np.zeros(N, dtype=np.float32)
                 continue
             y, _ = zq
-            M = self.series[name][sl].astype(np.float64)
+            M = self.series[name][tsl].astype(np.float64)
             mu = M.mean(axis=0)
             sd = M.std(axis=0)
             with np.errstate(divide="ignore", invalid="ignore"):
@@ -302,12 +319,11 @@ class Searcher:
             s = np.where(sd > 1e-12, s, 0.0)
             dims[name] = np.clip(s, 0.0, 1.0).astype(np.float32)
         # 振幅：窗口内 |ΔlogC| 均值之比
-        q_abs = float(np.abs(np.diff(self.logC[sl, j0])).mean())
-        M_abs = np.abs(np.diff(self.logC[sl], axis=0)).mean(axis=0)
+        q_abs = float(np.abs(np.diff(qs.logC[qsl, j0])).mean())
+        M_abs = np.abs(np.diff(self.logC[tsl], axis=0)).mean(axis=0)
         with np.errstate(divide="ignore", invalid="ignore"):
             s_amp = np.exp(-np.abs(np.log(np.where(M_abs > 0, M_abs / max(q_abs, 1e-12), 1e-9))))
         dims["amp"] = np.clip(np.nan_to_num(s_amp, nan=0.0), 0.0, 1.0).astype(np.float32)
-        # 大盘：所有候选共享同一条窗口 → 恒为 1（对排序无影响，只抬总分）
         mkt_s = 1.0
 
         total = (config.WEIGHTS["price"] * dims["price"]
@@ -317,13 +333,15 @@ class Searcher:
                  + config.WEIGHTS["macd"] * dims["macd"]
                  + config.WEIGHTS["mkt"] * mkt_s).astype(np.float32)
         ok &= (dims["price"] >= config.PRICE_GATE)
+        if "ret" in dims:
+            ok &= (dims["ret"] >= config.RHYTHM_GATE)
         idx = np.where(ok)[0]
         if idx.size == 0:
             return []
         idx = idx[np.argsort(-total[idx])][:top]
         out = []
         for j in idx:
-            chg = float(np.expm1(self.logC[i1, j] - self.logC[a, j])) * 100
+            chg = float(np.expm1(self.logC[i1, j] - self.logC[ta, j])) * 100
             out.append({
                 "code": p.codes[j], "name": p.names[j],
                 "score": round(float(total[j]), 4),
@@ -339,7 +357,6 @@ class Searcher:
             })
         return out
 
-
-@lru_cache(maxsize=3)
-def searcher(period: str) -> Searcher:
-    return Searcher(period)
+@lru_cache(maxsize=6)
+def searcher(period: str, market: str = "cn") -> Searcher:
+    return Searcher(period, market)

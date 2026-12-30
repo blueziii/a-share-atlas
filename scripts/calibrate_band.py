@@ -18,15 +18,21 @@ from ssim import path as pm  # noqa: E402
 
 
 def main(argv):
-    if len(argv) >= 3:
-        gears = [(argv[1], int(argv[2]))]
+    args = list(argv[1:])
+    market = "cn"
+    if "--market" in args:
+        i = args.index("--market")
+        market = args[i + 1]
+        args = args[:i] + args[i + 2:]
+    if len(args) >= 2:
+        gears = [(args[0], int(args[1]))]
     else:
         gears = [(p, h) for p in config.PERIODS for h in config.HORIZONS[p]]
     for p, H in gears:
         t0 = time.time()
-        z = pm.calibrate(p, H)
+        z = pm.calibrate(p, H, market=market)
         cov = z["coverage"]
-        print(f"{p} H={H:<3} fold_mean={cov['fold_mean']}  in_sample={cov['in_sample']}  "
+        print(f"{market} {p} H={H:<3} fold_mean={cov['fold_mean']}  in_sample={cov['in_sample']}  "
               f"({time.time() - t0:.1f}s)", flush=True)
 
 

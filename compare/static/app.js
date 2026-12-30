@@ -40,6 +40,7 @@ let APPLY_URL = true;
 const LS = readJson('ssim_last', {});
 let PENDING_SEL = null, PENDING_H = null;
 let SUG_IDX = -1, SUG_ITEMS = [];
+function codeMarket(code) { return String(code || '').startsWith('us') ? 'us' : 'cn'; }
 let SAVED = readJson('ssim_saved_v1', []);
 if (!Array.isArray(SAVED)) SAVED = [];
 let TOAST_TIMER = null;
@@ -181,7 +182,7 @@ function renderSug() {
   if (!qEl || !box) return;
   const q = qEl.value.trim().toLowerCase();
   if (!q) { SUG_ITEMS = []; closeSug(); return; }
-  SUG_ITEMS = STOCKS.filter(s => s.code.includes(q) || String(s.name).toLowerCase().includes(q)).slice(0, 20);
+  SUG_ITEMS = STOCKS.filter(s => s.code.toLowerCase().includes(q) || String(s.name).toLowerCase().includes(q)).slice(0, 20);
   SUG_IDX = -1;
   if (!SUG_ITEMS.length) {
     box.innerHTML = '<li class="sug-empty" role="option" aria-disabled="true">没有匹配的股票</li>';
@@ -779,7 +780,7 @@ function renderResult() {
     <details class="method">
       <summary><span class="eyebrow">METHOD</span><b>这些数字怎么来的</b></summary>
       <div class="method-body"><ol>
-        <li><b>相似度</b>：六维加权——价格形态 0.45 / 量能 0.18 / 振幅 0.09 / KDJ 0.09 / MACD 0.09 / 大盘 0.10；形态通道低于 0.70 的候选不要。</li>
+      <li><b>相似度</b>：六维加权——价格形态 0.60 / 量能 0.12 / 振幅 0.06 / KDJ 0.06 / MACD 0.06 / 大盘 0.10；形态通道低于 0.70、涨跌节奏低于 0.20 的候选不要。</li>
         <li><b>全因果</b>：候选窗口及其之后 ${H} ${esc(unit)}都必须早于或等于查询日，不使用查询日之后的任何数据。</li>
         <li><b>紫线</b>：把相似片段当时之后 ${H} ${esc(unit)}的真实走势摆出来，取最中间的一条（medoid）；相邻两期的对数增量夹到 ±2σ。</li>
         <li><b>80% 区间</b>：以现价为轴上下张开（p0·exp(z·σ·√k)）；z 表由更早的历史标定，再在后面折上数覆盖率。</li>
@@ -1092,7 +1093,7 @@ async function loadTrackStat() {
   if (!el) return;
   el.innerHTML = '';
   try {
-    const j = await jget('/api/track?period=' + PERIOD + '&H=' + H + '&details=1');
+    const j = await jget('/api/track?period=' + PERIOD + '&H=' + H + '&details=1&market=' + codeMarket(CUR && CUR.code));
     if (!j.available) return;
     let html = `<div class="track-grid">
       <div class="track-cell"><span>过去 ${esc(j.n)} 次回放</span><b>${esc(j.mae_pred_pt)}<small>pt</small></b><em>紫线逐期误差</em></div>
@@ -1189,6 +1190,7 @@ const _updall = document.getElementById('updallbtn');
 const _updpanel = document.getElementById('updpanel');
 let _updWatchRunning = false;
 let _updHideTimer = 0;
+let _updMarket = 'cn';
 
 function _updSleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 function _updFmtElapsed(s) {
@@ -1255,8 +1257,9 @@ function _updShowError(msg) {
 async function _updStatus() {
   return await (await fetch('/api/update/status', { cache: 'no-store' })).json();
 }
-async function _updPostAll() {
-  const r = await fetch('/api/update_all', { method: 'POST' });
+async function _updPostAll(market) {
+  const mk = market || _updMarket || 'cn';
+  const r = await fetch('/api/update_all?market=' + encodeURIComponent(mk), { method: 'POST' });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
   return j;
@@ -1274,7 +1277,8 @@ async function _updWatchAll(waitThenStart) {
       try { st = await _updStatus(); netFail = 0; }
       catch (e) { if (++netFail >= 5) throw e; await _updSleep(1500); continue; }
       if (st.running) {
-        if (st.mode === 'all') { sawAll = true; pendingStart = false; _updShowPanel(st); _updSetBtn(true, '更新中…'); }
+        const ours = st.mode === 'all' && (!st.market || st.market === _updMarket);
+        if (ours) { sawAll = true; pendingStart = false; _updShowPanel(st); _updSetBtn(true, '更新中…'); }
         else { _updShowPanel(st); _updSetBtn(true, '等待中…'); }
         await _updSleep(1200); continue;
       }
@@ -1287,12 +1291,13 @@ async function _updWatchAll(waitThenStart) {
       if (pendingStart) {
         pendingStart = false;
         let jj;
-        try { jj = await _updPostAll(); }
+        try { jj = await _updPostAll(_updMarket); }
         catch (e) { _updShowError(e.message); _updSetBtn(false); break; }
         if (jj.started) { sawAll = true; await _updSleep(500); continue; }
         if (jj.already) {
-          if (jj.status && jj.status.mode === 'all') sawAll = true;
-          else if (jj.status && jj.status.mode === 'one') pendingStart = true;
+          const ss = jj.status || {};
+          if (ss.mode === 'all' && (!ss.market || ss.market === _updMarket)) sawAll = true;
+          else if (ss.running) pendingStart = true;
           await _updSleep(700); continue;
         }
         await _updSleep(500); continue;
@@ -1308,11 +1313,12 @@ async function _updWatchAll(waitThenStart) {
 
 async function _updStartAll() {
   if (_updWatchRunning) return;
+  _updMarket = codeMarket(CUR && CUR.code);
   clearTimeout(_updHideTimer);
   _updSetBtn(true, '更新中…');
   const tip = document.getElementById('updtip'); if (tip) tip.textContent = '';
   let jj;
-  try { jj = await _updPostAll(); }
+  try { jj = await _updPostAll(_updMarket); }
   catch (e) { _updShowError(e.message); _updSetBtn(false); return; }
   if (jj.started) {
     _updShowPanel({ running: true, mode: 'all', phase: 'universe', percent: 0, elapsed_sec: 0 });
@@ -1331,7 +1337,7 @@ async function _updResume() {
   try {
     const st = await _updStatus();
     if (st.running) {
-      if (st.mode === 'all') { _updShowPanel(st); _updSetBtn(true, '更新中…'); _updWatchAll(false); }
+      if (st.mode === 'all') { _updMarket = st.market || 'cn'; _updShowPanel(st); _updSetBtn(true, '更新中…'); _updWatchAll(false); }
       else { const tip = document.getElementById('updtip'); if (tip) tip.textContent = '正在核对最新…'; }
       return;
     }
@@ -1451,7 +1457,7 @@ window.addEventListener('scroll', () => {
 /* ---------------- 健康状态 ---------------- */
 async function loadHealth() {
   try {
-    const h = await jget('/api/health');
+    const h = await jget('/api/health?market=all');
     if (!h || !h.ok) return;
     const nTxt = h.N != null ? Number(h.N).toLocaleString('en-US') : '—';
     const statN = $('#statN'), statT = $('#statT'), fi = $('#footinfo');

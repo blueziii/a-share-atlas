@@ -20,8 +20,8 @@ sys.path.insert(0, ROOT)
 from ssim import config, panel, replay  # noqa: E402
 
 
-def build(period: str, H: int, n: int = 12, seed: int = 5) -> dict:
-    p = panel.load(period)
+def build(period: str, H: int, n: int = 12, seed: int = 5, market: str = "cn") -> dict:
+    p = panel.load(period, market)
     T, N = p.T, p.N
     L = config.DEFAULT_L[period]
     rng = np.random.default_rng(seed * 100 + H)
@@ -38,7 +38,7 @@ def build(period: str, H: int, n: int = 12, seed: int = 5) -> dict:
             continue
         code = p.codes[j]
         try:
-            r = replay.replay(period, code, i0 + H, H, H=H, L=L)
+            r = replay.replay(period, code, i0 + H, H, H=H, L=L, market=market)
         except Exception:
             continue
         if not r.get("available"):
@@ -62,20 +62,26 @@ def build(period: str, H: int, n: int = 12, seed: int = 5) -> dict:
 
 def main(argv) -> int:
     t0 = time.time()
-    fp = config.DATA / "track.json"
+    args = list(argv[1:])
+    market = "cn"
+    if "--market" in args:
+        i = args.index("--market")
+        market = args[i + 1]
+        args = args[:i] + args[i + 2:]
+    fp = config.DATA / ("track.json" if market == "cn" else f"track_{market}.json")
     out = {"generated_at": time.strftime("%Y-%m-%d %H:%M"), "by_period": {}}
     if fp.exists():
         try:
             out = json.loads(fp.read_text(encoding="utf-8"))
         except Exception:
             pass
-    if len(argv) >= 3:
-        gears = [(argv[1], int(argv[2]))]
+    if len(args) >= 2:
+        gears = [(args[0], int(args[1]))]
     else:
         gears = [(per, H) for per in config.PERIODS for H in config.HORIZONS[per]]
     for period, H in gears:
         t1 = time.time()
-        v = build(period, H)
+        v = build(period, H, market=market)
         out.setdefault("by_period", {}).setdefault(period, {})[str(H)] = v
         print(f"{period} H={H}: n={v['n']}  紫线 {v.get('mae_pred_pt')} vs 平线 "
               f"{v.get('mae_flat_pt')}  胜率 {v.get('win_pct')}%  覆盖 {v.get('cover_pct')}%  "
