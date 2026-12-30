@@ -147,6 +147,7 @@ def about():
             "<a class='brandmark' href='/home' aria-label='A股图鉴 · 首页'><span>鉴</span></a>"
             "<a class='brandword' href='/home'>A股图鉴</a>"
             "<nav class='topnav'><a href='/home'>A股·今日</a>"
+            "<a href='/stock/'>看股</a>"
             "<a href='" + root + "/' class='on' aria-current='page'>形态对比</a></nav></div>"
             "<div class='topbar-right'><a class='toplink' href='" + root + "/'>&larr; 返回对照</a></div>"
             "</div></header>"

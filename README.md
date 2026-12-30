@@ -5,6 +5,7 @@
 | 功能 | 页面 | 目录 | 做什么 |
 |---|---|---|---|
 | **A股·今日** | `/home` | `today/` | 指数全景 · 市场温度 · 申万一级行业 · 国家队 ETF 份额 · 5 年份额图 |
+| **看股** | `/stock/` | `stock/` | 搜一只 A 股 / 美股：日/周/月 K 线 + 5/20/60日、52周区间、波动与回撤；一键带着它去形态对比 |
 | **形态对比** | `/compare/` | `compare/` + `ssim/` | 在 A 股 + 美股历史里找相似片段；用 80% 区间参考未来波动与回撤 |
 | **方法与验证** | `/compare/about` | `compare/` + `docs/` | 把方法说明和验证报告渲染成一页 |
 
@@ -19,6 +20,7 @@
 pip install -r requirements.txt
 python app.py                  # 项目唯一入口 → http://127.0.0.1:8600/
                                #   /home      A股·今日
+                               #   /stock/   看股
                                #   /compare/  形态对比
                                #   /          → 302 /home
 ```
@@ -50,7 +52,7 @@ python scripts/build_track.py --market us     # 可选：美股误差追踪
 自检：
 
 ```bash
-python tests/run_tests.py          # 43 项回归测试（不联网，含 HTTP 接口冒烟）
+python tests/run_tests.py          # 45 项回归测试（不联网，含 HTTP 接口冒烟）
 python scripts/experiment_match_weights.py  # 匹配质量权重对照（周线 24 窗口；只比像不像）
 python scripts/validate.py         # 样本外体检（紫线 vs 平线 / 区间实际覆盖）
 python scripts/experiment_vol.py   # 波动可预测性实验（EWMA σ vs 之后实际 |涨跌|）
@@ -175,6 +177,9 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
     static/           index.html · app.js · app.css（无外部依赖）
     data/ reports/    首页缓存 / ETF 快照 / 报告（不进 Git）
     README.md preview.png
+  stock/              看股页面层
+    app.py            Flask 服务（/api/stocks、/api/stock）+ 单只股票摘要指标
+    static/           index.html · app.js · app.css
   compare/            功能二：形态对比的页面层
     app.py            Flask 服务（/about、静态与 API）
     docview.py        极简 Markdown → HTML
@@ -192,7 +197,7 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
     path.py           紫线（medoid）+ 80% 区间（z 标定）
     mtf.py / replay.py / industry.py / update.py
   scripts/            抓数 / 建面板 / 标定 / 误差追踪 / 验证实验
-  tests/              run_tests.py + 43 项测试
+  tests/              run_tests.py + 45 项测试
   docs/method.md      方法说明
   docs/validation.md  验证报告（自动生成）
   data/               形态对比数据（不进 Git）

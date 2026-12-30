@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0f0e">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="A股图鉴 · 看股：快速查看一只 A 股或美股的 K 线、区间涨跌、52周位置、波动与回撤。">
+<title>看股 · A股图鉴</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='4' fill='%23d7f26b'/%3E%3Ctext x='32' y='46' font-size='42' font-family='serif' font-weight='700' text-anchor='middle' fill='%230b0f0e'%3E%E9%89%B4%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/compare/app.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="stock-body">
+<a class="skip-link" href="#stockContent">跳到看股内容</a>
+
+<header class="topbar" id="topbar">
+  <div class="wrap topbar-in">
+    <div class="topbar-left">
+      <a class="brandmark" href="/home" aria-label="A股图鉴 · 首页"><span>鉴</span></a>
+      <a class="brandword" href="/home">A股图鉴</a>
+      <nav class="topnav" aria-label="站点导航">
+        <a href="/home" title="A股·今日：指数 / 涨跌家数 / 行业 / 国家队 ETF 资金">A股·今日</a>
+        <a href="/stock/" class="on" aria-current="page" title="看一只股票的 K 线与区间数据">看股</a>
+        <a href="/compare/" title="单只股票的历史相似行情 / 80% 区间 / 紫线">形态对比</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <span class="data-date"><span class="mono">DATA AS OF</span> <b id="lastDate">—</b></span>
+      <a class="toplink" href="/compare/">去形态对比 <span aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap stock-main">
+  <section class="stock-hero" aria-labelledby="stockTitle">
+    <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> STOCK LOOKUP <span class="slash">/</span> A-SHARE ATLAS</p>
+    <h1 id="stockTitle">看<em>股</em></h1>
+    <p class="stock-desc">搜一只 A 股或美股，先看它现在在哪、最近怎么走；想看历史相似形态，再带着它去「形态对比」。</p>
+    <div class="search stock-search">
+      <svg class="search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13 13l4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <input id="q" type="search" placeholder="输入代码或名称：贵州茅台 / 宁德时代 / AAPL" autocomplete="off" aria-label="搜索股票" aria-controls="sug" aria-expanded="false">
+      <span class="search-kbd">/</span>
+      <div id="sug" role="listbox" aria-label="股票搜索建议"></div>
+    </div>
+    <div class="stock-samples" aria-label="示例股票">
+      <span>试试</span>
+      <button type="button" data-code="sh600519">贵州茅台</button>
+      <button type="button" data-code="sz300750">宁德时代</button>
+      <button type="button" data-code="usAAPL">Apple</button>
+    </div>
+  </section>
+
+  <section id="stockContent" class="stock-content" hidden aria-live="polite">
+    <div class="quote-card">
+      <div class="quote-main">
+        <h2 id="stockName">—</h2>
+        <div class="quote-code" id="stockCode">—</div>
+      </div>
+      <div class="quote-price">
+        <b id="stockPrice">—</b>
+        <span id="stockChg">—</span>
+      </div>
+      <div class="quote-meta" id="stockMeta"></div>
+    </div>
+
+    <div class="stock-toolbar">
+      <div class="seg" id="stkPeriods" role="group" aria-label="K 线周期">
+        <button type="button" data-v="d" class="on" aria-pressed="true">日线</button>
+        <button type="button" data-v="w" aria-pressed="false">周线</button>
+        <button type="button" data-v="m" aria-pressed="false">月线</button>
+      </div>
+      <div class="seg" id="stkRanges" role="group" aria-label="显示区间">
+        <button type="button" data-v="1y" class="on" aria-pressed="true">1年</button>
+        <button type="button" data-v="3y" aria-pressed="false">3年</button>
+        <button type="button" data-v="all" aria-pressed="false">全部</button>
+      </div>
+      <span class="stock-date" id="stkDate">—</span>
+    </div>
+
+    <div class="stock-readout" id="stockReadout">移动鼠标查看每根 K 线</div>
+    <div class="stock-chart" id="stockChart"></div>
+    <div class="stock-stats" id="stockStats"></div>
+    <div class="stock-actions">
+      <a id="toCompare" class="btn stock-to-compare" href="/compare/">带着这只股票去形态对比 <span aria-hidden="true">→</span></a>
+      <span class="stock-note">日线收盘口径 · 历史数据由 A股图鉴日线面板提供 · 只作研究参考</span>
+    </div>
+  </section>
+  <div id="stockEmpty" class="stock-empty" role="status">正在载入股票清单…</div>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-in">
+    <div class="footer-brand">
+      <span class="brandmark brandmark-fade" aria-hidden="true"><span>鉴</span></span>
+      <div><b>A股图鉴 · 看股</b><p>日线收盘口径 · 只作研究参考</p></div>
+    </div>
+    <div class="footer-meta"><a href="#topbar" class="to-top">回到顶部 ↑</a></div>
+  </div>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

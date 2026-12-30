@@ -4,8 +4,9 @@
 启动：  项目根 python app.py          →  http://127.0.0.1:8600/home
         （也可 python today/app.py 只跑这个入口）
 
-同一个 Flask 项目的两个功能：
+同一个 Flask 项目的三个功能：
     /home          A股·今日（本文件）
+    /stock/        看股（项目根 stock/）
     /compare/      形态对比（项目根 compare/，用 DispatcherMiddleware 挂进来）
     /              → 302 /home
 
@@ -343,19 +344,38 @@ def _mount_compare():
     return mod.app
 
 
+def _mount_stock():
+    """把项目根 stock/ 的「看股」Flask app 挂到 /stock/ 下。"""
+    stock_dir = ROOT.parent / "stock"
+    if not (stock_dir / "app.py").exists():
+        return None
+    if str(stock_dir) not in sys.path:
+        sys.path.insert(0, str(stock_dir))
+    spec = importlib.util.spec_from_file_location("atlas_stock_app", str(stock_dir / "app.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.app
+
+
 def make_wsgi():
-    try:
-        ss = _mount_compare()
-    except Exception as e:  # noqa: BLE001
-        print("[warn] 挂载 形态对比(/compare/) 失败：", e)
-        ss = None
-    if ss is None:
+    mounts = {}
+    for prefix, fn, label in (("/compare", _mount_compare, "形态对比"),
+                              ("/stock", _mount_stock, "看股")):
+        try:
+            ss = fn()
+        except Exception as e:  # noqa: BLE001
+            print(f"[warn] 挂载 {label}({prefix}/) 失败：", e)
+            ss = None
+        if ss is not None:
+            mounts[prefix] = ss
+    if not mounts:
         return app
-    return DispatcherMiddleware(app, {"/compare": ss})
+    return DispatcherMiddleware(app, mounts)
 
 
 if __name__ == "__main__":
     _kick()                    # 启动就在后台抓一份
     print("A股图鉴 · A股·今日  →  http://127.0.0.1:8600/home")
+    print("A股图鉴 · 看股     →  http://127.0.0.1:8600/stock/")
     print("A股图鉴 · 形态对比 →  http://127.0.0.1:8600/compare/")
     run_simple("127.0.0.1", 8600, make_wsgi(), threaded=True)

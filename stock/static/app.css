@@ -1,0 +1,83 @@
+/* 看股 · 基于形态对比同一套夜读研究档案 token */
+.stock-main { padding-top: 8px; padding-bottom: 34px; }
+.stock-hero { padding: 34px 0 30px; border-bottom: 1px solid var(--line); }
+.stock-hero h1 {
+  margin: 10px 0 0;
+  font-family: var(--font-serif);
+  font-size: clamp(56px, 8vw, 96px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: .02em;
+}
+.stock-hero h1 em { color: transparent; font-style: normal; -webkit-text-stroke: 1.4px var(--accent); text-stroke: 1.4px var(--accent); }
+.stock-desc { max-width: 760px; margin: 14px 0 18px; color: var(--muted); font-size: 14px; line-height: 1.8; }
+.stock-search { width: min(680px, 100%); }
+.stock-search input { height: 46px; padding-left: 38px; font-size: 14px; }
+.stock-search .search-icon { left: 14px; width: 18px; height: 18px; }
+.stock-search #sug { max-height: 380px; }
+.stock-samples { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 9px; margin-top: 12px; color: var(--faint); font-size: 11px; }
+.stock-samples button { padding: 4px 10px; border: 1px solid var(--line); border-radius: 20px; background: transparent; color: var(--muted); font-size: 11px; cursor: pointer; }
+.stock-samples button:hover { color: var(--text); border-color: var(--line-strong); }
+
+.stock-content { padding-top: 22px; }
+.stock-empty { padding: 60px 0; color: var(--muted); font-size: 13px; }
+.quote-card {
+  display: flex; align-items: flex-end; flex-wrap: wrap; gap: 16px 30px;
+  padding: 20px 22px 18px; border: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .01));
+}
+.quote-main { flex: 1 1 300px; min-width: 0; }
+.quote-main h2 { margin: 0; font-family: var(--font-serif); font-size: 30px; font-weight: 600; line-height: 1.25; letter-spacing: .035em; }
+.quote-code { margin-top: 4px; color: var(--muted); font-family: var(--font-label); font-size: 11px; letter-spacing: .06em; }
+.quote-price { display: flex; align-items: baseline; flex-wrap: wrap; gap: 9px; }
+.quote-price b { color: var(--text); font-family: var(--font-num); font-size: clamp(34px, 4vw, 48px); font-weight: 500; line-height: 1; letter-spacing: -.01em; }
+.quote-price span { font-family: var(--font-label); font-size: 16px; font-weight: 500; }
+.quote-price span.up { color: var(--up); }
+.quote-price span.down { color: var(--down); }
+.quote-meta { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 5px 18px; color: var(--muted); font-family: var(--font-label); font-size: 10.5px; letter-spacing: .03em; }
+
+.stock-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 9px 12px; margin: 14px 0 8px; }
+.stock-date { margin-left: auto; color: var(--faint); font-family: var(--font-label); font-size: 10.5px; letter-spacing: .03em; }
+.stock-readout {
+  min-height: 34px; padding: 7px 2px 8px; border-bottom: 1px solid var(--line);
+  color: var(--muted); font-family: var(--font-label); font-size: 11px; line-height: 1.5;
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px;
+}
+.stock-readout b { color: var(--text-soft); font-family: var(--font-num); font-size: 12px; font-weight: 500; }
+.stock-readout .shr-date { color: var(--accent); font-family: var(--font-label); font-size: 11px; letter-spacing: .03em; }
+.stock-readout .shr-val.up { color: var(--up); }
+.stock-readout .shr-val.down { color: var(--down); }
+.stock-chart {
+  position: relative; min-height: 420px; padding: 12px 14px 5px;
+  border: 1px solid var(--line); background: var(--chart-bg);
+  box-shadow: inset 0 20px 60px rgba(0, 0, 0, .22);
+}
+.stock-chart svg { display: block; width: 100%; height: auto; }
+.stock-chart svg text { font-family: var(--font-label); user-select: none; }
+.stock-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+.stat { min-width: 0; padding: 11px 13px 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, .015); }
+.stat span { display: block; color: var(--muted); font-size: 10.5px; letter-spacing: .04em; }
+.stat b { display: block; margin-top: 4px; color: var(--text); font-family: var(--font-num); font-size: 23px; font-weight: 500; line-height: 1.2; letter-spacing: -.01em; white-space: nowrap; }
+.stat b.up { color: var(--up); }
+.stat b.down { color: var(--down); }
+.stat small { display: block; margin-top: 2px; color: var(--faint); font-family: var(--font-label); font-size: 10px; white-space: nowrap; }
+.stock-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; margin-top: 16px; }
+.stock-to-compare { height: 42px; border-color: rgba(215, 242, 107, .5); color: var(--accent); }
+.stock-to-compare:hover { background: rgba(215, 242, 107, .09); }
+.stock-note { color: var(--faint); font-size: 10.5px; line-height: 1.6; }
+
+@media (max-width: 900px) {
+  .stock-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stock-hero h1 { font-size: clamp(52px, 15vw, 86px); }
+}
+@media (max-width: 760px) {
+  .topbar-right .toplink { display: none; }
+  .stock-hero { padding: 24px 0 22px; }
+  .quote-card { padding: 16px 15px 14px; }
+  .quote-main h2 { font-size: 25px; }
+  .stock-chart { overflow-x: auto; }
+  .stock-chart svg { min-width: 760px; }
+  .stock-readout { font-size: 10.5px; }
+  .stock-actions { align-items: flex-start; flex-direction: column; }
+  .stock-to-compare { width: 100%; }
+}
