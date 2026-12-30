@@ -129,15 +129,83 @@ def vol_env(regime: dict | None) -> dict:
 _STAGE_NAMES = {"1–2 天": "新领涨（1–2 天）", "3–5 天": "领涨中段（3–5 天）",
                 "6–10 天": "持续领涨（6–10 天）", "11 天以上": "长领涨（11 天以上）"}
 
+_LEADER_LOOKUP: dict | None = None
+
+
+def _leader_lookup() -> dict:
+    """与 P1/P2 研究完全同口径的 i_leader_dur 序列（等权复利 IR20 排名第一的连续天数）。
+
+    研究定义：申万一级 31 行业，各自「日等权收益均值 → 20 日复利」= IR20，argmax 为领涨行业；
+    连续在位天数。和 today/regime.py 的行业结构卡（mean 20日个股收益 + 日收益滚动和，15% 的日期
+    会与这里不同）不是同一口径 —— P2 卡片要引用的统计是按这个定义算的，所以这里单独算一遍。
+    """
+    global _LEADER_LOOKUP
+    if _LEADER_LOOKUP is not None:
+        return _LEADER_LOOKUP
+    out: dict = {}
+    try:
+        import numpy as np
+        import pandas as pd
+        from ssim import panel as panel_mod
+        import market as mk
+        p = panel_mod.load("d", "cn")
+        C = p.C.astype(np.float64)
+        T, N = C.shape
+        sw1 = mk.load_sw1()
+        names = sorted({sw1.get(str(c)[-6:]) for c in p.codes if sw1.get(str(c)[-6:])})
+        gi = {n: i for i, n in enumerate(names)}
+        cols = np.array([gi.get(sw1.get(str(c)[-6:]), -1) for c in p.codes])
+        keep = cols >= 0
+        G = np.zeros((N, len(names)))
+        G[np.where(keep)[0], cols[keep]] = 1.0
+        R = np.full((T, N), np.nan)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            R[1:] = C[1:] / C[:-1] - 1.0
+        fin = np.isfinite(R)
+        cnt = fin.astype(np.float64) @ G
+        sm = np.where(fin, R, 0.0) @ G
+        with np.errstate(invalid="ignore", divide="ignore"):
+            mean = np.where(cnt > 0, sm / np.maximum(cnt, 1), np.nan)
+        lg = np.log1p(np.clip(mean, -0.9, None))
+        ir20 = np.expm1(pd.DataFrame(lg).rolling(20, min_periods=20).sum().to_numpy())
+        has = np.isfinite(ir20).any(axis=1)
+        lead = np.argmax(np.where(np.isfinite(ir20), ir20, -1e9), axis=1)
+        dur = np.zeros(T)
+        for t in range(1, T):
+            if has[t] and has[t - 1] and lead[t] == lead[t - 1]:
+                dur[t] = dur[t - 1] + 1
+            elif has[t]:
+                dur[t] = 1
+        for t in range(T):
+            if has[t]:
+                out[p.dates[t]] = (names[lead[t]], int(dur[t]),
+                                   round(float(ir20[t, lead[t]]) * 100.0, 2))
+    except Exception:  # noqa: BLE001
+        out = {}
+    _LEADER_LOOKUP = out
+    return out
+
 
 def rotation_obs(regime: dict | None) -> dict:
     """行业轮动观察：i_leader_dur → 阶段；只用描述，不推荐行业。"""
     r = regime or {}
     ind = r.get("industry") or {}
-    dur = _num(ind.get("leader_duration"))
-    leader = ind.get("leader")
-    if not r.get("ok") or not ind.get("available") or leader is None or dur is None:
+    if not r.get("ok") or not ind.get("available"):
         return {"ok": False, "reason": "行业结构数据不足，暂不显示轮动观察"}
+
+    key = r.get("panel_date") or r.get("asof") or ""
+    hit = _leader_lookup().get(key)
+    if hit:
+        leader, dur, ret20 = hit[0], hit[1], hit[2]
+        leader_source = "research_ir20"
+    else:
+        leader = ind.get("leader")
+        dur = _num(ind.get("leader_duration"))
+        top = (ind.get("top") or [{}])[0]
+        ret20 = top.get("ret20")
+        leader_source = "regime_industry"
+        if leader is None or dur is None:
+            return {"ok": False, "reason": "行业结构数据不足，暂不显示轮动观察"}
 
     rec = _stats().get("rotation") or {}
     if not rec:
@@ -145,8 +213,6 @@ def rotation_obs(regime: dict | None) -> dict:
     stages = rec.get("stages") or []
     stage = next((s for s in stages if s["lo"] <= dur <= s["hi"]), stages[-1])
     label = stage["label"]
-    top = (ind.get("top") or [{}])[0]
-    ret20 = top.get("ret20")
     headline = (f"当前领涨行业：{leader}" + (f"（20日 {ret20:+.1f}%）" if isinstance(ret20, (int, float)) else "")
                 + f"，已连续领涨 {int(dur)} 天 → 阶段「{_STAGE_NAMES.get(label, label)}」")
     basis = (
@@ -164,6 +230,7 @@ def rotation_obs(regime: dict | None) -> dict:
         "leader": leader,
         "duration": int(dur),
         "leader_ret20": ret20,
+        "leader_source": leader_source,
         "stage_label": label,
         "stage_name": _STAGE_NAMES.get(label, label),
         "stage_n": stage["n"],

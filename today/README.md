@@ -130,6 +130,7 @@ ETF 的**份额**只有一级市场申购/赎回才会变（二级市场买卖�
 - **P2 产品化（03+ 波动环境 · 行业轮动观察）**：`today/vol_regime.py` 读 `docs/vol-regime-stats.json`；
   `/api/today` 新增 `vol_env`（v_vol20/v_vol_pct 五档 + 五条字段）与 `rotation_obs`（i_leader_dur 阶段）；
   卡片显示当前数据 / 计算日期 / 历史统计依据 / 适用范围 / 不能说明什么；`docs/regime-p2.md`。
+- **可靠性审计**：`docs/p2-audit.md`（`python scripts/audit_p2.py`）——vol20_percentile 窗口对齐、leader_duration→research 口径、`_breadth` 无快照用面板重建 / 缺失留 None、insight 遇 partial 不出解读。
 
 ## 文件结构
 

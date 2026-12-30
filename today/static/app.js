@@ -558,7 +558,7 @@ function renderP2(j) {
       <h3 class="p2-title">市场波动环境 <span class="p2-chip ve-grade">${esc(v.grade)}</span></h3>
       <div class="p2-now">
         <span>20 日年化波动</span><b>${v.vol20_pct == null ? '—' : Number(v.vol20_pct).toFixed(1) + '%'}</b>
-        <span>近 5 年分位</span><b>${v.vol20_percentile == null ? '—' : Number(v.vol20_percentile).toFixed(0) + '%'}</b>
+        <span>近 5 年分位</span><b>${v.vol20_percentile == null ? '—' : Number(v.vol20_percentile).toFixed(1) + '%'}</b>
         <span class="p2-sub">→ ${esc(v.grade)}（${esc(v.grade_range)} 分位）· ${esc(v.state || '—')}</span>
       </div>
       <div class="ve-table">
@@ -567,7 +567,7 @@ function renderP2(j) {
       </div>
       <p class="p2-cap">条长 = 该档之后 20 个交易日「已实现波动」的年化均值（历史统计，不是预测）。当前档高亮。</p>
       <dl class="p2-facts">
-        <div><dt>当前数据</dt><dd>20 日年化波动 ${v.vol20_pct == null ? '—' : Number(v.vol20_pct).toFixed(1) + '%'} · 近 5 年分位 ${v.vol20_percentile == null ? '—' : Number(v.vol20_percentile).toFixed(0) + '%'} · 五档「${esc(v.grade)}」</dd></div>
+        <div><dt>当前数据</dt><dd>20 日年化波动 ${v.vol20_pct == null ? '—' : Number(v.vol20_pct).toFixed(1) + '%'} · 近 5 年分位 ${v.vol20_percentile == null ? '—' : Number(v.vol20_percentile).toFixed(1) + '%'} · 五档「${esc(v.grade)}」</dd></div>
         <div><dt>计算日期</dt><dd>${esc(v.calc_date || '—')}</dd></div>
         <div><dt>历史统计依据</dt><dd>${esc(v.basis_text || '')}</dd></div>
         <div><dt>适用范围</dt><dd>${esc(v.scope || '')}</dd></div>
@@ -575,7 +575,7 @@ function renderP2(j) {
       </dl>
       <p class="p2-caveat">${esc(v.caveat || '')}</p>
       <div class="guide-row">${G('vol20', { value: v.vol20_pct == null ? '—' : Number(v.vol20_pct).toFixed(1) + '%', state: v.state, label: '20日年化波动' })}
-        ${G('vol_percentile', { value: v.vol20_percentile == null ? '—' : Number(v.vol20_percentile).toFixed(0) + '%', state: v.grade, label: '波动历史分位' })}</div>
+        ${G('vol_percentile', { value: v.vol20_percentile == null ? '—' : Number(v.vol20_percentile).toFixed(1) + '%', state: v.grade, label: '波动历史分位' })}</div>
     </article>`;
   } else {
     vh = `<article class="p2-card"><div class="p2-head"><span class="eyebrow">VOLATILITY ENVIRONMENT</span></div>
@@ -719,7 +719,7 @@ function renderInsight(ins) {
     </div>`;
 }
 
-function renderRegime(r) {
+function renderRegime(r, ro) {
   const el = document.getElementById('regimePanel');
   if (!el) return;
   if (!r || !r.ok) { el.hidden = true; return; }
@@ -731,7 +731,12 @@ function renderRegime(r) {
   const deltaN = x => x == null ? '—' : `${Number(x) > 0 ? '+' : ''}${Number(x).toFixed(0)}`;
 
   const top = (ind.top || []);
-  const leader = top[0] || null;
+  const useRo = !!(ro && ro.ok);
+  const leader = useRo
+    ? { name: ro.leader, ret20: ro.leader_ret20,
+        rel20: (ro.leader_ret20 != null && ind.market_ret20 != null) ? +(ro.leader_ret20 - ind.market_ret20).toFixed(2) : null }
+    : (top[0] || null);
+  const leaderDur = useRo ? ro.duration : ind.leader_duration;
   const topHtml = top.slice(0, 3).map(x =>
     `<span><b>${esc(x.name)}</b><i>${sgnPct(x.ret20)}</i></span>`).join('');
   const bottom = (ind.bottom || []).slice(0, 2).map(x =>
@@ -752,7 +757,7 @@ function renderRegime(r) {
     <div class="rc-top"><span class="rc-kicker">02 / VOLATILITY</span>${badge(v.state)}</div>
     <h3>市场波动</h3>
     <div class="rc-big">${p1(v.vol20_pct)}<small>20日年化波动</small></div>
-    <p class="rc-sub">60日 ${p1(v.vol60_pct)} · 近5年分位 ${p1(v.vol20_percentile, 0)} · ${esc(v.vol_trend || '—')}</p>
+    <p class="rc-sub">60日 ${p1(v.vol60_pct)} · 近5年分位 ${p1(v.vol20_percentile, 1)} · ${esc(v.vol_trend || '—')}</p>
     <dl class="rc-facts">
       <div><dt>20日波动 5日变化</dt><dd>${v.vol20_delta5_pt == null ? '—' : `${Number(v.vol20_delta5_pt) > 0 ? '+' : ''}${Number(v.vol20_delta5_pt).toFixed(2)}pt`}</dd></div>
       <div><dt>等权指数 5年最大回撤</dt><dd>${p1(v.mdd_5y_pct)} <em>当前 ${p1(v.current_dd_pct)}</em></dd></div>
@@ -763,7 +768,7 @@ function renderRegime(r) {
     <div class="rc-top"><span class="rc-kicker">03 / STRUCTURE</span>${badge(ind.state)}</div>
     <h3>行业结构</h3>
     <div class="rc-big is-text">${leader ? esc(leader.name) : '—'}<small>${leader ? `20日 ${sgnPct(leader.ret20)}` : '行业'}</small></div>
-    <p class="rc-sub">${leader ? `相对大盘 ${sgnPct(leader.rel20)} · 领涨持续 ${ind.leader_duration ?? '—'} 天` : '—'}</p>
+    <p class="rc-sub">${leader ? `相对大盘 ${sgnPct(leader.rel20)} · 领涨持续 ${leaderDur ?? '—'} 天` : '—'}</p>
     <dl class="rc-facts">
       <div><dt>正收益行业</dt><dd>${ind.positive_n ?? '—'} / ${ind.n ?? '—'}</dd></div>
       <div><dt>前3行业占正收益</dt><dd>${ind.top3_share_pct == null ? '—' : p1(ind.top3_share_pct)} <em>${ind.top3_share_change_pt == null ? '' : `${ind.top3_share_change_pt > 0 ? '+' : ''}${Number(ind.top3_share_change_pt).toFixed(1)}pt`}</em></dd></div>
@@ -779,8 +784,8 @@ function renderRegime(r) {
       <div class="rc-big ${Number(e.last5_money_yi) > 0 ? 'up' : Number(e.last5_money_yi) < 0 ? 'down' : ''}">${e.last5_money_yi == null ? '—' : sgn(e.last5_money_yi, 1)}<small>亿元 / 近5日</small></div>
       <p class="rc-sub">最新 ${sgn(e.today_money_yi, 1)} 亿元 · 连续 ${e.streak_days ?? '—'} 天${esc(e.streak_dir || '')} · 数据 ${esc(e.date || '—')}${e.data_status === 'delayed' ? '（延迟）' : ''}</p>
       <dl class="rc-facts">
-        <div><dt>最大流入</dt><dd>${esc(e.top_inflow ? e.top_inflow.name : '—')} <em>${e.top_inflow ? sgn(e.top_inflow.money_yi, 1) : '—'} 亿</em></dd></div>
-        <div><dt>最大流出</dt><dd>${esc(e.top_outflow ? e.top_outflow.name : '—')} <em>${e.top_outflow ? sgn(e.top_outflow.money_yi, 1) : '—'} 亿</em></dd></div>
+        <div><dt>净申购最大</dt><dd>${esc(e.top_inflow ? e.top_inflow.name : '—')} <em>${e.top_inflow ? sgn(e.top_inflow.money_yi, 1) : '—'} 亿</em></dd></div>
+        <div><dt>净赎回最大</dt><dd>${esc(e.top_outflow ? e.top_outflow.name : '—')} <em>${e.top_outflow ? sgn(e.top_outflow.money_yi, 1) : '—'} 亿</em></dd></div>
         <div><dt>宽基差异</dt><dd>${e.group_spread_yi == null ? '—' : `${Number(e.group_spread_yi).toFixed(1)} 亿元`}</dd></div>
       </dl>` : `<div class="rc-big">—</div><p class="rc-sub">${esc(e.reason || 'ETF 数据暂不足')}</p>`}
   </article>`;
@@ -817,7 +822,7 @@ function render(j) {
   $('#built').textContent = `数据生成 ${j.built_at}`;
   renderInsight(j.insight);
   renderDataQuality(j.data_quality);
-  renderRegime(j.regime);
+  renderRegime(j.regime, j.rotation_obs);
   renderP2(j);
   renderContinue();
   renderPulse(j, clock);

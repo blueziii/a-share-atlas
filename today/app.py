@@ -123,10 +123,27 @@ def build() -> dict:
         payload["insight"] = {"ok": False, "reason": f"{type(e).__name__}: {e}"}
     try:
         payload.update(vol_regime.build(regime_data))
+        _sync_rotation(regime_data, payload.get("rotation_obs") or {})
     except Exception as e:  # noqa: BLE001
         payload["vol_env"] = {"ok": False, "reason": f"{type(e).__name__}: {e}"}
         payload["rotation_obs"] = {"ok": False, "reason": f"{type(e).__name__}: {e}"}
     return payload
+
+
+def _sync_rotation(regime_data: dict, ro: dict) -> None:
+    """把 regime.industry 的 leader / leader_duration 对齐到 P2 研究口径（i_leader_dur）。
+
+    原 `_industry` 的 leader_duration 用「均价 20 日收益 + 日收益 20 日滚动和」，与研究
+    （等权复利 IR20、i_leader_dur）约 16% 的日期不一致（还可能为 0）。这里只做数据对齐，
+    不动 _industry 的算法；P2 统计 / 卡片都用研究口径。
+    """
+    if not ro or not ro.get("ok"):
+        return
+    ind = regime_data.get("industry")
+    if isinstance(ind, dict) and ind.get("available"):
+        ind["leader"] = ro.get("leader")
+        ind["leader_duration"] = ro.get("duration")
+        ind["leader_source"] = "research_ir20"
 
 
 def _read_cache() -> dict | None:
@@ -243,6 +260,7 @@ def api_today():
     if "vol_env" not in out or "rotation_obs" not in out:
         try:
             out.update(vol_regime.build(out.get("regime") or {}))
+            _sync_rotation(out.get("regime") or {}, out.get("rotation_obs") or {})
         except Exception as e:  # noqa: BLE001
             out.setdefault("vol_env", {"ok": False, "reason": f"{type(e).__name__}: {e}"})
             out.setdefault("rotation_obs", {"ok": False, "reason": f"{type(e).__name__}: {e}"})

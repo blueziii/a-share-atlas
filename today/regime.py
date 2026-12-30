@@ -68,9 +68,29 @@ def _new_high_low(p, t: int, w: int = 60) -> tuple[int, int]:
 def _breadth(asof: str, breadth: dict | None, p, t: int) -> dict:
     b = breadth or {}
     n = int(b.get("n") or 0)
-    up = int(b.get("up") or 0)
-    up_ratio = round((up / n * 100.0) if n else 0.0, 1)
+    up = b.get("up")
+    down = b.get("down")
+    flat = b.get("flat")
     med = b.get("median_pct")
+    src = "snapshot"
+    if n <= 0:
+        # 没有当日快照（历史时点回补 / 抓取失败）：用 T 日的日线面板重建；
+        # 算不出就留 None，不用 0 冒充「普跌」。
+        src = "panel"
+        up = down = flat = med = None
+        if t >= 1:
+            a0, c0 = p.C[t - 1], p.C[t]
+            ok = np.isfinite(a0) & np.isfinite(c0) & (a0 > 0)
+            if ok.any():
+                r1 = c0[ok] / a0[ok] - 1.0
+                n = int(ok.sum())
+                up = int((r1 > 0).sum())
+                down = int((r1 < 0).sum())
+                flat = n - up - down
+                med = round(float(np.median(r1) * 100.0), 2)
+    if not n:
+        src = "missing"
+    up_ratio = round(float(up) / n * 100.0, 1) if (n and up is not None) else None
 
     def up_ratio_k(k: int) -> float | None:
         if t - k < 0:
@@ -94,7 +114,9 @@ def _breadth(asof: str, breadth: dict | None, p, t: int) -> dict:
 
     up5 = up_ratio_k(5)
     up20 = up_ratio_k(20)
-    if up_ratio >= 60 and (up5 is None or up5 >= 55):
+    if up_ratio is None:
+        state = "—"
+    elif up_ratio >= 60 and (up5 is None or up5 >= 55):
         state = "扩散中"
     elif up_ratio <= 40 and (up20 is None or up20 <= 50):
         state = "收缩中"
@@ -112,7 +134,7 @@ def _breadth(asof: str, breadth: dict | None, p, t: int) -> dict:
         "limit_up": lu, "limit_down": ld,
         "limit_up_delta": (None if lu is None else int(lu) - lu_panel),
         "limit_down_delta": (None if ld is None else int(ld) - ld_panel),
-        "n": n,
+        "n": n, "source": src,
     }
 
 
@@ -127,7 +149,10 @@ def _volatility(p, t: int) -> dict:
 
     v20, v60 = at(w20, 20), at(w60, 60)
     v20_prev5 = at(w20, 25)
-    hist = w20[max(0, t - 1250 + 1):t + 1] if len(w20) else np.array([])
+    # w20[i] 的口径是「截至 i+20 日」的 20 日波动；当前值在 w20[t-20]，
+    # 历史分位只能在它之前（含）的 1,250 个 w20 值里排，不能切到 t（那会包含未来 20 天）。
+    end = t - 20
+    hist = w20[max(0, end - 1250 + 1):end + 1] if len(w20) and end >= 0 else np.array([])
     hist = hist[np.isfinite(hist)]
     vp = round(float(np.mean(hist <= v20) * 100.0), 1) if v20 is not None and len(hist) else None
     if vp is None:

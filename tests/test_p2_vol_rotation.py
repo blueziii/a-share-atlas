@@ -71,7 +71,8 @@ def test_vol_env_missing():
 
 
 def _rot(dur, leader="银行", ret20=3.0):
-    return {"ok": True, "panel_date": "2026-12-30",
+    # 用不在研究日序列里的日期做纯 mock，避免被 _leader_lookup 覆写
+    return {"ok": True, "panel_date": "1999-01-01",
             "industry": {"available": True, "leader": leader, "leader_duration": dur,
                          "top": [{"name": leader, "ret20": ret20}]}}
 

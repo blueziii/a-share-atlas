@@ -51,6 +51,16 @@ def build(j: dict | None) -> dict:
     idx = j.get("indexes") or []
     missing: list[str] = []
 
+    # 数据状态先过一遍：指数 / 股票快照 不是正常（或延迟）→ 不拿残缺快照硬生成解读
+    dq = j.get("data_quality") or {}
+    for mk in ("indexes", "stocks"):
+        m = (dq.get("modules") or {}).get(mk) or {}
+        st = m.get("status")
+        if st and st not in ("normal", "delayed"):
+            return {"ok": False, "asof": j.get("asof"),
+                    "reason": f"{m.get('name') or mk} 数据状态「{m.get('label') or st}」，快照不完整，今天不生成解读。",
+                    "missing": [mk]}
+
     n = _num(b.get("n"))
     up, down, flat = _num(b.get("up")), _num(b.get("down")), _num(b.get("flat"))
     med = _num(b.get("median_pct"))
@@ -139,9 +149,9 @@ def build(j: dict | None) -> dict:
         etf_txt = (f"核心池 ETF 当日估算净申购 {_signed(m1, 1)} 亿元，近 5 日累计 {_signed(m5, 1)} 亿元，"
                    f"连续 {streak:.0f} 天{ e.get('streak_dir') or '' }（份额公示日 {e.get('date') or '—'}）。")
         if m5 is not None and m5 > 0:
-            etf_txt += "资金面上估算是净流入。"
+            etf_txt += "按份额法估算为净申购（只描述份额变化，不等于市场资金流入）。"
         elif m5 is not None and m5 < 0:
-            etf_txt += "资金面上估算是净流出。"
+            etf_txt += "按份额法估算为净赎回（只描述份额变化，不等于市场资金流出）。"
     elif j.get("national", {}).get("ok"):
         t = j["national"].get("totals") or {}
         etf_txt = (f"核心池 ETF 当日份额变动 {_signed(_num(t.get('delta_yi')), 1)} 亿份，"
