@@ -55,7 +55,7 @@ python scripts/build_track.py --market us     # 可选：美股误差追踪
 自检：
 
 ```bash
-python tests/run_tests.py          # 71 项回归测试（不联网，含 HTTP 接口冒烟）
+python tests/run_tests.py          # 79 项回归测试（不联网，含 HTTP 接口冒烟）
 python scripts/experiment_match_weights.py  # 匹配质量权重对照（周线 24 窗口；只比像不像）
 python scripts/validate.py         # 样本外体检（紫线 vs 平线 / 区间实际覆盖）
 python scripts/experiment_vol.py   # 波动可预测性实验（EWMA σ vs 之后实际 |涨跌|）
@@ -182,6 +182,11 @@ URL：带 ?code=&period=&i0=&i1=&H= 可直接分享 / 复现当前画面（操�
   过了全样本 FDR、训练/测试、固定切分 OOS、扩展窗口、年度阶段五关；**没有任何指标能稳定预测未来收益或最大回撤**；
   广度（含改善）、行业集中度、ETF 资金结构都没有稳定证据。面板仍是描述，不是预测。
 
+- **P2 产品化**：`docs/regime-p2.md`（`python scripts/validate_vol_regime.py` → `docs/vol-regime-stats.json`）。
+  A股·今日「03+ 波动环境 · 行业轮动观察」：v_vol20/v_vol_pct 五档（极低→高）对之后 5/20 日已实现波动的**历史均值**
+  （18.0→27.7%，合并样本单调；2023/2024 年度内反向、测试期不单调，卡片里写明 caveat）；
+  i_leader_dur → 未来 60 日行业轮动（IC 0.165）落成「领涨持续阶段」观察。**不预测涨跌、不推荐行业**。
+
 ## 功能三：看股（`/stock/`）
 
 快速看一只 A 股 / 美股的单股档案：
@@ -240,10 +245,12 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
     path.py           紫线（medoid）+ 80% 区间（z 标定）
     mtf.py / replay.py / industry.py / update.py
   scripts/            抓数 / 建面板 / 标定 / 误差追踪 / 验证实验
-  tests/              run_tests.py + 71 项测试
+  tests/              run_tests.py + 79 项测试
   docs/method.md      方法说明
   docs/validation.md  验证报告（自动生成）
   docs/regime-validation.md  市场状态四维的历史有效性验证（P1，含明细 CSV）
+  docs/regime-p2.md  P2 波动环境分级 + 行业轮动观察（研究 + 产品化）
+  docs/vol-regime-stats.json  产品卡片引用的统计表（validate_vol_regime.py 生成）
   docs/upgrade-v1.md  V1.0 产品升级实施记录（新旧结构对比 / 改动 / 测试）
   glossary.py        统一指标解释（33 个指标 × 七件套；guide.js 渲染）
   data/               形态对比数据（不进 Git）

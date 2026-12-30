@@ -127,6 +127,9 @@ ETF 的**份额**只有一级市场申购/赎回才会变（二级市场买卖�
   （`glossary.py` 33 条 + `today/static/guide.js`；`/home`、`/research`、`/compare*`、`/stock/` 由各自 app 注入）。
 - 顶栏「专业模式」（`localStorage['atlas-pro']` → `html[data-pro="1"]`）：`.pro-only` 才显示 288 检验 / 口径；
 - 新增 `/research` 我的研究（自选股 / 个股观察记录 / 历史分析记录，本机 localStorage）。
+- **P2 产品化（03+ 波动环境 · 行业轮动观察）**：`today/vol_regime.py` 读 `docs/vol-regime-stats.json`；
+  `/api/today` 新增 `vol_env`（v_vol20/v_vol_pct 五档 + 五条字段）与 `rotation_obs`（i_leader_dur 阶段）；
+  卡片显示当前数据 / 计算日期 / 历史统计依据 / 适用范围 / 不能说明什么；`docs/regime-p2.md`。
 
 ## 文件结构
 

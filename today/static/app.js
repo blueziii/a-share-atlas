@@ -529,6 +529,94 @@ function drawShareChart() {
 function setSharePeriod(p) { shPeriod = p; shareZoom = { a: 0, b: 1 }; syncShareControls(); drawShareChart(); }
 function setShareSeries(s) { shSeries = s; syncShareControls(); drawShareChart(); }
 
+/* ---------------- P2：波动环境卡片 + 行业轮动观察 ---------------- */
+function _veBar(v, maxv) { return Math.max(4, Math.round((Number(v) || 0) / (maxv || 1) * 100)); }
+
+function renderP2(j) {
+  const el = document.getElementById('p2Panel'); if (!el) return;
+  const v = j.vol_env || {}, ro = j.rotation_obs || {};
+  if (!v.ok && !ro.ok) {
+    el.hidden = false;
+    el.innerHTML = `<div class="section-head"><span class="section-num" aria-hidden="true">03+</span>
+      <div class="head-copy"><p class="eyebrow">VOLATILITY ENVIRONMENT · ROTATION WATCH</p><h2 id="p2Title">波动环境 · 行业轮动观察</h2></div>
+      <span class="hint">描述性 · 不是预测</span></div>
+      <div class="warn">${esc(v.reason || ro.reason || '暂无可用的波动环境数据。')}</div>`;
+    return;
+  }
+  el.hidden = false;
+  let vh = '';
+  if (v.ok) {
+    const maxv = Math.max(...(v.table || []).map(x => Number(x.mean20) || 0), 1);
+    const rows = (v.table || []).map((r, i) => `<div class="ve-row${i === v.grade_idx ? ' on' : ''}" title="${esc(r.grade)} ${esc(r.range)} · n=${r.n} · 未来20日均值 ${r.mean20}%">
+        <span class="ve-name">${esc(r.grade)}</span><span class="ve-range">${esc(r.range)}</span>
+        <span class="ve-bar"><i style="width:${_veBar(r.mean20, maxv)}%"></i></span>
+        <b class="ve-mean">${r.mean20 == null ? '—' : Number(r.mean20).toFixed(1) + '%'}</b>
+        <span class="ve-n">n=${r.n}</span>
+      </div>`).join('');
+    vh = `<article class="p2-card" id="volEnvCard">
+      <div class="p2-head"><span class="eyebrow">VOLATILITY ENVIRONMENT</span><span class="p2-date">计算日 ${esc(v.calc_date || '—')}</span></div>
+      <h3 class="p2-title">市场波动环境 <span class="p2-chip ve-grade">${esc(v.grade)}</span></h3>
+      <div class="p2-now">
+        <span>20 日年化波动</span><b>${v.vol20_pct == null ? '—' : Number(v.vol20_pct).toFixed(1) + '%'}</b>
+        <span>近 5 年分位</span><b>${v.vol20_percentile == null ? '—' : Number(v.vol20_percentile).toFixed(0) + '%'}</b>
+        <span class="p2-sub">→ ${esc(v.grade)}（${esc(v.grade_range)} 分位）· ${esc(v.state || '—')}</span>
+      </div>
+      <div class="ve-table">
+        <div class="ve-head"><span>五档</span><span>分位区间</span><span>之后 20 日已实现波动（历史均值）</span><span></span></div>
+        ${rows}
+      </div>
+      <p class="p2-cap">条长 = 该档之后 20 个交易日「已实现波动」的年化均值（历史统计，不是预测）。当前档高亮。</p>
+      <dl class="p2-facts">
+        <div><dt>当前数据</dt><dd>20 日年化波动 ${v.vol20_pct == null ? '—' : Number(v.vol20_pct).toFixed(1) + '%'} · 近 5 年分位 ${v.vol20_percentile == null ? '—' : Number(v.vol20_percentile).toFixed(0) + '%'} · 五档「${esc(v.grade)}」</dd></div>
+        <div><dt>计算日期</dt><dd>${esc(v.calc_date || '—')}</dd></div>
+        <div><dt>历史统计依据</dt><dd>${esc(v.basis_text || '')}</dd></div>
+        <div><dt>适用范围</dt><dd>${esc(v.scope || '')}</dd></div>
+        <div><dt>不能说明什么</dt><dd>${esc(v.cannot || '')}</dd></div>
+      </dl>
+      <p class="p2-caveat">${esc(v.caveat || '')}</p>
+      <div class="guide-row">${G('vol20', { value: v.vol20_pct == null ? '—' : Number(v.vol20_pct).toFixed(1) + '%', state: v.state, label: '20日年化波动' })}
+        ${G('vol_percentile', { value: v.vol20_percentile == null ? '—' : Number(v.vol20_percentile).toFixed(0) + '%', state: v.grade, label: '波动历史分位' })}</div>
+    </article>`;
+  } else {
+    vh = `<article class="p2-card"><div class="p2-head"><span class="eyebrow">VOLATILITY ENVIRONMENT</span></div>
+      <h3 class="p2-title">市场波动环境</h3><div class="warn">${esc(v.reason || '数据不足，暂不显示')}</div></article>`;
+  }
+
+  let rh = '';
+  if (ro.ok) {
+    const st = (ro.stages || []).map(s => `<span class="rt-stage${s.label === ro.stage_label ? ' on' : ''}" title="n=${s.n} · rot 均值 ${s.rot_mean}">
+        <b>${esc(s.label)}</b><i>${Number(s.rot_mean).toFixed(2)}</i><small>n=${s.n}</small></span>`).join('<span class="rt-arrow">→</span>');
+    rh = `<article class="p2-card" id="rotationCard">
+      <div class="p2-head"><span class="eyebrow">INDUSTRY ROTATION WATCH</span><span class="p2-date">计算日 ${esc(ro.calc_date || '—')}</span></div>
+      <h3 class="p2-title">行业轮动观察 <span class="p2-chip rt-stage-chip">${esc(ro.stage_name || ro.stage_label)}</span></h3>
+      <div class="p2-now"><span>当前领涨</span><b>${esc(ro.leader || '—')}</b>
+        <span>已连续领涨</span><b>${ro.duration == null ? '—' : ro.duration + ' 天'}</b>
+        <span class="p2-sub">${ro.leader_ret20 == null ? '' : '20日 ' + (Number(ro.leader_ret20) > 0 ? '+' : '') + Number(ro.leader_ret20).toFixed(1) + '%'}</span></div>
+      <div class="rt-stages">${st}</div>
+      <p class="p2-cap">阶段 = 领涨行业连续在位天数。右下的数 = 该阶段之后 60 日「行业轮动（1 − 行业收益排名秩相关）」的历史均值，越大 = 排名越容易洗牌。</p>
+      <dl class="p2-facts">
+        <div><dt>当前数据</dt><dd>${esc(ro.headline || '')}</dd></div>
+        <div><dt>计算日期</dt><dd>${esc(ro.calc_date || '—')}</dd></div>
+        <div><dt>历史统计依据</dt><dd>${esc(ro.basis_text || '')}</dd></div>
+        <div><dt>适用范围</dt><dd>${esc(ro.scope || '')}</dd></div>
+        <div><dt>不能说明什么</dt><dd>${esc(ro.cannot || '')}</dd></div>
+      </dl>
+      <p class="p2-caveat">${esc(ro.caveat || '')}</p>
+      <div class="guide-row">${G('leader_duration', { value: ro.duration + ' 天', state: ro.stage_name, label: '领涨持续天数' })}</div>
+    </article>`;
+  } else {
+    rh = `<article class="p2-card"><div class="p2-head"><span class="eyebrow">INDUSTRY ROTATION WATCH</span></div>
+      <h3 class="p2-title">行业轮动观察</h3><div class="warn">${esc(ro.reason || '数据不足，暂不显示')}</div></article>`;
+  }
+
+  el.innerHTML = `<div class="section-head">
+      <span class="section-num" aria-hidden="true">03+</span>
+      <div class="head-copy"><p class="eyebrow">VOLATILITY ENVIRONMENT · ROTATION WATCH</p><h2 id="p2Title">波动环境 · 行业轮动观察</h2></div>
+      <span class="hint">P2 研究产品化 · 只描述，不预测涨跌</span>
+    </div>
+    <div class="p2-grid">${vh}${rh}</div>`;
+}
+
 /* ---------------- 首屏市场温度卡 ---------------- */
 function renderPulse(j, clock) {
   const b = j.breadth || {};
@@ -730,6 +818,7 @@ function render(j) {
   renderInsight(j.insight);
   renderDataQuality(j.data_quality);
   renderRegime(j.regime);
+  renderP2(j);
   renderContinue();
   renderPulse(j, clock);
   renderIndexes(j.indexes || []);

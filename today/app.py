@@ -38,6 +38,7 @@ import insight
 import market
 import quality
 import regime
+import vol_regime
 
 ROOT = Path(__file__).resolve().parent
 if str(ROOT.parent) not in sys.path:
@@ -120,6 +121,11 @@ def build() -> dict:
         payload["insight"] = insight.build(payload)
     except Exception as e:  # noqa: BLE001
         payload["insight"] = {"ok": False, "reason": f"{type(e).__name__}: {e}"}
+    try:
+        payload.update(vol_regime.build(regime_data))
+    except Exception as e:  # noqa: BLE001
+        payload["vol_env"] = {"ok": False, "reason": f"{type(e).__name__}: {e}"}
+        payload["rotation_obs"] = {"ok": False, "reason": f"{type(e).__name__}: {e}"}
     return payload
 
 
@@ -234,6 +240,12 @@ def api_today():
             out["insight"] = insight.build(out)
         except Exception as e:  # noqa: BLE001
             out["insight"] = {"ok": False, "reason": f"{type(e).__name__}: {e}"}
+    if "vol_env" not in out or "rotation_obs" not in out:
+        try:
+            out.update(vol_regime.build(out.get("regime") or {}))
+        except Exception as e:  # noqa: BLE001
+            out.setdefault("vol_env", {"ok": False, "reason": f"{type(e).__name__}: {e}"})
+            out.setdefault("rotation_obs", {"ok": False, "reason": f"{type(e).__name__}: {e}"})
     out["stale"] = stale
     out["building"] = STATE["building"]
     out["error"] = STATE["error"]
