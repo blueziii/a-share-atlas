@@ -155,6 +155,7 @@ function updateWatchBtn() {
 function renderWatch() {
   const box = $('#stockWatch'), cnt = $('#watchCount'); if (!box) return;
   const list = readWatch();
+  const panel = $('#watchPanel'); if (panel) panel.classList.toggle('is-empty', !list.length);
   if (cnt) cnt.textContent = list.length + ' 只';
   if (!list.length) {
     box.innerHTML = '<div class="watch-empty">还没有自选。打开一只股票，点名称旁的「☆ 加自选」。</div>';
@@ -260,6 +261,7 @@ function renderMeta() {
   $('#stockChg').className = cls(chg);
   $('#stockMeta').innerHTML = `截至 <b>${esc(D.last_date)}</b>　·　昨收 ${fnum(s.prev ?? D.c[D.last - 1], 2)}　·　52周 ${fnum(s.low52, 2)} — ${fnum(s.high52, 2)}`;
   $('#stkDate').textContent = state.range === 'all' ? `${D.dates[D.first]} → ${D.dates[D.last]}` : `${D.period_cn} · 最近${state.range === '1y' ? '1' : '3'}年`;
+  const statsMeta = $('#stkStatsMeta'); if (statsMeta) statsMeta.textContent = `日线口径 · 截至 ${D.last_date}`;
   $('#stockStats').innerHTML = [
     statCard('5日涨跌', fpct(s.ret5), cls(s.ret5)),
     statCard('20日涨跌', fpct(s.ret20), cls(s.ret20)),
@@ -411,7 +413,7 @@ function drawChart() {
   const svg = box.querySelector('svg'), cross = box.querySelector('#stockCross'), read = $('#stockReadout');
   const vline = box.querySelector('#stockCrossV'), hline = box.querySelector('#stockCrossH');
   const dot = box.querySelector('#stockDot'), bg = box.querySelector('#stockCrossBg'), tag = box.querySelector('#stockCrossTag');
-  const hint = '移动鼠标查看 · 滚轮缩放 · 拖动平移 · 双击复位';
+  const hint = '移动鼠标查看每根 K 线';
   if (read) read.textContent = hint;
   const hideCross = () => { cross.style.display = 'none'; };
   svg.addEventListener('pointermove', ev => {

@@ -34,22 +34,27 @@
 
 <main class="wrap stock-main">
   <section class="stock-hero" aria-labelledby="stockTitle">
-    <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> STOCK LOOKUP <span class="slash">/</span> A-SHARE ATLAS</p>
-    <h1 id="stockTitle">看<em>股</em></h1>
-    <p class="stock-desc">搜一只 A 股或美股，先看它现在在哪、最近怎么走；想看历史相似形态，再带着它去「形态对比」。</p>
-    <div class="search stock-search">
-      <svg class="search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13 13l4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-      <input id="q" type="search" placeholder="输入代码或名称：贵州茅台 / 宁德时代 / AAPL" autocomplete="off" aria-label="搜索股票" aria-controls="sug" aria-expanded="false">
-      <span class="search-kbd">/</span>
-      <div id="sug" role="listbox" aria-label="股票搜索建议"></div>
+    <div class="stock-hero-copy">
+      <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> STOCK LOOKUP <span class="slash">/</span> A-SHARE ATLAS</p>
+      <h1 id="stockTitle">看<em>股</em></h1>
+      <p class="stock-desc">搜一只 A 股或美股，先看它现在在哪、最近怎么走；想看历史相似形态，再带着它去「形态对比」。</p>
     </div>
-    <div class="stock-samples" aria-label="示例股票">
-      <span>试试</span>
-      <button type="button" data-code="sh600519">贵州茅台</button>
-      <button type="button" data-code="sz300750">宁德时代</button>
-      <button type="button" data-code="usAAPL">Apple</button>
+    <div class="stock-search-block">
+      <p class="stock-search-label">SEARCH <span class="slash">/</span> 找一只股票</p>
+      <div class="search stock-search">
+        <svg class="search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13 13l4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <input id="q" type="search" placeholder="输入代码或名称：贵州茅台 / 宁德时代 / AAPL" autocomplete="off" aria-label="搜索股票" aria-controls="sug" aria-expanded="false">
+        <span class="search-kbd">/</span>
+        <div id="sug" role="listbox" aria-label="股票搜索建议"></div>
+      </div>
+      <div class="stock-samples" aria-label="示例股票">
+        <span>试试</span>
+        <button type="button" data-code="sh600519">贵州茅台</button>
+        <button type="button" data-code="sz300750">宁德时代</button>
+        <button type="button" data-code="usAAPL">Apple</button>
+      </div>
+      <div class="stock-samples stock-recent" id="stockRecent" aria-label="最近查看" hidden></div>
     </div>
-    <div class="stock-samples stock-recent" id="stockRecent" aria-label="最近查看" hidden></div>
   </section>
 
   <div class="stock-layout">
@@ -70,37 +75,54 @@
       <div class="quote-meta" id="stockMeta"></div>
     </div>
 
-    <div class="stock-toolbar">
-      <div class="seg" id="stkPeriods" role="group" aria-label="K 线周期">
-        <button type="button" data-v="d" class="on" aria-pressed="true">日线</button>
-        <button type="button" data-v="w" aria-pressed="false">周线</button>
-        <button type="button" data-v="m" aria-pressed="false">月线</button>
+    <section class="chart-card" aria-labelledby="stkChartTitle">
+      <div class="chart-card-head">
+        <div class="chart-card-title">
+          <p class="eyebrow">PRICE ACTION <span class="slash">/</span> K 线</p>
+          <h3 id="stkChartTitle">走势与量能</h3>
+        </div>
+        <span class="chart-hint">滚轮缩放 · 拖动平移 · 双击复位</span>
       </div>
-      <div class="seg" id="stkRanges" role="group" aria-label="显示区间">
-        <button type="button" data-v="1y" class="on" aria-pressed="true">1年</button>
-        <button type="button" data-v="3y" aria-pressed="false">3年</button>
-        <button type="button" data-v="all" aria-pressed="false">全部</button>
+      <div class="stock-toolbar">
+        <div class="seg" id="stkPeriods" role="group" aria-label="K 线周期">
+          <button type="button" data-v="d" class="on" aria-pressed="true">日线</button>
+          <button type="button" data-v="w" aria-pressed="false">周线</button>
+          <button type="button" data-v="m" aria-pressed="false">月线</button>
+        </div>
+        <div class="seg" id="stkRanges" role="group" aria-label="显示区间">
+          <button type="button" data-v="1y" class="on" aria-pressed="true">1年</button>
+          <button type="button" data-v="3y" aria-pressed="false">3年</button>
+          <button type="button" data-v="all" aria-pressed="false">全部</button>
+        </div>
+        <div class="chart-tools" role="group" aria-label="图表缩放">
+          <button type="button" id="stkZoomOut" title="缩小时间轴" aria-label="缩小时间轴">−</button>
+          <button type="button" id="stkZoomIn" title="放大时间轴" aria-label="放大时间轴">＋</button>
+          <button type="button" id="stkReset" title="恢复当前区间" hidden>复位</button>
+        </div>
+        <span class="stock-date" id="stkDate">—</span>
       </div>
-      <div class="chart-tools" role="group" aria-label="图表缩放">
-        <button type="button" id="stkZoomOut" title="缩小时间轴" aria-label="缩小时间轴">−</button>
-        <button type="button" id="stkZoomIn" title="放大时间轴" aria-label="放大时间轴">＋</button>
-        <button type="button" id="stkReset" title="恢复当前区间" hidden>复位</button>
+      <div class="stock-readout" id="stockReadout">移动鼠标查看每根 K 线</div>
+      <div class="stock-legend" aria-hidden="true">
+        <span><i class="lg-ma5"></i>MA5</span>
+        <span><i class="lg-ma10"></i>MA10</span>
+        <span><i class="lg-ma20"></i>MA20</span>
+        <span><i class="lg-ma60"></i>MA60</span>
+        <span><i class="lg-vol"></i>成交量</span>
+        <span><i class="lg-vma"></i>量均5</span>
       </div>
-      <span class="stock-date" id="stkDate">—</span>
-    </div>
+      <div class="stock-chart" id="stockChart"></div>
+    </section>
 
-    <div class="stock-readout" id="stockReadout">移动鼠标查看每根 K 线</div>
-    <div class="stock-legend" aria-hidden="true">
-      <span><i class="lg-ma5"></i>MA5</span>
-      <span><i class="lg-ma10"></i>MA10</span>
-      <span><i class="lg-ma20"></i>MA20</span>
-      <span><i class="lg-ma60"></i>MA60</span>
-      <span><i class="lg-vol"></i>成交量</span>
-      <span><i class="lg-vma"></i>量均5</span>
-      <span class="lg-hint">滚轮缩放 · 拖动平移 · 双击复位</span>
-    </div>
-    <div class="stock-chart" id="stockChart"></div>
-    <div class="stock-stats" id="stockStats"></div>
+    <section class="stats-section" aria-labelledby="stkStatsTitle">
+      <div class="block-head">
+        <div>
+          <p class="eyebrow">KEY STATS</p>
+          <h3 id="stkStatsTitle">关键数据</h3>
+        </div>
+        <span id="stkStatsMeta">日线口径</span>
+      </div>
+      <div class="stock-stats" id="stockStats"></div>
+    </section>
     <div class="stock-deep">
       <section class="deep-card" aria-labelledby="stkPerfTitle">
         <div class="deep-head">
