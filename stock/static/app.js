@@ -713,6 +713,21 @@ function endChartDrag() {
 window.addEventListener('pointerup', endChartDrag);
 window.addEventListener('pointercancel', endChartDrag);
 
+let stockTab = 'data';
+function setStockTab(name) {
+  stockTab = name;
+  document.querySelectorAll('#stockTabs .tab-btn').forEach(b => {
+    const on = b.getAttribute('data-stab') === name;
+    b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  document.querySelectorAll('.stock-pane').forEach(pn => { pn.hidden = pn.getAttribute('data-stab-pane') !== name; });
+}
+document.addEventListener('click', e => {
+  const b = e.target && e.target.closest ? e.target.closest('[data-stab]') : null;
+  if (b) setStockTab(b.getAttribute('data-stab'));
+});
+setStockTab('data');
+
 (function bindNotes() {
   const b = $('#noteSave'); if (b) b.addEventListener('click', saveNote);
   const box = $('#stockNotes');

@@ -776,6 +776,14 @@ function renderResult() {
       <div class="chart-foot"><span class="scroll-hint">← 左右滑动查看全图 →</span><span>${esc(nScen)} 条相似路径的 medoid · ${esc(capTxt)}</span><span>${esc(band.as_of)} · EWMA σ ${band.sigma_pct != null ? Number(band.sigma_pct).toFixed(2) + '%' : '—'}</span></div>
     </div>
 
+    <div class="res-tabs" id="resTabs" role="tablist" aria-label="对照结果分区">
+      <button type="button" role="tab" class="tab-btn on" data-res="stats" aria-selected="true">统计区间</button>
+      <button type="button" role="tab" class="tab-btn" data-res="context" aria-selected="false">多周期 · 行业</button>
+      <button type="button" role="tab" class="tab-btn" data-res="cases" aria-selected="false">历史相似片段 · ${matches.length}</button>
+      <button type="button" role="tab" class="tab-btn" data-res="replay" aria-selected="false">回放验证</button>
+    </div>
+
+    <div class="res-pane" data-res-pane="stats">
     <div class="metrics">
       ${stat('A', '近期波动', rk.vol_pct != null ? Number(rk.vol_pct).toFixed(1) + '%' : '—',
         `未来 ${H} ${esc(unit)}的波动估计<br><small>越大 = 晃得越厉害；它平时约 <b>${rk.vol_p50 != null ? Number(rk.vol_p50).toFixed(1) + '%' : '—'}</b></small>`)}
@@ -785,6 +793,9 @@ function renderResult() {
         `假设现在买入，未来 ${H} ${esc(unit)}内最低点相对现价<br><small>P10–P90：<b>${rk.mdd1 ? fmtPct(rk.mdd1.p10) : '—'}</b> ~ <b>${rk.mdd1 ? fmtPct(rk.mdd1.p90) : '—'}</b></small>`, 'is-down')}
     </div>
 
+    </div>
+
+    <div class="res-pane" data-res-pane="context" hidden>
     <div class="context-grid">
       <div class="context-block">
         <div class="block-head"><p class="eyebrow">MULTI-TIMEFRAME</p><h3>多周期位置</h3><span class="block-note">只说明现在处在什么位置</span></div>
@@ -794,15 +805,9 @@ function renderResult() {
       ${industryHtml}
     </div>
 
-    <details class="fold replay-fold" id="replayFold">
-      <summary><span class="eyebrow">REPLAY</span><b>把时钟拨回 N 期前</b><span class="sum-hint">当时的「紫线 + 80% 区间」vs 后来实际</span></summary>
-      <div class="fold-body">
-        <div class="rprow"><label for="rpback">回看</label><select id="rpback">${(d.horizons || []).map(k => `<option value="${k}"${k === H ? ' selected' : ''}>${k} ${esc(unit)}前</option>`).join('')}</select><span class="sum-hint">看当时的区间与紫线，在后来是否对得上。</span></div>
-        <div id="trackstat" class="rpstat"></div>
-        <div id="rpchart"><div class="idle">展开后加载回放…</div></div>
-      </div>
-    </details>
+    </div>
 
+    <div class="res-pane" data-res-pane="cases" hidden>
     <div class="sect">
       <div class="sect-head"><h3>历史相似片段</h3><span class="count-pill">${matches.length} 段</span></div>
       <p class="sectnote">候选 <b>${a.n_cand != null ? a.n_cand : '—'}</b> 段 → 同股重叠去重后 <b>${a.n_kept != null ? a.n_kept : '—'}</b> 段。历史相似 ≠ 未来重演；这里只摆“后来真的发生了什么”（仅展示，点击不会切换检索）。</p>
@@ -815,6 +820,20 @@ function renderResult() {
       <p class="sectnote">截至 <b>${esc(endDay)}</b>，还有谁和这段形态像：同一天收尾的窗口横向比出来的六维分（横截面，不是历史检索）。点击切换。</p>
       <ol class="scanlist">${scans}</ol>
     </div>` : ''}
+
+    </div>
+
+    <div class="res-pane" data-res-pane="replay" hidden>
+    <details class="fold replay-fold" id="replayFold">
+      <summary><span class="eyebrow">REPLAY</span><b>把时钟拨回 N 期前</b><span class="sum-hint">当时的「紫线 + 80% 区间」vs 后来实际</span></summary>
+      <div class="fold-body">
+        <div class="rprow"><label for="rpback">回看</label><select id="rpback">${(d.horizons || []).map(k => `<option value="${k}"${k === H ? ' selected' : ''}>${k} ${esc(unit)}前</option>`).join('')}</select><span class="sum-hint">看当时的区间与紫线，在后来是否对得上。</span></div>
+        <div id="trackstat" class="rpstat"></div>
+        <div id="rpchart"><div class="idle">展开后加载回放…</div></div>
+      </div>
+    </details>
+
+    </div>
 
     <details class="method pro-only">
       <summary><span class="eyebrow">METHOD</span><b>这些数字怎么来的</b></summary>
@@ -830,6 +849,17 @@ function renderResult() {
 
   drawChart();
   bindResult();
+  setResTab('stats');
+}
+
+let resTab = 'stats';
+function setResTab(name) {
+  resTab = name;
+  $$('#result .res-tabs .tab-btn').forEach(b => {
+    const on = b.getAttribute('data-res') === name;
+    b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  $$('#result .res-pane').forEach(pn => { pn.hidden = pn.getAttribute('data-res-pane') !== name; });
 }
 
 function bindResult() {
@@ -852,6 +882,7 @@ function bindResult() {
   if (shareb) shareb.addEventListener('click', () => copyLink(shareb));
   const saveb = $('#savebtn');
   if (saveb) saveb.addEventListener('click', () => saveStudy(saveb));
+  $$('#result .res-tabs .tab-btn').forEach(b => b.addEventListener('click', () => setResTab(b.getAttribute('data-res'))));
   const fold = $('#replayFold');
   if (fold) fold.addEventListener('toggle', () => { if (fold.open) loadReplay(); });
   const rpb = $('#rpback');

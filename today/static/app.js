@@ -103,23 +103,10 @@ function renderIndexes(list) {
 function renderBreadth(b) {
   b = b || {};
   const n = (b.up || 0) + (b.down || 0) + (b.flat || 0) || 1;
-  const w = v => (v / n * 100).toFixed(2) + '%';
   const dist = b.dist || [];
   const mx = Math.max(...dist.map(d => d.n), 1);
-  $('#breadthHint').textContent = `全市场 ${b.n} 只 A 股 · 涨跌家数 / 涨跌停 / 分布`;
+  $('#breadthHint').textContent = `全市场 ${b.n} 只 A 股 · 13 桶分布`;
   $('#breadth').innerHTML = `
-    <div class="bbar" role="img" aria-label="全市场上涨 ${b.up} 家、平 ${b.flat} 家、下跌 ${b.down} 家">
-      <div class="bup" style="width:${w(b.up)}">上涨 ${b.up}</div>
-      <div class="bflat" style="width:${w(b.flat)}">平 ${b.flat}</div>
-      <div class="bdown" style="width:${w(b.down)}">下跌 ${b.down}</div>
-    </div>
-    <div class="bstats">
-      <div><span class="k">涨停</span><span class="v up">${b.limit_up}</span></div>
-      <div><span class="k">跌停</span><span class="v down">${b.limit_down}</span></div>
-      <div><span class="k">涨跌中位数</span><span class="v ${cls(b.median_pct)}">${spct(b.median_pct)}</span></div>
-      <div><span class="k">全部 A 股成交</span><span class="v">${amt(b.amount_yi)}</span></div>
-      <div><span class="k">股票数</span><span class="v">${b.n}</span></div>
-    </div>
     <div class="hist">
       ${dist.map(d => {
         const p = (d.n / n * 100).toFixed(1);
@@ -137,7 +124,10 @@ function renderBreadth(b) {
       ${G('limit_updown', { value: `${b.limit_up ?? '—'} / ${b.limit_down ?? '—'}`, state: '', label: '涨停 / 跌停' })}
       ${G('turnover', { value: amt(b.amount_yi), state: '', label: '全市场成交额' })}
     </div>
-    ${ranksHtml(b)}`;
+    <details class="fold fold-ranks">
+      <summary><span class="eyebrow">MOVERS</span><b>涨跌幅榜 · 前 10</b><span class="sum-hint">点开看涨幅榜 / 跌幅榜（点名字 →「看股」）</span></summary>
+      <div class="fold-body">${ranksHtml(b)}</div>
+    </details>`;
 }
 
 /* ---------------- 涨跌幅榜（点名字 → 看股） ---------------- */
@@ -529,6 +519,42 @@ function drawShareChart() {
 function setSharePeriod(p) { shPeriod = p; shareZoom = { a: 0, b: 1 }; syncShareControls(); drawShareChart(); }
 function setShareSeries(s) { shSeries = s; syncShareControls(); drawShareChart(); }
 
+/* ---------------- 今日速览条 + 盘面深看 标签 ---------------- */
+let depthTab = 'state';
+
+function setDepthTab(name) {
+  depthTab = name;
+  document.querySelectorAll('#depthTabs .tab-btn').forEach(b => {
+    const on = b.getAttribute('data-depth') === name;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  document.querySelectorAll('#todayDepth .depth-pane').forEach(pn => { pn.hidden = pn.getAttribute('data-pane') !== name; });
+  if (name === 'history' && typeof drawShareChart === 'function' && SHARE && SHARE.ok) drawShareChart();
+}
+
+function renderGlance(j) {
+  const el = document.getElementById('glanceStrip'); if (!el) return;
+  const r = j.regime || {}, v = j.vol_env || {}, ro = j.rotation_obs || {};
+  if (!r.ok) { el.innerHTML = ''; return; }
+  const b = r.breadth || {}, vol = r.volatility || {}, ind = r.industry || {}, e = r.etf || {};
+  const chips = [
+    { d: 'state', k: '广度', v: b.state || '—', s: b.up_ratio == null ? '' : '上涨 ' + Number(b.up_ratio).toFixed(1) + '%' },
+    { d: 'p2', k: '波动环境', v: v.ok ? (v.grade || '—') : (vol.state || '—'),
+      s: v.ok && v.vol20_percentile != null ? '近5年分位 ' + Number(v.vol20_percentile).toFixed(1) + '%' : '' },
+    { d: 'sector', k: '行业结构', v: ind.state || '—', s: ind.leader ? ('当前领涨 ' + ind.leader) : '' },
+    { d: 'etf', k: 'ETF 份额', v: e.state || '—', s: e.last5_money_yi == null ? '' : '近5日 ' + sgn(e.last5_money_yi, 1) + ' 亿' },
+  ];
+  if (ro.ok) chips.push({ d: 'p2', k: '领涨阶段', v: ro.stage_name || ro.stage_label || '—', s: '连续 ' + ro.duration + ' 天' });
+  el.innerHTML = chips.map(c => `<button type="button" class="glance-item" data-depth="${c.d}"><span>${esc(c.k)}</span><b>${esc(c.v)}</b>${c.s ? `<small>${esc(c.s)}</small>` : ''}</button>`).join('');
+}
+
+document.addEventListener('click', e => {
+  const b = e.target && e.target.closest ? e.target.closest('[data-depth]') : null;
+  if (b) setDepthTab(b.getAttribute('data-depth'));
+});
+document.querySelectorAll('#depthTabs .tab-btn').forEach(b => b.addEventListener('click', () => setDepthTab(b.getAttribute('data-depth'))));
+
 /* ---------------- P2：波动环境卡片 + 行业轮动观察 ---------------- */
 function _veBar(v, maxv) { return Math.max(4, Math.round((Number(v) || 0) / (maxv || 1) * 100)); }
 
@@ -537,7 +563,7 @@ function renderP2(j) {
   const v = j.vol_env || {}, ro = j.rotation_obs || {};
   if (!v.ok && !ro.ok) {
     el.hidden = false;
-    el.innerHTML = `<div class="section-head"><span class="section-num" aria-hidden="true">03+</span>
+    el.innerHTML = `<div class="section-head"><span class="section-num" aria-hidden="true">04</span>
       <div class="head-copy"><p class="eyebrow">VOLATILITY ENVIRONMENT · ROTATION WATCH</p><h2 id="p2Title">波动环境 · 行业轮动观察</h2></div>
       <span class="hint">描述性 · 不是预测</span></div>
       <div class="warn">${esc(v.reason || ro.reason || '暂无可用的波动环境数据。')}</div>`;
@@ -610,7 +636,7 @@ function renderP2(j) {
   }
 
   el.innerHTML = `<div class="section-head">
-      <span class="section-num" aria-hidden="true">03+</span>
+      <span class="section-num" aria-hidden="true">04</span>
       <div class="head-copy"><p class="eyebrow">VOLATILITY ENVIRONMENT · ROTATION WATCH</p><h2 id="p2Title">波动环境 · 行业轮动观察</h2></div>
       <span class="hint">P2 研究产品化 · 只描述，不预测涨跌</span>
     </div>
@@ -792,6 +818,7 @@ function renderRegime(r, ro) {
 
   el.innerHTML = `
     <div class="section-head regime-head">
+      <span class="section-num" aria-hidden="true">03</span>
       <div class="head-copy"><p class="eyebrow">MARKET REGIME ANALYSIS</p><h2 id="regimeTitle">市场状态</h2></div>
       <span class="hint">四维状态 · 基于 ${esc(r.panel_date || r.asof || '—')} 收盘</span>
     </div>
@@ -824,6 +851,8 @@ function render(j) {
   renderDataQuality(j.data_quality);
   renderRegime(j.regime, j.rotation_obs);
   renderP2(j);
+  renderGlance(j);
+  setDepthTab(depthTab);
   renderContinue();
   renderPulse(j, clock);
   renderIndexes(j.indexes || []);

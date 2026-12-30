@@ -1431,3 +1431,47 @@ body.is-share-panning .shchart svg { cursor: grabbing; }
   .topbar-right { gap: 5px; }
   .topbar-right .btn-sm { padding: 6px 7px; font-size: 10.5px; }
 }
+
+/* ============================================================
+   IA v2 · 今日首页：紧凑首屏 / 总览区 / 盘面深看标签页 / 速览条
+   ============================================================ */
+.hero.hero-compact { padding: 22px 0 18px; }
+.hero-compact .hero-title { font-size: clamp(46px, 6.2vw, 82px); }
+.hero-compact .hero-tagline { margin-top: 8px; font-size: clamp(20px, 2.4vw, 30px); }
+.hero-compact .hero-desc { margin-top: 8px; max-width: 660px; }
+.today-overview { display: grid; grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.today-overview > .panel { margin-bottom: 0; }
+.today-depth { margin-top: 22px; }
+.depth-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 18px; }
+.depth-title .eyebrow { margin: 0; }
+.depth-title h2 { margin: 2px 0 0; font-family: var(--font-serif); font-size: 27px; font-weight: 600; letter-spacing: .03em; }
+.depth-tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--line); }
+.depth-tabs .tab-btn { padding: 8px 14px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font-size: 12.5px; line-height: 1.2; cursor: pointer; white-space: nowrap; }
+.depth-tabs .tab-btn:hover { color: var(--text); }
+.depth-tabs .tab-btn.on { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.glance-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 7px; margin: 10px 0 12px; }
+.glance-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 7px; text-align: left; padding: 8px 10px 7px; border: 1px solid var(--line); background: rgba(var(--hl-rgb), .015); color: var(--text); cursor: pointer; font: inherit; }
+.glance-item:hover { border-color: var(--line-strong); }
+.glance-item span { flex: 1 1 100%; color: var(--faint); font-family: var(--font-label); font-size: 10px; letter-spacing: .06em; }
+.glance-item b { font-family: var(--font-serif); font-size: 16px; font-weight: 600; }
+.glance-item small { color: var(--muted); font-size: 10.5px; }
+.glance-item.on { border-color: rgba(var(--accent-rgb), .55); background: rgba(var(--accent-rgb), .05); }
+.depth-pane[hidden], .res-pane[hidden], .stock-tab-pane[hidden] { display: none !important; }
+.depth-pane > .panel { margin-bottom: 12px; }
+.fold { border: 1px solid var(--line); background: rgba(var(--hl-rgb), .012); }
+.fold > summary { list-style: none; cursor: pointer; padding: 9px 12px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 12px; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary b { font-size: 13px; }
+.fold .sum-hint { color: var(--faint); font-size: 10.5px; }
+.fold .fold-body { padding: 2px 12px 10px; }
+.fold-ranks { margin-top: 12px; }
+@media (max-width: 1100px) {
+  .today-overview { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .hero.hero-compact { padding: 16px 0 14px; }
+  .depth-head { align-items: flex-start; }
+  .depth-tabs { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
+  .glance-strip { grid-template-columns: 1fr 1fr; }
+  .depth-title h2 { font-size: 22px; }
+}

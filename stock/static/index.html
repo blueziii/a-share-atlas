@@ -120,6 +120,14 @@
       <div class="stock-chart" id="stockChart"></div>
     </section>
 
+    <div class="stock-tabs" id="stockTabs" role="tablist" aria-label="个股研究分区">
+      <button type="button" role="tab" class="tab-btn on" data-stab="data" aria-selected="true">数据 · 表现</button>
+      <button type="button" role="tab" class="tab-btn" data-stab="risk" aria-selected="false">风险 · 行业</button>
+      <button type="button" role="tab" class="tab-btn" data-stab="tech" aria-selected="false">技术指标</button>
+      <button type="button" role="tab" class="tab-btn" data-stab="research" aria-selected="false">相似走势</button>
+    </div>
+
+    <div class="stock-pane" data-stab-pane="data">
     <section class="stats-section" aria-labelledby="stkStatsTitle">
       <div class="block-head">
         <div>
@@ -130,7 +138,6 @@
       </div>
       <div class="stock-stats" id="stockStats"></div>
     </section>
-    <div class="stock-deep">
       <section class="deep-card" aria-labelledby="stkPerfTitle">
         <div class="deep-head">
           <h3 id="stkPerfTitle">多周期表现</h3>
@@ -139,6 +146,9 @@
         <div class="perf-head" aria-hidden="true"><span>区间</span><span>本股</span><span>相对大盘</span></div>
         <div id="stockPerf" class="perf-table"></div>
       </section>
+    </div>
+
+    <div class="stock-pane" data-stab-pane="risk" hidden>
       <section class="deep-card" id="stockRiskCard" aria-labelledby="stkRiskTitle">
         <div class="deep-head">
           <h3 id="stkRiskTitle">风险分析</h3>
@@ -153,13 +163,9 @@
         </div>
         <div id="stockIndustry" class="industry-brief"></div>
       </section>
-      <section class="deep-card" id="stockSimilarCard" aria-labelledby="stkSimTitle">
-        <div class="deep-head">
-          <h3 id="stkSimTitle">历史相似走势</h3>
-          <span id="stkSimMeta">—</span>
-        </div>
-        <div id="stockSimilar" class="similar-brief"><div class="warn">加载中…</div></div>
-      </section>
+    </div>
+
+    <div class="stock-pane" data-stab-pane="tech" hidden>
       <section class="deep-card" aria-labelledby="stkIndTitle">
         <div class="deep-head">
           <h3 id="stkIndTitle">技术指标</h3>
@@ -180,6 +186,17 @@
         </div>
       </section>
     </div>
+
+    <div class="stock-pane" data-stab-pane="research" hidden>
+      <section class="deep-card" id="stockSimilarCard" aria-labelledby="stkSimTitle">
+        <div class="deep-head">
+          <h3 id="stkSimTitle">历史相似走势</h3>
+          <span id="stkSimMeta">—</span>
+        </div>
+        <div id="stockSimilar" class="similar-brief"><div class="warn">加载中…</div></div>
+      </section>
+    </div>
+
     <section class="deep-card stk-notes-card" id="stockNotesCard" aria-labelledby="stkNotesTitle">
       <div class="deep-head">
         <h3 id="stkNotesTitle">我的观察</h3>
@@ -208,6 +225,7 @@
           <span class="watch-count" id="watchCount">0 只</span>
         </div>
         <div id="stockWatch" class="watch-list" aria-live="polite"></div>
+        <p class="watch-foot">自选、观察记录与历史分析都在 <a href="/research">我的研究 →</a></p>
       </section>
     </aside>
   </div>

@@ -38,13 +38,13 @@
   </div>
 </header>
 
-<section class="hero" aria-labelledby="todayTitle">
+<section class="hero hero-compact" aria-labelledby="todayTitle">
   <div class="hero-grid wrap">
     <div class="hero-main">
       <p class="eyebrow hero-eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> A-SHARE ATLAS <span class="slash">/</span> DAILY BRIEF</p>
       <h1 class="hero-title" id="todayTitle"><span>A股</span><span class="outline">今日</span></h1>
       <p class="hero-tagline">把今天的 A 股，一页<em>看完</em>。</p>
-      <p class="hero-desc">指数、市场温度、行业强弱、国家队 ETF 份额——先看全景，再看异动。<b>不预判明天，只把今天摆清楚。</b></p>
+      <p class="hero-desc">先看今天的结论（今日市场解读），再看指数与涨跌，深度内容按需展开。<b>不预判明天，只把今天摆清楚。</b></p>
       <div class="hero-principles" aria-label="页面内容">
         <span>指数全景</span>
         <span>涨跌分布</span>
@@ -96,6 +96,7 @@
     <section class="panel dq-panel reveal" id="dataQuality" aria-label="数据状态"></section>
     <div id="continueBar" class="continue-bar" hidden></div>
 
+    <div class="today-overview" id="todayOverview">
     <section class="panel reveal" aria-labelledby="idxTitle">
       <div class="section-head">
         <span class="section-num" aria-hidden="true">01</span>
@@ -108,19 +109,39 @@
     <section class="panel reveal" aria-labelledby="breadthTitle">
       <div class="section-head">
         <span class="section-num" aria-hidden="true">02</span>
-        <div class="head-copy"><p class="eyebrow">MARKET BREADTH</p><h2 id="breadthTitle">上涨与下跌</h2></div>
+        <div class="head-copy"><p class="eyebrow">RETURN DISTRIBUTION</p><h2 id="breadthTitle">涨跌分布</h2></div>
         <span class="hint" id="breadthHint"></span>
       </div>
       <div id="breadth"></div>
     </section>
 
+    </div>
+
+    <div class="today-depth" id="todayDepth">
+      <div class="depth-head">
+        <div class="depth-title"><p class="eyebrow">MARKET IN DEPTH</p><h2 id="depthTitle">盘面深看</h2></div>
+        <div class="depth-tabs" id="depthTabs" role="tablist" aria-label="市场深度视图">
+          <button type="button" role="tab" class="tab-btn on" data-depth="state" aria-selected="true">市场状态</button>
+          <button type="button" role="tab" class="tab-btn" data-depth="p2" aria-selected="false">波动 · 轮动</button>
+          <button type="button" role="tab" class="tab-btn" data-depth="sector" aria-selected="false">行业排行</button>
+          <button type="button" role="tab" class="tab-btn" data-depth="etf" aria-selected="false">ETF 份额</button>
+          <button type="button" role="tab" class="tab-btn" data-depth="history" aria-selected="false">历史比较</button>
+        </div>
+      </div>
+      <div class="glance-strip" id="glanceStrip" aria-label="四维状态速览"></div>
+
+      <div class="depth-pane" data-pane="state">
     <section class="panel regime-panel reveal" id="regimePanel" aria-labelledby="regimeTitle"></section>
 
+      </div>
+      <div class="depth-pane" data-pane="p2" hidden>
     <section class="panel reveal" id="p2Panel" aria-labelledby="p2Title"></section>
 
+      </div>
+      <div class="depth-pane" data-pane="sector" hidden>
     <section class="panel reveal" aria-labelledby="sectorTitle">
       <div class="section-head">
-        <span class="section-num" aria-hidden="true">04</span>
+        <span class="section-num" aria-hidden="true">05</span>
         <div class="head-copy"><p class="eyebrow">SECTORS · SW LEVEL 1</p><h2 id="sectorTitle">行业排行</h2></div>
         <span class="hint">申万一级 · 等权平均涨跌 · 家数「涨/总数」</span>
       </div>
@@ -138,18 +159,22 @@
       <div id="sectors"></div>
     </section>
 
+      </div>
+      <div class="depth-pane" data-pane="etf" hidden>
     <section class="panel reveal" aria-labelledby="etfTitle">
       <div class="section-head">
-        <span class="section-num" aria-hidden="true">05</span>
+        <span class="section-num" aria-hidden="true">06</span>
         <div class="head-copy"><p class="eyebrow">NATIONAL TEAM · ETF FLOW</p><h2 id="etfTitle">ETF 份额变化</h2></div>
         <span class="hint">每日盘后由交易所公示</span>
       </div>
       <div id="national"></div>
     </section>
 
+      </div>
+      <div class="depth-pane" data-pane="history" hidden>
     <section class="panel reveal" aria-labelledby="shareTitle">
       <div class="section-head">
-        <span class="section-num" aria-hidden="true">06</span>
+        <span class="section-num" aria-hidden="true">07</span>
         <div class="head-copy"><p class="eyebrow">5-YEAR RELATIONSHIP</p><h2 id="shareTitle">历史比较 · ETF 份额 × 上证指数</h2></div>
         <span class="hint">份额涨 = 一级市场净申购 · 看它和指数走势的关系</span>
       </div>
@@ -177,6 +202,9 @@
         <span class="shscroll">← 左右滑动看全图 →</span>
       </div>
     </section>
+
+      </div>
+    </div>
 
     <section class="panel method-panel reveal">
       <details class="method">
