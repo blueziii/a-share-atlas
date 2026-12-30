@@ -39,7 +39,8 @@ const ATLAS_CTX_KEY = 'atlas_last_stock_v1';
 function readAtlasCtx() {
   try {
     const c = JSON.parse(localStorage.getItem(ATLAS_CTX_KEY) || 'null');
-    return c && c.code ? c : null;
+    // A股·今日 不与形态对比联动：忽略从形态对比写入的股票上下文
+    return c && c.code && c.via !== 'compare' ? c : null;
   } catch (e) { return null; }
 }
 function atlasCtxQuery(c) {
@@ -50,7 +51,6 @@ function updateAtlasLinks() {
   if (!c) return;
   const qs = atlasCtxQuery(c);
   document.querySelectorAll('.topnav a[href^="/stock"]').forEach(a => a.setAttribute('href', '/stock/' + qs));
-  document.querySelectorAll('.topnav a[href^="/compare"]').forEach(a => a.setAttribute('href', '/compare/' + qs));
 }
 function renderContinue() {
   const el = document.getElementById('continueBar');
@@ -64,7 +64,6 @@ function renderContinue() {
     + `<b>${esc(c.name || c.code)}</b><span class="cb-code">${esc(plain)}</span>`
     + `<span class="cb-actions">`
     + `<a href="/stock/${qs}">看股 K 线 <span aria-hidden="true">→</span></a>`
-    + `<a href="/compare/${qs}">形态对比 <span aria-hidden="true">→</span></a>`
     + `</span>`;
   updateAtlasLinks();
 }
@@ -134,19 +133,15 @@ function renderBreadth(b) {
     ${ranksHtml(b)}`;
 }
 
-/* ---------------- 涨跌幅榜（点名字 → 形态对比） ---------------- */
+/* ---------------- 涨跌幅榜（点名字 → 看股） ---------------- */
 function rankRow(r, i) {
   const inner = `<span class="rkidx">${String((i || 0) + 1).padStart(2, '0')}</span>`
     + `<span class="rkn">${esc(r.name)}</span><span class="rkc">${esc(r.code)}</span>`
     + `<span class="rkp ${cls(r.pct)}">${spct(r.pct)}</span>`
     + `<span class="rka">${amt(r.amount_yi)}</span>`;
   if (r.sym) {
-    return `<div class="rkrow">`
-      + `<a class="rk" href="/stock/?code=${r.sym}&period=d" target="_blank"`
-      + ` title="去「看股」看 ${esc(r.name)} 的 K 线">${inner}</a>`
-      + `<a class="rkquick" href="/compare/?code=${r.sym}&period=w" target="_blank"`
-      + ` title="去「形态对比」看 ${esc(r.name)} 的历史相似行情">形态对比</a>`
-      + `</div>`;
+    return `<a class="rk" href="/stock/?code=${r.sym}&period=d" target="_blank"`
+      + ` title="去「看股」看 ${esc(r.name)} 的 K 线">${inner}</a>`;
   }
   return `<span class="rk">${inner}</span>`;
 }
@@ -155,7 +150,7 @@ function ranksHtml(b) {
   if (!b.gainers || !b.gainers.length) return '';
   return `<div class="rank2">
     <div class="rankcol">
-      <div class="h3">涨幅榜 · 前 10 <span class="rknote">点名字 →「看股」· 右侧「形态对比」看历史相似</span></div>
+      <div class="h3">涨幅榜 · 前 10 <span class="rknote">点名字 →「看股」看 K 线</span></div>
       ${b.gainers.map((r, i) => rankRow(r, i)).join('')}
     </div>
     <div class="rankcol">

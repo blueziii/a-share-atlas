@@ -114,7 +114,7 @@ function syncUrl() {
     u.searchParams.set('H', H);
     history.replaceState(null, '', u.toString());
     writeJson('ssim_last', { code: CUR.code, period: PERIOD, H: H });
-    writeJson(ATLAS_CTX_KEY, { code: CUR.code, name: CUR.name, market: codeMarket(CUR.code), period: PERIOD });
+    writeJson(ATLAS_CTX_KEY, { code: CUR.code, name: CUR.name, market: codeMarket(CUR.code), period: PERIOD, via: 'compare' });
     updateStockNav();
   } catch (e) {}
 }

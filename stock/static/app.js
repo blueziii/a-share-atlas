@@ -278,7 +278,7 @@ function renderMeta() {
   $$('.topnav a[href^="/compare"], .toplink[href^="/compare"]').forEach(a => a.setAttribute('href', cmp));
   try {
     localStorage.setItem('atlas_last_stock_v1', JSON.stringify({
-      code: D.code, name: D.name, market: D.market, period: state.period
+      code: D.code, name: D.name, market: D.market, period: state.period, via: 'stock'
     }));
   } catch (e) {}
   updateWatchBtn();
