@@ -655,7 +655,7 @@ function renderResult() {
   }
 
   const cases = matches.map((m, i) => `
-    <article class="case pick" role="button" tabindex="0" data-code="${esc(m.code)}" data-i0="${esc(m.t_start)}" data-i1="${esc(m.t)}" aria-label="打开 ${esc(m.name)} 在 ${esc(m.start)} 至 ${esc(m.end)} 的走势">
+    <article class="case">
       <div class="case-top"><span class="case-idx">${String(i + 1).padStart(2, '0')}</span><span class="case-score">相似度 <b>${Number(m.score).toFixed(2)}</b></span></div>
       <div class="cname">${esc(m.name)}<span>${esc(plainCode(m.code))}</span></div>
       <div class="cdate">${esc(m.start)} → ${esc(m.end)}</div>
@@ -766,7 +766,7 @@ function renderResult() {
 
     <div class="sect">
       <div class="sect-head"><h3>历史相似片段</h3><span class="count-pill">${matches.length} 段</span></div>
-      <p class="sectnote">候选 <b>${a.n_cand != null ? a.n_cand : '—'}</b> 段 → 同股重叠去重后 <b>${a.n_kept != null ? a.n_kept : '—'}</b> 段。历史相似 ≠ 未来重演；这里只摆“后来真的发生了什么”。</p>
+      <p class="sectnote">候选 <b>${a.n_cand != null ? a.n_cand : '—'}</b> 段 → 同股重叠去重后 <b>${a.n_kept != null ? a.n_kept : '—'}</b> 段。历史相似 ≠ 未来重演；这里只摆“后来真的发生了什么”（仅展示，点击不会切换检索）。</p>
       <div class="cases">${cases || '<div class="case-empty">没有找到形态足够相似的片段。</div>'}</div>
     </div>
 
@@ -794,19 +794,6 @@ function renderResult() {
 }
 
 function bindResult() {
-  $$('#result .case.pick').forEach(el => {
-    const go = () => {
-      const s = STOCKS.find(x => x.code === el.dataset.code);
-      if (!s) { toast('这只股票不在当前列表'); return; }
-      PENDING_SEL = { i0: Number(el.dataset.i0), i1: Number(el.dataset.i1) };
-      CUR = s;
-      $('#q').value = s.name + ' ' + plainCode(s.code);
-      closeSug();
-      loadOverview();
-    };
-    el.addEventListener('click', go);
-    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
-  });
   $$('#result .scan-item').forEach(el => {
     const go = () => {
       const s = STOCKS.find(x => x.code === el.dataset.code);
