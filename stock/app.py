@@ -36,6 +36,15 @@ def _num_arr(a):
     return [None if not np.isfinite(x) else round(float(x), 4) for x in a]
 
 
+def _ema(a: np.ndarray, span: int) -> np.ndarray:
+    alpha = 2.0 / (span + 1.0)
+    out = np.empty(len(a), dtype=float)
+    out[0] = a[0]
+    for i in range(1, len(a)):
+        out[i] = alpha * a[i] + (1.0 - alpha) * out[i - 1]
+    return out
+
+
 def _stats(code: str) -> dict | None:
     market = _market(code)
     try:
@@ -58,11 +67,20 @@ def _stats(code: str) -> dict | None:
             return None
         return round(float((C[t] / C[i] - 1) * 100), 2)
 
+    def mkt_ret(k):
+        i = t - k
+        if i < 0 or not np.isfinite(p.mkt[i]) or p.mkt[i] <= 0:
+            return None
+        return round(float((p.mkt[t] / p.mkt[i] - 1) * 100), 2)
+
     ytd = None
+    mkt_ytd = None
     year = str(p.dates[t])[:4]
     for i in range(idx[0], t + 1):
         if str(p.dates[i]).startswith(year) and np.isfinite(C[i]) and C[i] > 0:
             ytd = round(float((C[t] / C[i] - 1) * 100), 2)
+            if np.isfinite(p.mkt[i]) and p.mkt[i] > 0:
+                mkt_ytd = round(float((p.mkt[t] / p.mkt[i] - 1) * 100), 2)
             break
     lo = max(int(idx[0]), t - 251)
     hi = np.nanmax(H[lo:t + 1])
@@ -71,25 +89,89 @@ def _stats(code: str) -> dict | None:
     if np.isfinite(hi) and np.isfinite(low) and hi > low:
         pos = round(float((C[t] - low) / (hi - low) * 100), 1)
     mdd = None
+    mdd_peak = mdd_trough = None
     seg = C[lo:t + 1]
     if np.isfinite(seg).sum() >= 20:
         run = np.maximum.accumulate(np.where(np.isfinite(seg), seg, -np.inf))
         with np.errstate(divide="ignore", invalid="ignore"):
             dd = seg / run - 1
         mdd = round(float(np.nanmin(dd) * 100), 1)
+        if np.isfinite(dd).any() and float(np.nanmin(dd)) < 0:
+            ti = int(np.nanargmin(dd))
+            pre = np.where(np.isfinite(seg[:ti + 1]), seg[:ti + 1], -np.inf)
+            pi = int(np.argmax(pre))
+            mdd_peak, mdd_trough = p.dates[lo + pi], p.dates[lo + ti]
     vol20 = None
     with np.errstate(divide="ignore", invalid="ignore"):
         lr = np.diff(np.log(C[t - 20:t + 1]))
     lr = lr[np.isfinite(lr)]
     if len(lr) >= 10:
         vol20 = round(float(np.std(lr) * math.sqrt(252) * 100), 1)
+
+    seg = C[idx[0]:t + 1]
+    valid_seg = np.isfinite(seg)
+    closes = seg[valid_seg]
+    ma = {}
+    for n in (5, 10, 20, 60):
+        ma[f"ma{n}"] = round(float(np.mean(closes[-n:])), 2) if len(closes) >= n else None
+    rsi14 = None
+    if len(closes) >= 15:
+        d = np.diff(closes[-15:])
+        gain = float(np.mean(np.where(d > 0, d, 0.0)))
+        loss = float(np.mean(np.where(d < 0, -d, 0.0)))
+        if loss > 0:
+            rsi14 = round(100.0 - 100.0 / (1.0 + gain / loss), 1)
+        elif gain > 0:
+            rsi14 = 100.0
+    macd = {"dif": None, "dea": None, "hist": None}
+    if len(closes) >= 35:
+        e12, e26 = _ema(closes, 12), _ema(closes, 26)
+        dif = e12 - e26
+        dea = _ema(dif, 9)
+        macd = {"dif": round(float(dif[-1]), 3), "dea": round(float(dea[-1]), 3),
+                "hist": round(float((dif[-1] - dea[-1]) * 2), 3)}
+    kdj = {"k": None, "d": None, "j": None}
+    if len(closes) >= 9:
+        # 标准 KDJ(9,3,3)，从最后 60 根开始迭代足够收敛
+        HH = H[idx[0]:t + 1][valid_seg]
+        LL = L[idx[0]:t + 1][valid_seg]
+        m = len(closes)
+        k, d = 50.0, 50.0
+        for i in range(max(0, m - 60), m):
+            lo9 = float(np.nanmin(LL[max(0, i - 8):i + 1]))
+            hi9 = float(np.nanmax(HH[max(0, i - 8):i + 1]))
+            rsv = (closes[i] - lo9) / (hi9 - lo9) * 100.0 if hi9 > lo9 else 50.0
+            k = 2.0 / 3.0 * k + 1.0 / 3.0 * rsv
+            d = 2.0 / 3.0 * d + 1.0 / 3.0 * k
+        kdj = {"k": round(float(k), 1), "d": round(float(d), 1),
+               "j": round(float(3 * k - 2 * d), 1)}
+    avgv = float(np.nanmean(V[max(0, t - 19):t + 1])) if np.isfinite(V[max(0, t - 19):t + 1]).any() else None
+    vol_ratio = round(float(V[t] / avgv), 2) if avgv and avgv > 0 and np.isfinite(V[t]) else None
+    mkt5, mkt20, mkt60 = mkt_ret(5), mkt_ret(20), mkt_ret(60)
+    mkt120, mkt252 = mkt_ret(120), mkt_ret(252)
+    r5, r20, r60, r120, r252 = ret(5), ret(20), ret(60), ret(120), ret(252)
+    lr60 = np.diff(np.log(C[t - 60:t + 1])) if t >= 60 else np.array([])
+    lr60 = lr60[np.isfinite(lr60)]
+    vol60 = round(float(np.std(lr60) * math.sqrt(252) * 100), 1) if len(lr60) >= 30 else None
     return {
         "price": round(float(C[t]), 2), "prev": round(float(C[t - 1]), 2) if np.isfinite(C[t - 1]) else None,
-        "chg_pct": ret(1), "ret5": ret(5), "ret20": ret(20), "ret60": ret(60), "ret252": ret(252),
+        "chg_pct": ret(1), "ret5": r5, "ret20": r20, "ret60": r60, "ret120": r120, "ret252": r252,
+        "rel5": None if r5 is None or mkt5 is None else round(r5 - mkt5, 2),
+        "rel20": None if r20 is None or mkt20 is None else round(r20 - mkt20, 2),
+        "rel60": None if r60 is None or mkt60 is None else round(r60 - mkt60, 2),
+        "rel120": None if r120 is None or mkt120 is None else round(r120 - mkt120, 2),
+        "rel252": None if r252 is None or mkt252 is None else round(r252 - mkt252, 2),
+        "rel_ytd": None if ytd is None or mkt_ytd is None else round(ytd - mkt_ytd, 2),
         "ytd": ytd, "high52": None if not np.isfinite(hi) else round(float(hi), 2),
         "low52": None if not np.isfinite(low) else round(float(low), 2), "range_pos": pos,
-        "vol20_pct": vol20, "mdd1y_pct": mdd,
-        "avg_vol20": round(float(np.nanmean(V[max(0, t - 19):t + 1])), 0),
+        "dist_high": round(float((C[t] / hi - 1) * 100), 2) if np.isfinite(hi) and hi > 0 else None,
+        "dist_low": round(float((C[t] / low - 1) * 100), 2) if np.isfinite(low) and low > 0 else None,
+        "mdd1y_start": p.dates[lo],
+        "mdd1y_peak": mdd_peak, "mdd1y_trough": mdd_trough,
+        "vol20_pct": vol20, "vol60_pct": vol60, "mdd1y_pct": mdd,
+        "avg_vol20": None if avgv is None else round(avgv, 0), "vol_ratio": vol_ratio,
+        "ma5": ma["ma5"], "ma10": ma["ma10"], "ma20": ma["ma20"], "ma60": ma["ma60"],
+        "rsi14": rsi14, "macd": macd, "kdj": kdj,
         "date": p.dates[t], "first_date": p.dates[int(idx[0])],
     }
 

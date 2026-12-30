@@ -5,7 +5,7 @@
 | 功能 | 页面 | 目录 | 做什么 |
 |---|---|---|---|
 | **A股·今日** | `/home` | `today/` | 指数全景 · 市场温度 · 申万一级行业 · 国家队 ETF 份额 · 5 年份额图 |
-| **看股** | `/stock/` | `stock/` | 搜一只 A 股 / 美股：日/周/月 K 线 + 5/20/60日、52周区间、波动与回撤；一键带着它去形态对比 |
+| **看股** | `/stock/` | `stock/` | 搜一只 A 股 / 美股：日/周/月 K 线 + 多周期相对大盘、52周区间、波动与回撤、MA/RSI/MACD/KDJ；一键去形态对比 |
 | **形态对比** | `/compare/` | `compare/` + `ssim/` | 在 A 股 + 美股历史里找相似片段；用 80% 区间参考未来波动与回撤 |
 | **方法与验证** | `/compare/about` | `compare/` + `docs/` | 把方法说明和验证报告渲染成一页 |
 
@@ -161,6 +161,19 @@ URL：带 ?code=&period=&i0=&i1=&H= 可直接分享 / 复现当前画面（操�
   但最好的 `shrink_mean_0.5` 相对平线仅 −0.26pt、CI 含 0（70/144 时点低于平线），仍不构成预测力。
   详见 [`docs/path-center-experiment.md`](docs/path-center-experiment.md)。
 
+## 功能三：看股（`/stock/`）
+
+快速看一只 A 股 / 美股的单股档案：
+
+- **搜索**：A 股 + 美股统一清单；`/` 聚焦、↑↓ 选择、Enter 打开、Esc 关闭；附最近查看（localStorage，最多 6 只）
+- **K 线**：日线 / 周线 / 月线，1 年 / 3 年 / 全部；蜡烛 + 成交量 + MA20 / MA60，悬停读数
+- **区间表现**：5日 / 20日 / 60日 / 120日 / 1年 / 年初至今，本股收益与相对等权全市场
+- **统计**：最新价、昨收、52周区间与位置（距高/距低）、20/60日年化波动、近1年最大回撤（峰/谷日期）、20日均量
+- **技术指标**：MA5 / MA10 / MA20 / MA60（乖离）、RSI14、MACD(12,26,9)、KDJ(9,3,3)、量比
+- **衔接形态对比**：`带着这只股票去形态对比` → `/compare/?code=...&period=...`
+
+页面数据全部来自本项目的日/周/月面板与等权全市场指数；只描述历史，不预测方向。
+
 ## 目录
 
 ```
@@ -228,6 +241,13 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
 | `POST /compare/api/update_all?market=cn|us` | 启动当前市场全市场更新（A 股约 4 分钟 / 美股约 20 分钟）；已有任务时返回 `already + status` 而非报错 |
 | `GET /compare/api/update/status` | 更新进度：`phase / percent / done / total / ok_count / fail_count / elapsed_sec` |
 | `GET /compare/api/health` | 形态对比数据/标定自检 |
+
+**看股（`/stock/` 下）**
+
+| 路径 | 说明 |
+|---|---|
+| `GET /stock/api/stocks` | A 股 + 美股股票列表（code / name / market） |
+| `GET /stock/api/stock?code=usAAPL&period=d` | 单只股票 OHLCV + 区间统计 + 技术指标；`period` 为 `d` / `w` / `m` |
 
 ## 不做什么
 

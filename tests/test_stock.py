@@ -30,5 +30,9 @@ def test_stock_chart_payload_cn_and_us():
         assert j["name"] and len(j["dates"]) == len(j["c"]) == j["T"]
         assert j["first"] <= j["last"] and j["last_date"] == j["dates"][j["last"]]
         st = j.get("stats") or {}
-        for k in ("price", "ret20", "vol20_pct", "mdd1y_pct", "high52", "low52"):
+        for k in ("price", "ret20", "vol20_pct", "mdd1y_pct", "high52", "low52",
+                  "rel20", "rel60", "ret120", "vol60_pct", "mdd1y_peak", "mdd1y_trough",
+                  "ma5", "ma10", "ma20", "ma60", "rsi14", "macd", "kdj", "vol_ratio"):
             assert k in st, k
+        assert st["ma20"] is not None and st["rsi14"] is not None
+        assert st["macd"]["dif"] is not None and st["kdj"]["k"] is not None

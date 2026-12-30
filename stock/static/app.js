@@ -46,6 +46,59 @@ function statCard(label, value, klass, small) {
   return `<div class="stat"><span>${esc(label)}</span><b class="${klass || ''}">${esc(value)}</b>${small ? `<small>${esc(small)}</small>` : ''}</div>`;
 }
 
+function indCard(label, value, klass, small) {
+  return `<div class="ind"><span>${esc(label)}</span><b class="${klass || ''}">${esc(value)}</b>${small ? `<small>${esc(small)}</small>` : ''}</div>`;
+}
+
+const RECENT_KEY = 'atlas_stock_recent_v1';
+function readRecent() {
+  try { const a = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+function addRecent(code, name, market) {
+  try {
+    const list = readRecent().filter(x => x && x.code !== code);
+    list.unshift({ code, name, market });
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 6)));
+  } catch (e) {}
+  renderRecent();
+}
+function renderRecent() {
+  const el = $('#stockRecent'); if (!el) return;
+  const list = readRecent();
+  el.hidden = !list.length;
+  el.innerHTML = list.length ? '<span>最近查看</span>' + list.map(s =>
+    `<button type="button" data-code="${esc(s.code)}" data-name="${esc(s.name)}" data-market="${esc(s.market)}">${esc(s.name)}</button>`).join('') : '';
+}
+
+function renderDeep() {
+  const s = D.stats || {};
+  const rows = [
+    ['5日', s.ret5, s.rel5], ['20日', s.ret20, s.rel20], ['60日', s.ret60, s.rel60],
+    ['120日', s.ret120, s.rel120], ['1年', s.ret252, s.rel252], ['年初至今', s.ytd, s.rel_ytd]
+  ];
+  $('#stockPerf').innerHTML = rows.map(([label, v, rel]) =>
+    `<div class="perf-row"><span>${esc(label)}</span><b class="${cls(v)}">${fpct(v)}</b><i class="${cls(rel)}">${rel == null ? '—' : fpct(rel)}</i></div>`).join('');
+  $('#stkIndMeta').textContent = `日线 · 截至 ${D.last_date}`;
+  const bias = m => (s.price != null && m != null && m > 0) ? (s.price / m - 1) * 100 : null;
+  const maCard = n => {
+    const v = s['ma' + n], b = bias(v);
+    return indCard('MA' + n, fnum(v, 2), '', b == null ? '' : `乖离 ${fpct(b, 1)}`);
+  };
+  const rsi = s.rsi14;
+  const rsiState = rsi == null ? '' : rsi >= 70 ? '超买区' : rsi <= 30 ? '超卖区' : '中性区';
+  const rsiCls = rsi == null ? '' : rsi >= 70 ? 'up' : rsi <= 30 ? 'down' : '';
+  const m = s.macd || {}, k = s.kdj || {};
+  const mh = m.hist;
+  $('#stockIndicators').innerHTML = [
+    maCard(5), maCard(10), maCard(20), maCard(60),
+    indCard('RSI14', fnum(rsi, 1), rsiCls, rsiState),
+    indCard('量比', s.vol_ratio == null ? '—' : fnum(s.vol_ratio, 2) + 'x', '', '当日量 / 20日均量'),
+    indCard('MACD', m.dif == null ? '—' : fnum(m.dif, 3), mh == null ? '' : (mh >= 0 ? 'up' : 'down'),
+      `DEA ${fnum(m.dea, 3)} · HIST ${mh == null ? '—' : (mh > 0 ? '+' : '') + fnum(mh, 3)}`),
+    indCard('KDJ', k.k == null ? '—' : fnum(k.k, 1), '', `D ${fnum(k.d, 1)} · J ${fnum(k.j, 1)}`)
+  ].join('');
+}
+
 function renderMeta() {
   const s = D.stats || {};
   $('#lastDate').textContent = D.last_date || '—';
@@ -62,11 +115,14 @@ function renderMeta() {
     statCard('20日涨跌', fpct(s.ret20), cls(s.ret20)),
     statCard('60日涨跌', fpct(s.ret60), cls(s.ret60)),
     statCard('年初至今', fpct(s.ytd), cls(s.ytd)),
-    statCard('52周区间', s.low52 == null ? '—' : `${fnum(s.low52, 2)} – ${fnum(s.high52, 2)}`, '', s.range_pos == null ? '' : `当前位于 ${fnum(s.range_pos, 1)}%`),
-    statCard('20日年化波动', s.vol20_pct == null ? '—' : fnum(s.vol20_pct, 1) + '%', '', 'EWMA 以外的实际波动'),
-    statCard('近1年最大回撤', s.mdd1y_pct == null ? '—' : fnum(s.mdd1y_pct, 1) + '%', 'down', s.first_date ? `区间 ${s.first_date} → ${s.date}` : ''),
+    statCard('52周区间', s.low52 == null ? '—' : `${fnum(s.low52, 2)} – ${fnum(s.high52, 2)}`, '',
+      s.range_pos == null ? '' : `位置 ${fnum(s.range_pos, 1)}% · 距高 ${fpct(s.dist_high, 1)} · 距低 ${fpct(s.dist_low, 1)}`),
+    statCard('20日年化波动', s.vol20_pct == null ? '—' : fnum(s.vol20_pct, 1) + '%', '', `60日 ${s.vol60_pct == null ? '—' : fnum(s.vol60_pct, 1) + '%'} · 对数收益 × √252`),
+    statCard('近1年最大回撤', s.mdd1y_pct == null ? '—' : fnum(s.mdd1y_pct, 1) + '%', 'down',
+      s.mdd1y_peak ? `峰 ${String(s.mdd1y_peak).slice(2)} → 谷 ${String(s.mdd1y_trough).slice(2)}` : ''),
     statCard('20日均量', s.avg_vol20 == null ? '—' : fvol(s.avg_vol20), '', '成交量（股/份）')
   ].join('');
+  renderDeep();
   $('#toCompare').href = '/compare/?code=' + encodeURIComponent(D.code) + '&period=' + encodeURIComponent(state.period);
 }
 
@@ -154,6 +210,7 @@ async function loadStock() {
     D = d;
     $('#stockEmpty').hidden = true; $('#stockContent').hidden = false;
     renderMeta(); drawChart();
+    addRecent(d.code, d.name, d.market);
   } catch (e) {
     if (seq !== SEQ) return;
     $('#stockEmpty').hidden = false; $('#stockEmpty').textContent = '读取失败：' + e.message;
@@ -161,6 +218,7 @@ async function loadStock() {
 }
 
 async function init() {
+  renderRecent();
   try {
     const j = await fetch('api/stocks', { cache: 'no-store' }).then(r => r.json());
     STOCKS = j.stocks || [];
@@ -195,6 +253,7 @@ document.addEventListener('keydown', e => {
   if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); $('#q').focus(); $('#q').select(); }
 });
 $('.stock-samples').addEventListener('click', e => { const b = e.target.closest('button[data-code]'); if (!b) return; const s = STOCKS.find(x => x.code === b.dataset.code); if (s) choose(s); });
+$('#stockRecent').addEventListener('click', e => { const b = e.target.closest('button[data-code]'); if (!b) return; const s = STOCKS.find(x => x.code === b.dataset.code) || { code: b.dataset.code, name: b.dataset.name, market: b.dataset.market }; choose(s); });
 $('#stkPeriods').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b || b.dataset.v === state.period) return; state.period = b.dataset.v; setSeg('#stkPeriods', state.period); if (CUR) { try { history.replaceState(null, '', '?code=' + encodeURIComponent(CUR.code) + '&period=' + state.period); } catch (er) {} loadStock(); } });
 $('#stkRanges').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b || b.dataset.v === state.range) return; state.range = b.dataset.v; setSeg('#stkRanges', state.range); if (D) { renderMeta(); drawChart(); } });
 

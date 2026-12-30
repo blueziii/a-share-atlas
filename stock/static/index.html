@@ -49,6 +49,7 @@
       <button type="button" data-code="sz300750">宁德时代</button>
       <button type="button" data-code="usAAPL">Apple</button>
     </div>
+    <div class="stock-samples stock-recent" id="stockRecent" aria-label="最近查看" hidden></div>
   </section>
 
   <section id="stockContent" class="stock-content" hidden aria-live="polite">
@@ -79,8 +80,32 @@
     </div>
 
     <div class="stock-readout" id="stockReadout">移动鼠标查看每根 K 线</div>
+    <div class="stock-legend" aria-hidden="true">
+      <span><i class="lg-ma20"></i>MA20</span>
+      <span><i class="lg-ma60"></i>MA60</span>
+      <span><i class="lg-vol"></i>成交量</span>
+      <span class="lg-hint">均线按收盘价、含未显示的前序数据计算</span>
+    </div>
     <div class="stock-chart" id="stockChart"></div>
     <div class="stock-stats" id="stockStats"></div>
+    <div class="stock-deep">
+      <section class="deep-card" aria-labelledby="stkPerfTitle">
+        <div class="deep-head">
+          <h3 id="stkPerfTitle">多周期表现</h3>
+          <span>本股 · 相对等权全市场</span>
+        </div>
+        <div class="perf-head" aria-hidden="true"><span>区间</span><span>本股</span><span>相对大盘</span></div>
+        <div id="stockPerf" class="perf-table"></div>
+      </section>
+      <section class="deep-card" aria-labelledby="stkIndTitle">
+        <div class="deep-head">
+          <h3 id="stkIndTitle">技术指标</h3>
+          <span id="stkIndMeta">日线 · 截至 —</span>
+        </div>
+        <div id="stockIndicators" class="ind-grid"></div>
+        <p class="deep-note">MA 为简单移动平均，RSI 为 14 日，MACD(12,26,9)，KDJ(9,3,3)；量比 = 当日量 / 20 日均量。均为日线收盘口径，只作描述。</p>
+      </section>
+    </div>
     <div class="stock-actions">
       <a id="toCompare" class="btn stock-to-compare" href="/compare/">带着这只股票去形态对比 <span aria-hidden="true">→</span></a>
       <span class="stock-note">日线收盘口径 · 历史数据由 A股图鉴日线面板提供 · 只作研究参考</span>
