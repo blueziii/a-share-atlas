@@ -4,9 +4,11 @@ const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 let STOCKS = [], D = null, CUR = null, SEQ = 0, SUG = [], SUG_IDX = -1;
 let WATCH_QUOTES = {};
-const state = { period: 'd', range: '1y' };
+let MA_CACHE = null, VMA_CACHE = null, MACD_CACHE = null, CHART_DRAG = null;
+const state = { period: 'd', range: '1y', view: null };
 const RANGE_BARS = { d: { '1y': 252, '3y': 756 }, w: { '1y': 52, '3y': 156 }, m: { '1y': 12, '3y': 36 } };
-const C = { up: '#ff6b52', down: '#3dd6a3', accent: '#d7f26b', grid: 'rgba(238,233,220,.075)', axis: 'rgba(238,233,220,.46)', muted: '#969b90', text: '#eee9dc', violet: '#c4abff', gold: '#e6c989' };
+const C = { up: '#ff6b52', down: '#3dd6a3', accent: '#d7f26b', grid: 'rgba(238,233,220,.075)', axis: 'rgba(238,233,220,.46)', muted: '#969b90', text: '#eee9dc', violet: '#c4abff', gold: '#e6c989', ma5: '#ffb86b', ma10: '#7dd3fc' };
+const CW = 1280, CPADL = 64, CPADR = 54;
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function fnum(x, nd = 2) { return x == null || !Number.isFinite(Number(x)) ? '—' : Number(x).toFixed(nd); }
@@ -15,6 +17,62 @@ function fvol(v) { if (v == null || !Number.isFinite(Number(v))) return '—'; v
 function cls(v) { return v == null ? '' : (v > 0 ? 'up' : v < 0 ? 'down' : ''); }
 function mkName(m) { return m === 'us' ? 'US' : 'CN'; }
 function dateLabel(d, period) { return period === 'm' ? String(d).slice(0, 7) : String(d).slice(2); }
+
+function _emaArr(vals, span) {
+  const out = new Array(vals.length).fill(null), a = 2 / (span + 1);
+  let prev = null;
+  for (let i = 0; i < vals.length; i++) {
+    const v = vals[i];
+    if (v == null || !Number.isFinite(v)) continue;
+    prev = prev == null ? v : a * v + (1 - a) * prev;
+    out[i] = prev;
+  }
+  return out;
+}
+function _maArr(vals, n) {
+  const out = new Array(vals.length).fill(null);
+  let sum = 0, cnt = 0;
+  for (let i = 0; i < vals.length; i++) {
+    const v = vals[i];
+    if (v != null && Number.isFinite(v)) { sum += v; cnt++; }
+    if (i >= n) {
+      const old = vals[i - n];
+      if (old != null && Number.isFinite(old)) { sum -= old; cnt--; }
+    }
+    if (i >= n - 1 && cnt === n) out[i] = sum / n;
+  }
+  return out;
+}
+function buildIndCaches() {
+  MA_CACHE = {};
+  [5, 10, 20, 60].forEach(n => { MA_CACHE[n] = _maArr(D.c, n); });
+  VMA_CACHE = _maArr(D.v, 5);
+  const e12 = _emaArr(D.c, 12), e26 = _emaArr(D.c, 26);
+  const dif = D.c.map((v, i) => (e12[i] != null && e26[i] != null) ? e12[i] - e26[i] : null);
+  const dea = _emaArr(dif, 9);
+  const hist = dif.map((v, i) => (v != null && dea[i] != null) ? (v - dea[i]) * 2 : null);
+  MACD_CACHE = { dif, dea, hist };
+}
+function baseView() {
+  const cnt = state.range === 'all' ? 0 : (RANGE_BARS[state.period] && RANGE_BARS[state.period][state.range] || 0);
+  return { i0: cnt ? Math.max(D.first, D.last - cnt + 1) : D.first, i1: D.last };
+}
+function zoomChart(factor, frac) {
+  if (!D) return;
+  const total = D.last - D.first + 1;
+  const b = state.view || baseView();
+  const span = Math.min(total, b.i1 - b.i0 + 1);
+  const minBars = Math.min(total, state.period === 'm' ? 6 : 20);
+  const nspan = Math.max(minBars, Math.min(total, Math.round(span * factor)));
+  const f = Math.max(0, Math.min(1, frac == null ? 0.5 : frac));
+  const anchor = b.i0 + f * (span - 1);
+  let i0 = Math.round(anchor - f * (nspan - 1));
+  i0 = Math.max(D.first, Math.min(D.last - nspan + 1, i0));
+  const i1 = i0 + nspan - 1;
+  if (span === nspan && i0 === b.i0 && i1 === b.i1) return;
+  state.view = { i0, i1 };
+  drawChart();
+}
 
 function closeSug() { const b = $('#sug'); if (b) { b.classList.remove('on'); b.innerHTML = ''; } SUG = []; SUG_IDX = -1; $('#q').setAttribute('aria-expanded', 'false'); }
 function renderSug() {
@@ -228,21 +286,53 @@ function renderMeta() {
 
 function drawChart() {
   const box = $('#stockChart'); if (!box || !D) return;
-  const cnt = state.range === 'all' ? 0 : (RANGE_BARS[state.period] && RANGE_BARS[state.period][state.range] || 0);
-  const start = cnt ? Math.max(D.first, D.last - cnt + 1) : D.first;
-  const idx = []; for (let i = start; i <= D.last; i++) if (D.c[i] != null && D.o[i] != null) idx.push(i);
+  if (!MA_CACHE) buildIndCaches();
+  const bnds = state.view || baseView();
+  const start = Math.max(D.first, Math.min(bnds.i0, D.last));
+  const end = Math.max(start, Math.min(bnds.i1, D.last));
+  const idx = []; for (let i = start; i <= end; i++) if (D.c[i] != null && D.o[i] != null) idx.push(i);
   if (!idx.length) { box.innerHTML = '<div class="stock-empty">没有可画的 K 线</div>'; return; }
-  const W = 1280, HH = 430, pad = { l: 64, r: 24, t: 22, b: 30 }, VH = 62, gap = 12;
-  const bottom = HH - pad.b - VH, vtop = bottom + gap, vbottom = HH - pad.b;
+  const dateEl = $('#stkDate');
+  if (dateEl) dateEl.textContent = state.view
+    ? `${D.dates[idx[0]]} → ${D.dates[idx[idx.length - 1]]} · ${idx.length} ${D.unit}`
+    : (state.range === 'all' ? `${D.dates[D.first]} → ${D.dates[D.last]}` : `${D.period_cn} · 最近${state.range === '1y' ? '1' : '3'}年`);
+  const resetBtn = $('#stkReset'); if (resetBtn) resetBtn.hidden = !state.view;
+
+  const W = CW, HH = 552, pad = { l: CPADL, r: CPADR, t: 22, b: 26 };
+  const VH = 58, MH = 76, gap = 10;
+  const mBottom = HH - pad.b, mTop = mBottom - MH;
+  const vBottom = mTop - gap, vTop = vBottom - VH;
+  const priceBottom = vTop - gap;
   let lo = Infinity, hi = -Infinity, vmax = 1;
   idx.forEach(i => { lo = Math.min(lo, D.l[i]); hi = Math.max(hi, D.h[i]); vmax = Math.max(vmax, D.v[i] || 0); });
+  [5, 10, 20, 60].forEach(n => {
+    const arr = MA_CACHE[n];
+    idx.forEach(i => {
+      const v = arr[i];
+      if (v != null && Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    });
+  });
+  idx.forEach(i => {
+    const v = VMA_CACHE && VMA_CACHE[i];
+    if (v != null && Number.isFinite(v)) vmax = Math.max(vmax, v);
+  });
   const padv = (hi - lo) * 0.06 || 1; lo -= padv; hi += padv;
-  const Y = v => pad.t + (1 - (v - lo) / (hi - lo)) * (bottom - pad.t);
-  const vY = v => vbottom - (v / vmax) * VH;
+  const Y = v => pad.t + (1 - (v - lo) / (hi - lo)) * (priceBottom - pad.t);
+  const vY = v => vBottom - (v / vmax) * VH;
+  let mmax = 0;
+  idx.forEach(i => {
+    ['dif', 'dea', 'hist'].forEach(k => {
+      const v = MACD_CACHE[k][i];
+      if (v != null && Number.isFinite(v)) mmax = Math.max(mmax, Math.abs(v));
+    });
+  });
+  if (!mmax) mmax = 1;
+  const mZero = (mTop + mBottom) / 2, mScale = MH / 2 - 8;
+  const mY = v => mZero - (v / mmax) * mScale;
   const step = (W - pad.l - pad.r) / idx.length;
   const X = k => pad.l + (k + 0.5) * step;
   const bw = Math.max(1, step * 0.62);
-  let s = `<svg viewBox="0 0 ${W} ${HH}" role="img" aria-label="${esc(D.name)} ${esc(D.period_cn)} K 线">`;
+  let s = `<svg viewBox="0 0 ${W} ${HH}" role="img" aria-label="${esc(D.name)} ${esc(D.period_cn)} K 线，支持滚轮缩放与拖动平移">`;
   for (let g = 0; g <= 4; g++) {
     const v = lo + (hi - lo) * g / 4, yy = Y(v);
     s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${yy}" y2="${yy}" stroke="${C.grid}"/><text x="${pad.l - 7}" y="${yy + 4}" text-anchor="end" font-size="10.5" fill="${C.axis}">${fnum(v, 2)}</text>`;
@@ -251,30 +341,35 @@ function drawChart() {
   const ticks = Array.from(new Set([0, Math.floor((idx.length - 1) / 4), Math.floor((idx.length - 1) / 2), Math.floor(3 * (idx.length - 1) / 4), idx.length - 1]));
   ticks.forEach((k, ti) => {
     const i = idx[k], x = X(k), an = ti === 0 ? 'start' : ti === ticks.length - 1 ? 'end' : 'middle';
-    s += `<line x1="${x}" x2="${x}" y1="${pad.t}" y2="${vbottom}" stroke="rgba(238,233,220,.035)"/><text x="${x}" y="${HH - 6}" font-size="10.5" fill="${C.axis}" text-anchor="${an}">${esc(dateLabel(D.dates[i], state.period))}</text>`;
+    s += `<line x1="${x}" x2="${x}" y1="${pad.t}" y2="${mBottom}" stroke="rgba(238,233,220,.035)"/><text x="${x}" y="${HH - 7}" font-size="10.5" fill="${C.axis}" text-anchor="${an}">${esc(dateLabel(D.dates[i], state.period))}</text>`;
   });
-  // 成交量
+  // 成交量 pane
+  s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${vTop}" y2="${vTop}" stroke="rgba(238,233,220,.07)"/>`;
+  s += `<text x="${pad.l + 2}" y="${vTop + 11}" font-size="9.5" fill="${C.axis}" opacity=".8">成交量</text>`;
   for (let k = 0; k < idx.length; k++) {
-    const i = idx[k], up = D.c[i] >= D.o[i], h = Math.max(1, vbottom - vY(D.v[i] || 0));
+    const i = idx[k], up = D.c[i] >= D.o[i], h = Math.max(1, vBottom - vY(D.v[i] || 0));
     s += `<rect x="${X(k) - bw / 2}" y="${vY(D.v[i] || 0)}" width="${bw}" height="${h}" fill="${up ? C.up : C.down}" opacity=".22"/>`;
   }
-  // 均线
-  const ma = (n) => {
-    let out = '', on = false;
+  // 量均5
+  {
+    let d = '', on = false;
     for (let k = 0; k < idx.length; k++) {
-      const i = idx[k];
-      if (i < n - 1) continue;
-      let sum = 0, ct = 0;
-      for (let j = i - n + 1; j <= i; j++) if (D.c[j] != null) { sum += D.c[j]; ct++; }
-      if (ct < n) continue;
-      const yy = Y(sum / n);
-      out += (on ? ' L ' : 'M ') + X(k).toFixed(1) + ' ' + yy.toFixed(1); on = true;
+      const v = VMA_CACHE[idx[k]];
+      if (v == null || !Number.isFinite(v)) { on = false; continue; }
+      d += (on ? ' L ' : 'M ') + X(k).toFixed(1) + ' ' + vY(v).toFixed(1); on = true;
     }
-    return out;
-  };
-  const d20 = ma(20), d60 = ma(60);
-  if (d20) s += `<path d="${d20}" fill="none" stroke="${C.accent}" stroke-width="1.2" opacity=".7"/>`;
-  if (d60) s += `<path d="${d60}" fill="none" stroke="${C.gold}" stroke-width="1.1" opacity=".55"/>`;
+    if (d) s += `<path d="${d}" fill="none" stroke="rgba(238,233,220,.48)" stroke-width="1" opacity=".8"/>`;
+  }
+  // 均线 MA5 / MA10 / MA20 / MA60
+  [[5, C.ma5, .72, 1.05], [10, C.ma10, .68, 1.0], [20, C.accent, .8, 1.2], [60, C.gold, .6, 1.1]].forEach(([n, col, op, sw]) => {
+    const arr = MA_CACHE[n]; let d = '', on = false;
+    for (let k = 0; k < idx.length; k++) {
+      const v = arr[idx[k]];
+      if (v == null || !Number.isFinite(v)) { on = false; continue; }
+      d += (on ? ' L ' : 'M ') + X(k).toFixed(1) + ' ' + Y(v).toFixed(1); on = true;
+    }
+    if (d) s += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${sw}" opacity="${op}"/>`;
+  });
   // K 线
   for (let k = 0; k < idx.length; k++) {
     const i = idx[k], up = D.c[i] >= D.o[i], col = up ? C.up : C.down, x = X(k);
@@ -282,21 +377,83 @@ function drawChart() {
     const yt = Y(Math.max(D.o[i], D.c[i])), yb = Y(Math.min(D.o[i], D.c[i]));
     s += `<rect x="${x - bw / 2}" y="${yt}" width="${bw}" height="${Math.max(0.8, yb - yt)}" fill="${col}"/>`;
   }
-  s += `<line id="stockCross" x1="0" x2="0" y1="${pad.t}" y2="${vbottom}" stroke="${C.accent}" stroke-dasharray="3 3" opacity=".65" style="display:none"/>`;
-  s += `<rect id="stockHit" x="${pad.l}" y="${pad.t}" width="${W - pad.l - pad.r}" height="${vbottom - pad.t}" fill="transparent" style="cursor:crosshair"/>`;
+  // MACD pane
+  s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${mTop}" y2="${mTop}" stroke="rgba(238,233,220,.07)"/>`;
+  s += `<text x="${pad.l + 2}" y="${mTop + 12}" font-size="9.5" fill="${C.axis}" opacity=".8">MACD (12,26,9)</text>`;
+  s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${mZero}" y2="${mZero}" stroke="rgba(238,233,220,.16)" stroke-dasharray="2 3"/>`;
+  s += `<text x="${pad.l - 7}" y="${mTop + 10}" text-anchor="end" font-size="9.5" fill="${C.axis}">+${fnum(mmax, 2)}</text>`;
+  s += `<text x="${pad.l - 7}" y="${mZero + 3}" text-anchor="end" font-size="9.5" fill="${C.axis}">0</text>`;
+  s += `<text x="${pad.l - 7}" y="${mBottom - 2}" text-anchor="end" font-size="9.5" fill="${C.axis}">-${fnum(mmax, 2)}</text>`;
+  for (let k = 0; k < idx.length; k++) {
+    const v = MACD_CACHE.hist[idx[k]]; if (v == null || !Number.isFinite(v)) continue;
+    const y0 = mZero, y1 = mY(v), x = X(k);
+    s += `<rect x="${(x - bw * 0.35).toFixed(1)}" y="${Math.min(y0, y1).toFixed(1)}" width="${Math.max(1, bw * 0.7).toFixed(1)}" height="${Math.max(1, Math.abs(y1 - y0)).toFixed(1)}" fill="${v >= 0 ? C.up : C.down}" opacity=".38"/>`;
+  }
+  [[MACD_CACHE.dif, C.accent, .9], [MACD_CACHE.dea, C.gold, .75]].forEach(([arr, col, op]) => {
+    let d = '', on = false;
+    for (let k = 0; k < idx.length; k++) {
+      const v = arr[idx[k]]; if (v == null || !Number.isFinite(v)) { on = false; continue; }
+      d += (on ? ' L ' : 'M ') + X(k).toFixed(1) + ' ' + mY(v).toFixed(1); on = true;
+    }
+    if (d) s += `<path d="${d}" fill="none" stroke="${col}" stroke-width="1" opacity="${op}"/>`;
+  });
+  // 十字线 + 右侧价格标签
+  s += `<g id="stockCross" style="display:none" pointer-events="none">`
+    + `<line id="stockCrossV" x1="0" x2="0" y1="${pad.t}" y2="${mBottom}" stroke="${C.accent}" stroke-dasharray="3 3" opacity=".62"/>`
+    + `<line id="stockCrossH" x1="${pad.l}" x2="${W - pad.r}" y1="0" y2="0" stroke="${C.accent}" stroke-dasharray="3 3" opacity=".42"/>`
+    + `<circle id="stockDot" cx="0" cy="0" r="3.2" fill="${C.accent}" opacity=".92"/>`
+    + `<rect id="stockCrossBg" x="${W - pad.r + 3}" y="0" width="48" height="18" rx="2" fill="#26302b" stroke="rgba(215,242,107,.55)"/>`
+    + `<text id="stockCrossTag" x="${W - pad.r + 7}" y="0" font-size="10.5" fill="${C.accent}"></text>`
+    + `</g>`;
+  s += `<rect id="stockHit" x="${pad.l}" y="${pad.t}" width="${W - pad.l - pad.r}" height="${mBottom - pad.t}" fill="transparent" style="cursor:crosshair"/>`;
   s += '</svg>';
   box.innerHTML = s;
   const svg = box.querySelector('svg'), cross = box.querySelector('#stockCross'), read = $('#stockReadout');
-  const hint = '移动鼠标查看每根 K 线';
+  const vline = box.querySelector('#stockCrossV'), hline = box.querySelector('#stockCrossH');
+  const dot = box.querySelector('#stockDot'), bg = box.querySelector('#stockCrossBg'), tag = box.querySelector('#stockCrossTag');
+  const hint = '移动鼠标查看 · 滚轮缩放 · 拖动平移 · 双击复位';
   if (read) read.textContent = hint;
-  svg.addEventListener('mousemove', ev => {
-    const r = svg.getBoundingClientRect(); const x = (ev.clientX - r.left) / r.width * W;
+  const hideCross = () => { cross.style.display = 'none'; };
+  svg.addEventListener('pointermove', ev => {
+    if (CHART_DRAG) return;
+    const r = svg.getBoundingClientRect();
+    const x = (ev.clientX - r.left) / r.width * W;
+    const y = (ev.clientY - r.top) / r.height * HH;
     let k = Math.floor((x - pad.l) / step); k = Math.max(0, Math.min(idx.length - 1, k)); const i = idx[k];
-    const xx = X(k).toFixed(1); cross.setAttribute('x1', xx); cross.setAttribute('x2', xx); cross.style.display = '';
+    cross.style.display = '';
+    const xx = X(k).toFixed(1); vline.setAttribute('x1', xx); vline.setAttribute('x2', xx);
+    const inPrice = y >= pad.t && y <= priceBottom;
+    if (inPrice) {
+      const yy = y.toFixed(1);
+      hline.style.display = ''; bg.style.display = ''; tag.style.display = '';
+      hline.setAttribute('y1', yy); hline.setAttribute('y2', yy);
+      const pv = lo + (priceBottom - y) / (priceBottom - pad.t) * (hi - lo);
+      bg.setAttribute('y', (y - 9).toFixed(1)); tag.setAttribute('y', (y + 3.2).toFixed(1));
+      tag.textContent = fnum(pv, 2);
+    } else { hline.style.display = 'none'; bg.style.display = 'none'; tag.style.display = 'none'; }
+    const cy = Y(D.c[i]);
+    if (Number.isFinite(cy)) { dot.style.display = ''; dot.setAttribute('cx', xx); dot.setAttribute('cy', cy.toFixed(1)); }
+    else dot.style.display = 'none';
+    const prev = i > 0 && D.c[i - 1] != null && D.c[i - 1] > 0 ? (D.c[i] / D.c[i - 1] - 1) * 100 : null;
     const ch = D.c[i] / D.o[i] - 1;
-    read.innerHTML = `<b class="shr-date">${esc(D.dates[i])}</b><span>开 <b>${fnum(D.o[i], 2)}</b></span><span>高 <b>${fnum(D.h[i], 2)}</b></span><span>低 <b>${fnum(D.l[i], 2)}</b></span><span>收 <b class="shr-val ${cls(ch)}">${fnum(D.c[i], 2)}</b></span><span>量 <b>${fvol(D.v[i])}</b></span>`;
+    read.innerHTML = `<b class="shr-date">${esc(D.dates[i])}</b><span>开 <b>${fnum(D.o[i], 2)}</b></span><span>高 <b>${fnum(D.h[i], 2)}</b></span><span>低 <b>${fnum(D.l[i], 2)}</b></span><span>收 <b class="shr-val ${cls(ch)}">${fnum(D.c[i], 2)}</b></span><span>涨跌 <b class="${cls(prev)}">${fpct(prev)}</b></span><span>量 <b>${fvol(D.v[i])}</b></span>`;
   });
-  svg.addEventListener('mouseleave', () => { cross.style.display = 'none'; if (read) read.textContent = hint; });
+  svg.addEventListener('pointerleave', () => { if (!CHART_DRAG) { hideCross(); if (read) read.textContent = hint; } });
+  svg.addEventListener('dblclick', () => { state.view = null; drawChart(); });
+  svg.addEventListener('wheel', ev => {
+    ev.preventDefault();
+    const r = svg.getBoundingClientRect();
+    const x = (ev.clientX - r.left) / r.width * W;
+    const f = Math.max(0, Math.min(1, (x - pad.l) / (W - pad.l - pad.r)));
+    zoomChart(ev.deltaY > 0 ? 1.25 : 0.8, f);
+  }, { passive: false });
+  svg.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0 || ev.pointerType === 'touch') return;
+    const cur = state.view || baseView();
+    CHART_DRAG = { x: ev.clientX, i0: cur.i0, i1: cur.i1, pxWidth: svg.getBoundingClientRect().width * (W - pad.l - pad.r) / W };
+    hideCross();
+    document.body.classList.add('is-chart-drag');
+  });
 }
 
 async function loadStock() {
@@ -308,6 +465,7 @@ async function loadStock() {
     if (seq !== SEQ) return;
     if (!d || d.error || d.ok === false) throw new Error((d && d.error) || '没有数据');
     D = d;
+    state.view = null; MA_CACHE = null; VMA_CACHE = null; MACD_CACHE = null;
     $('#stockEmpty').hidden = true; $('#stockContent').hidden = false;
     renderMeta(); drawChart();
     addRecent(d.code, d.name, d.market);
@@ -366,7 +524,43 @@ $('#stockWatch').addEventListener('click', e => {
   const s = STOCKS.find(x => x.code === pick.dataset.pick) || readWatch().find(x => x.code === pick.dataset.pick);
   if (s) choose({ code: s.code, name: s.name, market: s.market });
 });
-$('#stkPeriods').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b || b.dataset.v === state.period) return; state.period = b.dataset.v; setSeg('#stkPeriods', state.period); if (CUR) { try { history.replaceState(null, '', '?code=' + encodeURIComponent(CUR.code) + '&period=' + state.period); } catch (er) {} loadStock(); } });
-$('#stkRanges').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b || b.dataset.v === state.range) return; state.range = b.dataset.v; setSeg('#stkRanges', state.range); if (D) { renderMeta(); drawChart(); } });
+$('#stkPeriods').addEventListener('click', e => {
+  const b = e.target.closest('button[data-v]'); if (!b || b.dataset.v === state.period) return;
+  state.period = b.dataset.v; state.view = null; setSeg('#stkPeriods', state.period);
+  if (CUR) {
+    try { history.replaceState(null, '', '?code=' + encodeURIComponent(CUR.code) + '&period=' + state.period); } catch (er) {}
+    loadStock();
+  }
+});
+$('#stkRanges').addEventListener('click', e => {
+  const b = e.target.closest('button[data-v]'); if (!b) return;
+  if (b.dataset.v === state.range && !state.view) return;
+  state.range = b.dataset.v; state.view = null; setSeg('#stkRanges', state.range);
+  if (D) { renderMeta(); drawChart(); }
+});
+$('#stkZoomIn').addEventListener('click', () => zoomChart(0.8, 0.5));
+$('#stkZoomOut').addEventListener('click', () => zoomChart(1.25, 0.5));
+$('#stkReset').addEventListener('click', () => { state.view = null; drawChart(); });
+
+window.addEventListener('pointermove', ev => {
+  if (!CHART_DRAG || !D) return;
+  const dg = CHART_DRAG;
+  const span = dg.i1 - dg.i0 + 1;
+  const shift = Math.round(-(ev.clientX - dg.x) / Math.max(1, dg.pxWidth) * span);
+  const i0 = Math.max(D.first, Math.min(D.last - span + 1, dg.i0 + shift));
+  const i1 = i0 + span - 1;
+  if (!state.view && shift === 0) return;
+  if (state.view && state.view.i0 === i0 && state.view.i1 === i1) return;
+  state.view = { i0, i1 };
+  drawChart();
+});
+function endChartDrag() {
+  if (!CHART_DRAG) return;
+  CHART_DRAG = null;
+  document.body.classList.remove('is-chart-drag');
+  const cross = document.querySelector('#stockCross'); if (cross) cross.style.display = 'none';
+}
+window.addEventListener('pointerup', endChartDrag);
+window.addEventListener('pointercancel', endChartDrag);
 
 init();

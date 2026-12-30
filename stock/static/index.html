@@ -81,15 +81,23 @@
         <button type="button" data-v="3y" aria-pressed="false">3年</button>
         <button type="button" data-v="all" aria-pressed="false">全部</button>
       </div>
+      <div class="chart-tools" role="group" aria-label="图表缩放">
+        <button type="button" id="stkZoomOut" title="缩小时间轴" aria-label="缩小时间轴">−</button>
+        <button type="button" id="stkZoomIn" title="放大时间轴" aria-label="放大时间轴">＋</button>
+        <button type="button" id="stkReset" title="恢复当前区间" hidden>复位</button>
+      </div>
       <span class="stock-date" id="stkDate">—</span>
     </div>
 
     <div class="stock-readout" id="stockReadout">移动鼠标查看每根 K 线</div>
     <div class="stock-legend" aria-hidden="true">
+      <span><i class="lg-ma5"></i>MA5</span>
+      <span><i class="lg-ma10"></i>MA10</span>
       <span><i class="lg-ma20"></i>MA20</span>
       <span><i class="lg-ma60"></i>MA60</span>
       <span><i class="lg-vol"></i>成交量</span>
-      <span class="lg-hint">均线按收盘价、含未显示的前序数据计算</span>
+      <span><i class="lg-vma"></i>量均5</span>
+      <span class="lg-hint">滚轮缩放 · 拖动平移 · 双击复位</span>
     </div>
     <div class="stock-chart" id="stockChart"></div>
     <div class="stock-stats" id="stockStats"></div>
