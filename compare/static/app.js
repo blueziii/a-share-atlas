@@ -335,7 +335,12 @@ async function loadOverview() {
     const d = await jget('/api/overview?period=' + PERIOD + '&code=' + encodeURIComponent(CUR.code));
     if (seq !== SEQ) return;
     OV = d;
-    $('#cur').innerHTML = `<b>${esc(d.name)}</b><span>${esc(plainCode(d.code))}</span><i>${esc(d.dates[0])} → ${esc(d.dates[d.T - 1])}</i>`;
+    let first = 0, last = d.T - 1;
+    while (first <= last && d.c[first] == null) first++;
+    while (last >= first && d.c[last] == null) last--;
+    if (first > last) { first = 0; last = d.T - 1; }   // 整段都空（异常）时退回全轴
+    OV.first = first; OV.last = last;
+    $('#cur').innerHTML = `<b>${esc(d.name)}</b><span>${esc(plainCode(d.code))}</span><i>${esc(d.dates[first])} → ${esc(d.dates[last])}</i>`;
     let H0 = d.defaultH;
     const qh = URLQ.get('H') || (LS && LS.H);
     if (APPLY_URL && qh && d.horizons.indexOf(+qh) >= 0) H0 = +qh;
@@ -344,18 +349,19 @@ async function loadOverview() {
     $('#hsel').innerHTML = d.horizons
       .map(h => `<option value="${h}"${h === H0 ? ' selected' : ''}>${h} ${esc(d.unit)}</option>`).join('');
     H = H0;
-    const L = Math.min(d.defaultL, d.T);
-    SEL = { i0: d.T - L, i1: d.T - 1 };
+    const avail = last - first + 1;
+    const L = Math.min(d.defaultL, avail);
+    SEL = { i0: last - L + 1, i1: last };
     if (APPLY_URL) {
       const a = Number(URLQ.get('i0')), b = Number(URLQ.get('i1'));
-      if (Number.isInteger(a) && Number.isInteger(b) && a >= 0 && b < d.T && b - a + 1 >= 5) {
+      if (Number.isInteger(a) && Number.isInteger(b) && a >= first && b <= last && b - a + 1 >= 5) {
         SEL = { i0: a, i1: b };
       }
     }
     if (PENDING_SEL) {
       const a = Number(PENDING_SEL.i0), b = Number(PENDING_SEL.i1);
       PENDING_SEL = null;
-      if (Number.isInteger(a) && Number.isInteger(b) && a >= 0 && b < d.T && b - a + 1 >= 5) SEL = { i0: a, i1: b };
+      if (Number.isInteger(a) && Number.isInteger(b) && a >= first && b <= last && b - a + 1 >= 5) SEL = { i0: a, i1: b };
     }
     APPLY_URL = false;
     renderQuickLens(d);
@@ -371,11 +377,12 @@ async function loadOverview() {
 function renderQuickLens(d) {
   const box = $('#quickLens');
   if (!box) return;
+  const avail = OV && OV.first != null ? OV.last - OV.first + 1 : d.T;
   const lens = Array.from(new Set([
     Math.max(5, Math.round(d.defaultL / 4)),
     Math.round(d.defaultL / 2),
     d.defaultL
-  ])).filter(n => n <= d.T).sort((a, b) => a - b);
+  ])).filter(n => n <= avail).sort((a, b) => a - b);
   box.innerHTML = '<span class="tool-label">快捷窗口</span>' + lens.map(n =>
     `<button type="button" class="pill-btn" data-len="${n}" title="选中最近 ${n} ${esc(d.unit)}">${n} ${esc(d.unit)}</button>`).join('');
 }
@@ -384,12 +391,15 @@ function renderQuickLens(d) {
 function drawPicker() {
   const box = $('#picker');
   if (!box || !OV) return;
-  const T = OV.T, w = 1280, h = 342, pad = { l: 64, r: 22, t: 20, b: 32 };
+  const w = 1280, h = 342, pad = { l: 64, r: 22, t: 20, b: 32 };
+  const first = OV.first != null ? OV.first : 0;
+  const last = OV.last != null ? OV.last : OV.T - 1;
+  const T = last - first + 1;
   if (!T) { box.innerHTML = '<div class="idle">这个周期没有可画的 K 线</div>'; return; }
   const step = (w - pad.l - pad.r) / T;
-  const X = i => pad.l + (i + 0.5) * step;
+  const X = i => pad.l + (i - first + 0.5) * step;
   let ys = [];
-  for (let i = 0; i < T; i++) if (OV.h[i] != null && OV.l[i] != null) ys.push(OV.h[i], OV.l[i]);
+  for (let i = first; i <= last; i++) if (OV.h[i] != null && OV.l[i] != null) ys.push(OV.h[i], OV.l[i]);
   if (!ys.length) { box.innerHTML = '<div class="idle">这个周期没有可画的 K 线</div>'; return; }
   const y0 = Math.min(...ys), y1 = Math.max(...ys), pd = (y1 - y0) * .05 || 1;
   const ylo = Math.max(0, y0 - pd), yhi = y1 + pd;
@@ -408,7 +418,7 @@ function drawPicker() {
     s += `<line x1="${pad.l}" x2="${w - pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${gridCol}"/>`
       + `<text x="${pad.l - 7}" y="${Y(v) + 3.5}" font-size="11" fill="${axisCol}" text-anchor="end" font-family="Bahnschrift, sans-serif">${fmtAxis(v)}</text>`;
   }
-  const xTicks = Array.from(new Set([0, Math.floor((T - 1) / 4), Math.floor((T - 1) / 2), Math.floor(3 * (T - 1) / 4), T - 1]));
+  const xTicks = Array.from(new Set([0, Math.floor((T - 1) / 4), Math.floor((T - 1) / 2), Math.floor(3 * (T - 1) / 4), T - 1])).map(k => first + k);
   xTicks.forEach((i, idx) => {
     const an = idx === 0 ? 'start' : (idx === xTicks.length - 1 ? 'end' : 'middle');
     s += `<line x1="${X(i)}" x2="${X(i)}" y1="${pad.t}" y2="${h - pad.b}" stroke="rgba(238,233,220,.035)"/>`
@@ -416,7 +426,7 @@ function drawPicker() {
   });
 
   const bw = Math.max(0.6, step * .64);
-  for (let i = 0; i < T; i++) {
+  for (let i = first; i <= last; i++) {
     if (OV.c[i] == null || OV.o[i] == null) continue;
     const up = OV.c[i] >= OV.o[i], col = up ? COL.up : COL.down, x = X(i);
     s += `<line x1="${x}" x2="${x}" y1="${Y(OV.h[i])}" y2="${Y(OV.l[i])}" stroke="${col}" stroke-width="${Math.max(0.6, step * 0.13)}"/>`;
@@ -438,7 +448,7 @@ function drawPicker() {
   requestAnimationFrame(() => {
     if (box.scrollWidth > box.clientWidth + 2) box.scrollLeft = box.scrollWidth - box.clientWidth;
   });
-  PICKER_GEOM = { step: step, pad: pad, w: w, h: h, Y: Y, hit: document.getElementById('hit') };
+  PICKER_GEOM = { step: step, pad: pad, w: w, h: h, Y: Y, hit: document.getElementById('hit'), first: first, last: last };
   const hit = document.getElementById('hit');
   if (hit) {
     hit.addEventListener('pointerdown', e => {
@@ -470,8 +480,8 @@ function idxAt(clientX) {
   const r = svg.getBoundingClientRect();
   if (!r.width) return 0;
   const x = (clientX - r.left) / r.width * PICKER_GEOM.w;
-  const i = Math.round((x - PICKER_GEOM.pad.l) / PICKER_GEOM.step - 0.5);
-  return Math.max(0, Math.min(OV.T - 1, i));
+  const i = Math.round((x - PICKER_GEOM.pad.l) / PICKER_GEOM.step - 0.5) + PICKER_GEOM.first;
+  return Math.max(PICKER_GEOM.first, Math.min(PICKER_GEOM.last, i));
 }
 
 function showPickerHover(i) {
@@ -479,7 +489,7 @@ function showPickerHover(i) {
   const g = PICKER_GEOM;
   const guide = document.getElementById('pickGuide');
   if (!guide) return;
-  const x = g.pad.l + (i + 0.5) * g.step;
+  const x = g.pad.l + (i - g.first + 0.5) * g.step;
   const y = g.Y(OV.c[i]);
   const gl = document.getElementById('pickGline'), gd = document.getElementById('pickGdot');
   if (gl) { gl.setAttribute('x1', x); gl.setAttribute('x2', x); }
@@ -503,7 +513,7 @@ function hidePickerHover() {
 function paintSel() {
   const g = PICKER_GEOM;
   if (!g) return;
-  const X = i => g.pad.l + (i + 0.5) * g.step;
+  const X = i => g.pad.l + (i - g.first + 0.5) * g.step;
   const xa = X(SEL.i0) - g.step / 2, xb = X(SEL.i1) + g.step / 2;
   const rx = document.getElementById('selrect');
   if (rx) { rx.setAttribute('x', xa); rx.setAttribute('width', Math.max(1, xb - xa)); }
@@ -520,11 +530,11 @@ function updateSelInfo() {
   const el = $('#selInfo');
   if (el) el.innerHTML = `已选 <b>${n}</b> ${esc(OV.unit)}：<b>${esc(a)} → ${esc(b)}</b><em>· 在图上左右拖动改选</em>`;
   $$('#quickLens .pill-btn').forEach(btn => {
-    btn.classList.toggle('on', Number(btn.dataset.len) === n && SEL.i1 === OV.T - 1);
+    btn.classList.toggle('on', Number(btn.dataset.len) === n && SEL.i1 === OV.last);
   });
   const prev = $('#selPrev'), next = $('#selNext');
-  if (prev) prev.disabled = SEL.i0 <= 0;
-  if (next) next.disabled = SEL.i1 >= OV.T - 1;
+  if (prev) prev.disabled = SEL.i0 <= OV.first;
+  if (next) next.disabled = SEL.i1 >= OV.last;
 }
 
 /* 全局拖动（鼠标 / 触屏） */
@@ -1388,20 +1398,20 @@ $('#hsel').addEventListener('change', () => {
 $('#quickLens').addEventListener('click', e => {
   const b = e.target.closest('button[data-len]');
   if (!b || !OV) return;
-  const n = Math.min(Number(b.dataset.len), OV.T);
-  SEL = { i0: OV.T - n, i1: OV.T - 1 };
+  const n = Math.min(Number(b.dataset.len), OV.last - OV.first + 1);
+  SEL = { i0: OV.last - n + 1, i1: OV.last };
   drawPicker();
   updateSelInfo();
   runAnalysis();
 });
 $('#selPrev').addEventListener('click', () => {
-  if (!OV || SEL.i0 <= 0) return;
+  if (!OV || SEL.i0 <= OV.first) return;
   SEL.i0 -= 1; SEL.i1 -= 1;
   paintSel();
   runAnalysis();
 });
 $('#selNext').addEventListener('click', () => {
-  if (!OV || SEL.i1 >= OV.T - 1) return;
+  if (!OV || SEL.i1 >= OV.last) return;
   SEL.i0 += 1; SEL.i1 += 1;
   paintSel();
   runAnalysis();
