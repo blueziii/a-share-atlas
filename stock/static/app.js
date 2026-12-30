@@ -3,6 +3,7 @@
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 let STOCKS = [], D = null, CUR = null, SEQ = 0, SUG = [], SUG_IDX = -1;
+let WATCH_QUOTES = {};
 const state = { period: 'd', range: '1y' };
 const RANGE_BARS = { d: { '1y': 252, '3y': 756 }, w: { '1y': 52, '3y': 156 }, m: { '1y': 12, '3y': 36 } };
 const C = { up: '#ff6b52', down: '#3dd6a3', accent: '#d7f26b', grid: 'rgba(238,233,220,.075)', axis: 'rgba(238,233,220,.46)', muted: '#969b90', text: '#eee9dc', violet: '#c4abff', gold: '#e6c989' };
@@ -70,6 +71,97 @@ function renderRecent() {
     `<button type="button" data-code="${esc(s.code)}" data-name="${esc(s.name)}" data-market="${esc(s.market)}">${esc(s.name)}</button>`).join('') : '';
 }
 
+const WATCH_KEY = 'atlas_stock_watch_v1';
+function readWatch() {
+  try { const a = JSON.parse(localStorage.getItem(WATCH_KEY) || '[]'); return Array.isArray(a) ? a.filter(x => x && x.code) : []; } catch (e) { return []; }
+}
+function writeWatch(list) {
+  try { localStorage.setItem(WATCH_KEY, JSON.stringify(list.slice(0, 80))); } catch (e) {}
+  renderWatch(); updateWatchBtn();
+}
+function isWatched(code) { return readWatch().some(x => x.code === code); }
+function quoteOfD() {
+  const s = (D && D.stats) || {};
+  return { code: D.code, name: D.name, market: D.market, price: s.price, chg_pct: s.chg_pct, ret20: s.ret20, date: D.last_date };
+}
+function updateWatchBtn() {
+  const b = $('#watchBtn'); if (!b) return;
+  if (!D) { b.hidden = true; return; }
+  b.hidden = false;
+  const on = isWatched(D.code);
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  b.textContent = on ? '★ 已自选' : '☆ 加自选';
+  b.title = on ? '从自选移除' : '加入自选';
+}
+function renderWatch() {
+  const box = $('#stockWatch'), cnt = $('#watchCount'); if (!box) return;
+  const list = readWatch();
+  if (cnt) cnt.textContent = list.length + ' 只';
+  if (!list.length) {
+    box.innerHTML = '<div class="watch-empty">还没有自选。打开一只股票，点名称旁的「☆ 加自选」。</div>';
+    return;
+  }
+  box.innerHTML = list.map(x => {
+    const q = WATCH_QUOTES[x.code] || {};
+    const price = q.price != null ? q.price : x.price;
+    const chg = q.chg_pct != null ? q.chg_pct : x.chg_pct;
+    const ret20 = q.ret20 != null ? q.ret20 : x.ret20;
+    const name = q.name || x.name;
+    return `<div class="watch-item${D && D.code === x.code ? ' on' : ''}" data-code="${esc(x.code)}">
+      <button type="button" class="watch-main" data-pick="${esc(x.code)}" title="查看 ${esc(name)}">
+        <span class="watch-name">${esc(name)}<em>${esc(mkName(x.market))} · ${esc(String(x.code).replace(/^us/i, ''))}</em></span>
+        <span class="watch-quote"><b>${fnum(price, 2)}</b><i class="${cls(chg)}">${fpct(chg)}</i><small>20日 <span class="${cls(ret20)}">${fpct(ret20)}</span></small></span>
+      </button>
+      <button type="button" class="watch-del" data-del="${esc(x.code)}" aria-label="移除 ${esc(name)}" title="移除自选">×</button>
+    </div>`;
+  }).join('');
+}
+async function refreshWatchQuotes() {
+  const list = readWatch(); if (!list.length) return;
+  try {
+    const j = await fetch('api/quotes?codes=' + encodeURIComponent(list.map(x => x.code).join(',')), { cache: 'no-store' }).then(r => r.json());
+    if (!j || !j.ok) return;
+    const map = {};
+    (j.quotes || []).forEach(q => { map[q.code] = q; });
+    WATCH_QUOTES = map;
+    let changed = false;
+    const next = readWatch().map(x => {
+      const q = map[x.code]; if (!q) return x;
+      changed = true;
+      return Object.assign({}, x, { name: q.name || x.name, price: q.price, chg_pct: q.chg_pct, ret20: q.ret20, date: q.date });
+    });
+    if (changed) { try { localStorage.setItem(WATCH_KEY, JSON.stringify(next)); } catch (e) {} }
+    renderWatch();
+  } catch (e) {}
+}
+function syncWatchQuote() {
+  if (!D) return;
+  const list = readWatch();
+  const i = list.findIndex(x => x.code === D.code);
+  if (i < 0) return;
+  const q = quoteOfD();
+  WATCH_QUOTES[D.code] = q;
+  list[i] = Object.assign({}, list[i], q);
+  try { localStorage.setItem(WATCH_KEY, JSON.stringify(list)); } catch (e) {}
+  renderWatch();
+}
+function toggleWatch() {
+  if (!D) return;
+  let list = readWatch();
+  const on = list.some(x => x.code === D.code);
+  if (on) {
+    list = list.filter(x => x.code !== D.code);
+    delete WATCH_QUOTES[D.code];
+  } else {
+    const q = quoteOfD();
+    WATCH_QUOTES[D.code] = q;
+    list.unshift(Object.assign({ added: Date.now() }, q));
+  }
+  writeWatch(list);
+  if (!on) refreshWatchQuotes();
+}
+
 function renderDeep() {
   const s = D.stats || {};
   const rows = [
@@ -124,6 +216,7 @@ function renderMeta() {
   ].join('');
   renderDeep();
   $('#toCompare').href = '/compare/?code=' + encodeURIComponent(D.code) + '&period=' + encodeURIComponent(state.period);
+  updateWatchBtn();
 }
 
 function drawChart() {
@@ -211,6 +304,7 @@ async function loadStock() {
     $('#stockEmpty').hidden = true; $('#stockContent').hidden = false;
     renderMeta(); drawChart();
     addRecent(d.code, d.name, d.market);
+    syncWatchQuote();
   } catch (e) {
     if (seq !== SEQ) return;
     $('#stockEmpty').hidden = false; $('#stockEmpty').textContent = '读取失败：' + e.message;
@@ -219,6 +313,8 @@ async function loadStock() {
 
 async function init() {
   renderRecent();
+  renderWatch();
+  refreshWatchQuotes();
   try {
     const j = await fetch('api/stocks', { cache: 'no-store' }).then(r => r.json());
     STOCKS = j.stocks || [];
@@ -254,6 +350,15 @@ document.addEventListener('keydown', e => {
 });
 $('.stock-samples').addEventListener('click', e => { const b = e.target.closest('button[data-code]'); if (!b) return; const s = STOCKS.find(x => x.code === b.dataset.code); if (s) choose(s); });
 $('#stockRecent').addEventListener('click', e => { const b = e.target.closest('button[data-code]'); if (!b) return; const s = STOCKS.find(x => x.code === b.dataset.code) || { code: b.dataset.code, name: b.dataset.name, market: b.dataset.market }; choose(s); });
+$('#watchBtn').addEventListener('click', toggleWatch);
+$('#stockWatch').addEventListener('click', e => {
+  const del = e.target.closest('[data-del]');
+  if (del) { writeWatch(readWatch().filter(x => x.code !== del.dataset.del)); return; }
+  const pick = e.target.closest('[data-pick]');
+  if (!pick) return;
+  const s = STOCKS.find(x => x.code === pick.dataset.pick) || readWatch().find(x => x.code === pick.dataset.pick);
+  if (s) choose({ code: s.code, name: s.name, market: s.market });
+});
 $('#stkPeriods').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b || b.dataset.v === state.period) return; state.period = b.dataset.v; setSeg('#stkPeriods', state.period); if (CUR) { try { history.replaceState(null, '', '?code=' + encodeURIComponent(CUR.code) + '&period=' + state.period); } catch (er) {} loadStock(); } });
 $('#stkRanges').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b || b.dataset.v === state.range) return; state.range = b.dataset.v; setSeg('#stkRanges', state.range); if (D) { renderMeta(); drawChart(); } });
 

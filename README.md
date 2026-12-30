@@ -52,7 +52,7 @@ python scripts/build_track.py --market us     # 可选：美股误差追踪
 自检：
 
 ```bash
-python tests/run_tests.py          # 45 项回归测试（不联网，含 HTTP 接口冒烟）
+python tests/run_tests.py          # 46 项回归测试（不联网，含 HTTP 接口冒烟）
 python scripts/experiment_match_weights.py  # 匹配质量权重对照（周线 24 窗口；只比像不像）
 python scripts/validate.py         # 样本外体检（紫线 vs 平线 / 区间实际覆盖）
 python scripts/experiment_vol.py   # 波动可预测性实验（EWMA σ vs 之后实际 |涨跌|）
@@ -166,6 +166,7 @@ URL：带 ?code=&period=&i0=&i1=&H= 可直接分享 / 复现当前画面（操�
 快速看一只 A 股 / 美股的单股档案：
 
 - **搜索**：A 股 + 美股统一清单；`/` 聚焦、↑↓ 选择、Enter 打开、Esc 关闭；附最近查看（localStorage，最多 6 只）
+- **自选**：股票名称旁「☆ 加自选 / ★ 已自选」；右侧「我的自选」侧边栏显示最新价、当日涨跌、20日涨跌，点击切换、× 移除，桌面滚动吸附；存浏览器 localStorage，最多 80 只
 - **K 线**：日线 / 周线 / 月线，1 年 / 3 年 / 全部；蜡烛 + 成交量 + MA20 / MA60，悬停读数
 - **区间表现**：5日 / 20日 / 60日 / 120日 / 1年 / 年初至今，本股收益与相对等权全市场
 - **统计**：最新价、昨收、52周区间与位置（距高/距低）、20/60日年化波动、近1年最大回撤（峰/谷日期）、20日均量
@@ -210,7 +211,7 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
     path.py           紫线（medoid）+ 80% 区间（z 标定）
     mtf.py / replay.py / industry.py / update.py
   scripts/            抓数 / 建面板 / 标定 / 误差追踪 / 验证实验
-  tests/              run_tests.py + 45 项测试
+  tests/              run_tests.py + 46 项测试
   docs/method.md      方法说明
   docs/validation.md  验证报告（自动生成）
   data/               形态对比数据（不进 Git）
@@ -248,6 +249,7 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
 |---|---|
 | `GET /stock/api/stocks` | A 股 + 美股股票列表（code / name / market） |
 | `GET /stock/api/stock?code=usAAPL&period=d` | 单只股票 OHLCV + 区间统计 + 技术指标；`period` 为 `d` / `w` / `m` |
+| `GET /stock/api/quotes?codes=usAAPL,sz300979` | 自选批量报价：最新价、昨收、当日涨跌、20日涨跌、日期（最多 80 只） |
 
 ## 不做什么
 

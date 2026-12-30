@@ -218,6 +218,50 @@ def api_stocks():
         return jsonify({"ok": False, "error": str(e)}), 400
 
 
+@app.get("/api/quotes")
+def api_quotes():
+    """自选列表批量报价：最新价 / 当日涨跌 / 20日涨跌（日线口径）。"""
+    raw = (request.args.get("codes") or "").strip()
+    codes: list[str] = []
+    for c in raw.split(","):
+        c = c.strip()
+        if c and c not in codes:
+            codes.append(c)
+    codes = codes[:80]
+    out: list[dict] = []
+    panels: dict = {}
+    for code in codes:
+        mk = _market(code)
+        try:
+            if mk not in panels:
+                panels[mk] = panel_mod.load("d", mk)
+            p = panels[mk]
+            j = p.pos.get(code)
+            if j is None:
+                continue
+            C = p.C[:, j]
+            idx = np.where(np.isfinite(C))[0]
+            if len(idx) < 2:
+                continue
+            t = int(idx[-1])
+            cur, prev = float(C[t]), float(C[int(idx[-2])])
+            if cur <= 0 or prev <= 0:
+                continue
+            ret20 = None
+            if len(idx) >= 21:
+                base = float(C[int(idx[-21])])
+                ret20 = round((cur / base - 1) * 100, 2) if base > 0 else None
+            out.append({
+                "code": code, "name": p.names[j], "market": mk,
+                "price": round(cur, 2), "prev": round(prev, 2),
+                "chg_pct": round((cur / prev - 1) * 100, 2),
+                "ret20": ret20, "date": p.dates[t],
+            })
+        except Exception:  # noqa: BLE001
+            continue
+    return jsonify({"ok": True, "n": len(out), "quotes": out})
+
+
 @app.get("/api/stock")
 def api_stock():
     code = (request.args.get("code") or "").strip()

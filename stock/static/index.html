@@ -52,10 +52,15 @@
     <div class="stock-samples stock-recent" id="stockRecent" aria-label="最近查看" hidden></div>
   </section>
 
+  <div class="stock-layout">
+    <div class="stock-primary">
   <section id="stockContent" class="stock-content" hidden aria-live="polite">
     <div class="quote-card">
       <div class="quote-main">
-        <h2 id="stockName">—</h2>
+        <div class="quote-title-row">
+          <h2 id="stockName">—</h2>
+          <button type="button" class="watch-btn" id="watchBtn" aria-pressed="false">☆ 加自选</button>
+        </div>
         <div class="quote-code" id="stockCode">—</div>
       </div>
       <div class="quote-price">
@@ -112,6 +117,20 @@
     </div>
   </section>
   <div id="stockEmpty" class="stock-empty" role="status">正在载入股票清单…</div>
+    </div>
+    <aside class="stock-side" aria-label="我的自选">
+      <section class="watch-panel" id="watchPanel" aria-labelledby="watchTitle">
+        <div class="watch-head">
+          <div>
+            <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> WATCHLIST <span class="slash">/</span> 自选</p>
+            <h2 id="watchTitle">我的自选</h2>
+          </div>
+          <span class="watch-count" id="watchCount">0 只</span>
+        </div>
+        <div id="stockWatch" class="watch-list" aria-live="polite"></div>
+      </section>
+    </aside>
+  </div>
 </main>
 
 <footer class="footer">
