@@ -11,6 +11,8 @@
 
 两个功能共用同一套「夜读研究档案」设计：墨绿黑底、象牙白文字、荧光黄绿交互强调，
 同一个顶栏与品牌字标「鉴」，点击顶栏即可切换功能。
+顶栏右侧有「☀ 白色 / ☾ 深色」主题切换：白色主题是同一套 token 的象牙白纸本（`<html data-theme="light">`，
+只覆盖 token；SVG 图表读 CSS 变量），选择存 `localStorage['atlas-theme']`，三页 + 方法与验证共用。
 
 ## 快速开始
 
@@ -52,7 +54,7 @@ python scripts/build_track.py --market us     # 可选：美股误差追踪
 自检：
 
 ```bash
-python tests/run_tests.py          # 52 项回归测试（不联网，含 HTTP 接口冒烟）
+python tests/run_tests.py          # 58 项回归测试（不联网，含 HTTP 接口冒烟）
 python scripts/experiment_match_weights.py  # 匹配质量权重对照（周线 24 窗口；只比像不像）
 python scripts/validate.py         # 样本外体检（紫线 vs 平线 / 区间实际覆盖）
 python scripts/experiment_vol.py   # 波动可预测性实验（EWMA σ vs 之后实际 |涨跌|）
@@ -223,7 +225,7 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
     path.py           紫线（medoid）+ 80% 区间（z 标定）
     mtf.py / replay.py / industry.py / update.py
   scripts/            抓数 / 建面板 / 标定 / 误差追踪 / 验证实验
-  tests/              run_tests.py + 52 项测试
+  tests/              run_tests.py + 58 项测试
   docs/method.md      方法说明
   docs/validation.md  验证报告（自动生成）
   docs/regime-validation.md  市场状态四维的历史有效性验证（P1，含明细 CSV）

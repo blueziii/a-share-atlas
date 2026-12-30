@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b0f0e">
 <meta name="color-scheme" content="dark">
+<script>(function(){try{if(localStorage.getItem('atlas-theme')==='light'){var d=document.documentElement;d.setAttribute('data-theme','light');var m=document.querySelector('meta[name="color-scheme"]');if(m)m.setAttribute('content','light');var c=document.querySelector('meta[name="theme-color"]');if(c)c.setAttribute('content','#f4f0e4');}}catch(e){}})();</script>
 <meta name="description" content="A股图鉴 · 形态对比：在 A 股与美股历史里寻找形态相似的片段，用 80% 区间参考未来波动与回撤。不预测方向，不给目标价。">
 <title>形态对比 · A股图鉴</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='4' fill='%23d7f26b'/%3E%3Ctext x='32' y='46' font-size='42' font-family='serif' font-weight='700' text-anchor='middle' fill='%230b0f0e'%3E%E9%89%B4%3C/text%3E%3C/svg%3E">
@@ -26,6 +27,7 @@
     </div>
     <div class="topbar-right">
       <span class="data-date"><span class="mono">DATA AS OF</span> <b id="lastDate">—</b></span>
+      <button id="themeToggle" class="theme-toggle" type="button" title="切换白色 / 深色主题" aria-label="切换主题">☀ 白色</button>
       <button type="button" class="toplink archive-btn" id="archiveBtn" aria-controls="archiveDrawer" aria-expanded="false">
         研究档案 <span class="count-badge" id="archiveBadge">0</span>
       </button>

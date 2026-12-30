@@ -17,16 +17,17 @@ const cls = v => (v == null) ? '' : (v > 0 ? 'up' : v < 0 ? 'down' : 'flat');
 const wd = d => WD[new Date(d + 'T00:00:00').getDay()];
 const amt = v => v == null ? '—' : (Math.abs(v) >= 10000 ? (v / 10000).toFixed(2) + ' 万亿' : Math.round(v) + ' 亿');
 
+const _cv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const C = {
-  grid: 'rgba(238,233,220,.075)',
-  gridStrong: 'rgba(238,233,220,.14)',
-  axis: 'rgba(238,233,220,.46)',
-  axisFaint: 'rgba(238,233,220,.30)',
-  share: '#c4abff',
-  idx: '#e6c989',
-  net: '#d7f26b',
-  netNeg: '#6f7c74',
-  cross: '#d7f26b'
+  grid: `rgba(${_cv('--ink-rgb')}, .075)`,
+  gridStrong: `rgba(${_cv('--ink-rgb')}, .14)`,
+  axis: `rgba(${_cv('--ink-rgb')}, .46)`,
+  axisFaint: `rgba(${_cv('--ink-rgb')}, .30)`,
+  share: _cv('--violet') || '#c4abff',
+  idx: _cv('--gold') || '#e6c989',
+  net: _cv('--accent') || '#d7f26b',
+  netNeg: _cv('--c-net-neg') || '#6f7c74',
+  cross: _cv('--accent') || '#d7f26b'
 };
 
 let SECTORS = [];
@@ -839,3 +840,23 @@ document.addEventListener('keydown', e => {
 
 renderContinue();
 poll();
+
+/* ---------- 主题切换：白色 / 深色（localStorage 持久化；切换后重载让 SVG 图表用新配色重画） ---------- */
+(function themeToggle() {
+  var rootEl = document.documentElement;
+  var btn = document.getElementById('themeToggle');
+  if (!btn) return;
+  function label() {
+    var light = rootEl.getAttribute('data-theme') === 'light';
+    btn.textContent = light ? '☾ 深色' : '☀ 白色';
+    btn.setAttribute('aria-pressed', light ? 'true' : 'false');
+  }
+  label();
+  btn.addEventListener('click', function () {
+    var next = rootEl.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    try { localStorage.setItem('atlas-theme', next); } catch (e) {}
+    if (next === 'light') rootEl.setAttribute('data-theme', 'light');
+    else rootEl.removeAttribute('data-theme');
+    location.reload();
+  });
+})();

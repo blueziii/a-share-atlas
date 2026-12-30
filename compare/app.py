@@ -140,6 +140,11 @@ def about():
             "<meta name='viewport' content='width=device-width,initial-scale=1'>"
             "<meta name='theme-color' content='#0b0f0e'>"
             "<meta name='color-scheme' content='dark'>"
+            "<script>(function(){try{if(localStorage.getItem('atlas-theme')==='light'){"
+            "var d=document.documentElement;d.setAttribute('data-theme','light');"
+            "var m=document.querySelector('meta[name=color-scheme]');if(m)m.setAttribute('content','light');"
+            "var c=document.querySelector('meta[name=theme-color]');if(c)c.setAttribute('content','#f4f0e4');"
+            "}}catch(e){}})();</script>"
             "<title>方法与验证 · A股图鉴</title>"
             "<link rel='icon' href=\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='4' fill='%23d7f26b'/%3E%3Ctext x='32' y='46' font-size='42' font-family='serif' font-weight='700' text-anchor='middle' fill='%230b0f0e'%3E%E9%89%B4%3C/text%3E%3C/svg%3E\">"
             "<link rel='stylesheet' href='" + root + "/app.css'></head><body class='doc-body'>"
@@ -149,7 +154,9 @@ def about():
             "<nav class='topnav'><a href='/home'>A股·今日</a>"
             "<a href='/stock/'>看股</a>"
             "<a href='" + root + "/' class='on' aria-current='page'>形态对比</a></nav></div>"
-            "<div class='topbar-right'><a class='toplink' href='" + root + "/'>&larr; 返回对照</a></div>"
+            "<div class='topbar-right'><button id='themeToggle' class='theme-toggle' type='button' "
+            "title='切换白色 / 深色主题' aria-label='切换主题'>☀ 白色</button>"
+            "<a class='toplink' href='" + root + "/'>&larr; 返回对照</a></div>"
             "</div></header>"
             "<main class='doc-shell'><header class='doc-hero'><p class='eyebrow'>METHODOLOGY &amp; VALIDATION</p>"
             "<h1>方法与验证</h1><p class='doc-lede'>两页文档合并渲染：方法（怎么算）+ 验证（准不准）。"
@@ -157,7 +164,14 @@ def about():
             "<article class='doc'>")
     page = head + _doc("method.md") + "<hr>" + _doc("validation.md") + "</article>"
     page += ("<p class='doc-foot'>文档为本地渲染；数据更新后请重跑 "
-             "<code>scripts/report_validation.py</code> 刷新验证报告。</p></main></body></html>")
+             "<code>scripts/report_validation.py</code> 刷新验证报告。</p></main>"
+             "<script>(function(){var r=document.documentElement,b=document.getElementById('themeToggle');"
+             "if(!b)return;function l(){var x=r.getAttribute('data-theme')==='light';"
+             "b.textContent=x?'☾ 深色':'☀ 白色';b.setAttribute('aria-pressed',x?'true':'false');}"
+             "l();b.addEventListener('click',function(){var n=r.getAttribute('data-theme')==='light'?'dark':'light';"
+             "try{localStorage.setItem('atlas-theme',n);}catch(e){}"
+             "if(n==='light')r.setAttribute('data-theme','light');else r.removeAttribute('data-theme');"
+             "location.reload();});})();</script></body></html>")
     r = make_response(page)
     r.headers["Content-Type"] = "text/html; charset=utf-8"
     return r

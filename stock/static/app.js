@@ -7,7 +7,8 @@ let WATCH_QUOTES = {};
 let MA_CACHE = null, VMA_CACHE = null, MACD_CACHE = null, CHART_DRAG = null;
 const state = { period: 'd', range: '1y', view: null };
 const RANGE_BARS = { d: { '1y': 252, '3y': 756 }, w: { '1y': 52, '3y': 156 }, m: { '1y': 12, '3y': 36 } };
-const C = { up: '#ff6b52', down: '#3dd6a3', accent: '#d7f26b', grid: 'rgba(238,233,220,.075)', axis: 'rgba(238,233,220,.46)', muted: '#969b90', text: '#eee9dc', violet: '#c4abff', gold: '#e6c989', ma5: '#ffb86b', ma10: '#7dd3fc' };
+const _cv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const C = { up: _cv('--up') || '#ff6b52', down: _cv('--down') || '#3dd6a3', accent: _cv('--accent') || '#d7f26b', grid: `rgba(${_cv('--ink-rgb')}, .075)`, axis: `rgba(${_cv('--ink-rgb')}, .46)`, muted: _cv('--muted') || '#969b90', text: _cv('--text') || '#eee9dc', violet: _cv('--violet') || '#c4abff', gold: _cv('--gold') || '#e6c989', ma5: _cv('--c-ma5') || '#ffb86b', ma10: _cv('--c-ma10') || '#7dd3fc', gridFaint: `rgba(${_cv('--ink-rgb')}, .035)`, gridSoft: `rgba(${_cv('--ink-rgb')}, .07)`, zero: `rgba(${_cv('--ink-rgb')}, .16)`, lineMid: `rgba(${_cv('--ink-rgb')}, .48)`, crossBg: _cv('--c-cross-bg') || '#26302b', accentSoft: `rgba(${_cv('--accent-rgb')}, .55)` };
 const CW = 1280, CPADL = 64, CPADR = 54;
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
@@ -343,10 +344,10 @@ function drawChart() {
   const ticks = Array.from(new Set([0, Math.floor((idx.length - 1) / 4), Math.floor((idx.length - 1) / 2), Math.floor(3 * (idx.length - 1) / 4), idx.length - 1]));
   ticks.forEach((k, ti) => {
     const i = idx[k], x = X(k), an = ti === 0 ? 'start' : ti === ticks.length - 1 ? 'end' : 'middle';
-    s += `<line x1="${x}" x2="${x}" y1="${pad.t}" y2="${mBottom}" stroke="rgba(238,233,220,.035)"/><text x="${x}" y="${HH - 7}" font-size="10.5" fill="${C.axis}" text-anchor="${an}">${esc(dateLabel(D.dates[i], state.period))}</text>`;
+    s += `<line x1="${x}" x2="${x}" y1="${pad.t}" y2="${mBottom}" stroke="${C.gridFaint}"/><text x="${x}" y="${HH - 7}" font-size="10.5" fill="${C.axis}" text-anchor="${an}">${esc(dateLabel(D.dates[i], state.period))}</text>`;
   });
   // 成交量 pane
-  s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${vTop}" y2="${vTop}" stroke="rgba(238,233,220,.07)"/>`;
+  s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${vTop}" y2="${vTop}" stroke="${C.gridSoft}"/>`;
   s += `<text x="${pad.l + 2}" y="${vTop + 11}" font-size="9.5" fill="${C.axis}" opacity=".8">成交量</text>`;
   for (let k = 0; k < idx.length; k++) {
     const i = idx[k], up = D.c[i] >= D.o[i], h = Math.max(1, vBottom - vY(D.v[i] || 0));
@@ -360,7 +361,7 @@ function drawChart() {
       if (v == null || !Number.isFinite(v)) { on = false; continue; }
       d += (on ? ' L ' : 'M ') + X(k).toFixed(1) + ' ' + vY(v).toFixed(1); on = true;
     }
-    if (d) s += `<path d="${d}" fill="none" stroke="rgba(238,233,220,.48)" stroke-width="1" opacity=".8"/>`;
+    if (d) s += `<path d="${d}" fill="none" stroke="${C.lineMid}" stroke-width="1" opacity=".8"/>`;
   }
   // 均线 MA5 / MA10 / MA20 / MA60
   [[5, C.ma5, .72, 1.05], [10, C.ma10, .68, 1.0], [20, C.accent, .8, 1.2], [60, C.gold, .6, 1.1]].forEach(([n, col, op, sw]) => {
@@ -380,9 +381,9 @@ function drawChart() {
     s += `<rect x="${x - bw / 2}" y="${yt}" width="${bw}" height="${Math.max(0.8, yb - yt)}" fill="${col}"/>`;
   }
   // MACD pane
-  s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${mTop}" y2="${mTop}" stroke="rgba(238,233,220,.07)"/>`;
+  s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${mTop}" y2="${mTop}" stroke="${C.gridSoft}"/>`;
   s += `<text x="${pad.l + 2}" y="${mTop + 12}" font-size="9.5" fill="${C.axis}" opacity=".8">MACD (12,26,9)</text>`;
-  s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${mZero}" y2="${mZero}" stroke="rgba(238,233,220,.16)" stroke-dasharray="2 3"/>`;
+  s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${mZero}" y2="${mZero}" stroke="${C.zero}" stroke-dasharray="2 3"/>`;
   s += `<text x="${pad.l - 7}" y="${mTop + 10}" text-anchor="end" font-size="9.5" fill="${C.axis}">+${fnum(mmax, 2)}</text>`;
   s += `<text x="${pad.l - 7}" y="${mZero + 3}" text-anchor="end" font-size="9.5" fill="${C.axis}">0</text>`;
   s += `<text x="${pad.l - 7}" y="${mBottom - 2}" text-anchor="end" font-size="9.5" fill="${C.axis}">-${fnum(mmax, 2)}</text>`;
@@ -404,7 +405,7 @@ function drawChart() {
     + `<line id="stockCrossV" x1="0" x2="0" y1="${pad.t}" y2="${mBottom}" stroke="${C.accent}" stroke-dasharray="3 3" opacity=".62"/>`
     + `<line id="stockCrossH" x1="${pad.l}" x2="${W - pad.r}" y1="0" y2="0" stroke="${C.accent}" stroke-dasharray="3 3" opacity=".42"/>`
     + `<circle id="stockDot" cx="0" cy="0" r="3.2" fill="${C.accent}" opacity=".92"/>`
-    + `<rect id="stockCrossBg" x="${W - pad.r + 3}" y="0" width="48" height="18" rx="2" fill="#26302b" stroke="rgba(215,242,107,.55)"/>`
+    + `<rect id="stockCrossBg" x="${W - pad.r + 3}" y="0" width="48" height="18" rx="2" fill="${C.crossBg}" stroke="${C.accentSoft}"/>`
     + `<text id="stockCrossTag" x="${W - pad.r + 7}" y="0" font-size="10.5" fill="${C.accent}"></text>`
     + `</g>`;
   s += `<rect id="stockHit" x="${pad.l}" y="${pad.t}" width="${W - pad.l - pad.r}" height="${mBottom - pad.t}" fill="transparent" style="cursor:crosshair"/>`;
@@ -566,3 +567,23 @@ window.addEventListener('pointerup', endChartDrag);
 window.addEventListener('pointercancel', endChartDrag);
 
 init();
+
+/* ---------- 主题切换：白色 / 深色（localStorage 持久化；切换后重载让 SVG 图表用新配色重画） ---------- */
+(function themeToggle() {
+  var rootEl = document.documentElement;
+  var btn = document.getElementById('themeToggle');
+  if (!btn) return;
+  function label() {
+    var light = rootEl.getAttribute('data-theme') === 'light';
+    btn.textContent = light ? '☾ 深色' : '☀ 白色';
+    btn.setAttribute('aria-pressed', light ? 'true' : 'false');
+  }
+  label();
+  btn.addEventListener('click', function () {
+    var next = rootEl.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    try { localStorage.setItem('atlas-theme', next); } catch (e) {}
+    if (next === 'light') rootEl.setAttribute('data-theme', 'light');
+    else rootEl.removeAttribute('data-theme');
+    location.reload();
+  });
+})();

@@ -7,21 +7,25 @@
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const VIEW = { W: 1280, H: 430, PAD: { l: 64, r: 64, t: 20, b: 34 } };
+const _cv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const _cva = (n, a) => `rgba(${_cv(n)}, ${a})`;
 const COL = {
-  bg: '#0a100e',
-  up: '#ff6b52',
-  down: '#3dd6a3',
-  path: '#c4abff',
-  pathSoft: '#8d79c8',
-  band: '#a68cff',
-  alt: '#8d79c8',
-  accent: '#d7f26b',
-  gold: '#e6c989',
-  grid: 'rgba(238,233,220,.075)',
-  gridStrong: 'rgba(238,233,220,.13)',
-  axis: 'rgba(238,233,220,.46)',
-  axisFaint: 'rgba(238,233,220,.30)',
-  text: '#eee9dc'
+  bg: _cv('--chart-bg') || '#0a100e',
+  up: _cv('--up') || '#ff6b52',
+  down: _cv('--down') || '#3dd6a3',
+  path: _cv('--violet') || '#c4abff',
+  pathSoft: _cv('--violet-soft') || '#8d79c8',
+  band: _cv('--c-band') || '#a68cff',
+  alt: _cv('--violet-soft') || '#8d79c8',
+  accent: _cv('--accent') || '#d7f26b',
+  gold: _cv('--gold') || '#e6c989',
+  grid: _cva('--ink-rgb', '.075'),
+  gridStrong: _cva('--ink-rgb', '.13'),
+  axis: _cva('--ink-rgb', '.46'),
+  axisFaint: _cva('--ink-rgb', '.30'),
+  text: _cv('--text') || '#eee9dc',
+  bandText: _cv('--c-band-text') || '#c9b4ff',
+  legendBg: _cv('--c-legend-bg') || '#0d1512'
 };
 const DIMS = [
   ['price', '价形'], ['vol', '量能'], ['amp', '振幅'],
@@ -165,7 +169,7 @@ function sparkSvg(vals) {
   const last = vals.length - 1;
   const area = `${d} L ${X(last).toFixed(1)} ${Y(0).toFixed(1)} L ${X(0).toFixed(1)} ${Y(0).toFixed(1)} Z`;
   return `<svg viewBox="0 0 ${W} ${HH}" preserveAspectRatio="none" aria-hidden="true">
-    <line x1="0" x2="${W}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="rgba(238,233,220,.14)" stroke-dasharray="2 3"/>
+    <line x1="0" x2="${W}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="${COL.gridStrong}" stroke-dasharray="2 3"/>
     <path d="${area}" fill="${col}" opacity=".085"/>
     <path d="${d}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
     <circle cx="${X(last).toFixed(1)}" cy="${Y(vals[last]).toFixed(1)}" r="2.1" fill="${col}"/>
@@ -417,14 +421,14 @@ function drawPicker() {
   const y0 = Math.min(...ys), y1 = Math.max(...ys), pd = (y1 - y0) * .05 || 1;
   const ylo = Math.max(0, y0 - pd), yhi = y1 + pd;
   const Y = v => pad.t + (1 - (v - ylo) / (yhi - ylo)) * (h - pad.t - pad.b);
-  const gridCol = 'rgba(238,233,220,.065)';
-  const axisCol = 'rgba(238,233,220,.42)';
-  const tickCol = 'rgba(238,233,220,.34)';
+  const gridCol = _cva('--ink-rgb', '.065');
+  const axisCol = _cva('--ink-rgb', '.42');
+  const tickCol = _cva('--ink-rgb', '.34');
 
   let s = `<svg viewBox="0 0 ${w} ${h}" id="psvg" role="img" aria-label="该股全历史 K 线，拖动选择要比对的区间">`;
   s += `<defs><linearGradient id="selFill" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#d7f26b" stop-opacity=".14"/>
-      <stop offset="1" stop-color="#d7f26b" stop-opacity=".04"/>
+      <stop offset="0" stop-color="${COL.accent}" stop-opacity=".14"/>
+      <stop offset="1" stop-color="${COL.accent}" stop-opacity=".04"/>
     </linearGradient></defs>`;
   for (let k = 0; k <= 4; k++) {
     const v = ylo + (yhi - ylo) * k / 4;
@@ -434,7 +438,7 @@ function drawPicker() {
   const xTicks = Array.from(new Set([0, Math.floor((T - 1) / 4), Math.floor((T - 1) / 2), Math.floor(3 * (T - 1) / 4), T - 1])).map(k => first + k);
   xTicks.forEach((i, idx) => {
     const an = idx === 0 ? 'start' : (idx === xTicks.length - 1 ? 'end' : 'middle');
-    s += `<line x1="${X(i)}" x2="${X(i)}" y1="${pad.t}" y2="${h - pad.b}" stroke="rgba(238,233,220,.035)"/>`
+    s += `<line x1="${X(i)}" x2="${X(i)}" y1="${pad.t}" y2="${h - pad.b}" stroke="${_cva('--ink-rgb', '.035')}"/>`
       + `<text x="${X(i)}" y="${h - 7}" font-size="11" fill="${tickCol}" text-anchor="${an}" font-family="Bahnschrift, sans-serif">${OV.dates[i]}</text>`;
   });
 
@@ -946,12 +950,12 @@ function drawChart() {
   s += `<defs>
     <clipPath id="chartClip"><rect x="${PAD.l}" y="${PAD.t}" width="${W - PAD.l - PAD.r}" height="${HH - PAD.t - PAD.b}"/></clipPath>
     <pattern id="futureHatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-      <rect width="10" height="10" fill="#0d1512"/>
-      <line x1="0" y1="0" x2="0" y2="10" stroke="rgba(238,233,220,.055)" stroke-width="1"/>
+      <rect width="10" height="10" fill="${COL.legendBg}"/>
+      <line x1="0" y1="0" x2="0" y2="10" stroke="${_cva('--ink-rgb', '.055')}" stroke-width="1"/>
     </pattern>
     <linearGradient id="bandFill" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#b79bff" stop-opacity=".15"/>
-      <stop offset="1" stop-color="#b79bff" stop-opacity=".055"/>
+      <stop offset="0" stop-color="${COL.band}" stop-opacity=".15"/>
+      <stop offset="1" stop-color="${COL.band}" stop-opacity=".055"/>
     </linearGradient>
   </defs>`;
 
@@ -966,7 +970,7 @@ function drawChart() {
   s += `<g clip-path="url(#chartClip)">`;
   s += `<rect x="${X(0)}" y="${PAD.t}" width="${W - PAD.r - X(0)}" height="${HH - PAD.t - PAD.b}" fill="url(#futureHatch)"/>`;
 
-  s += `<line x1="${X(0)}" x2="${X(Hn)}" y1="${Y(p0)}" y2="${Y(p0)}" stroke="rgba(238,233,220,.44)" stroke-width="1" stroke-dasharray="2 4"/>`;
+  s += `<line x1="${X(0)}" x2="${X(Hn)}" y1="${Y(p0)}" y2="${Y(p0)}" stroke="${_cva('--ink-rgb', '.44')}" stroke-width="1" stroke-dasharray="2 4"/>`;
   s += `<text x="${X(Hn)}" y="${Y(p0) + 17}" font-size="10.5" fill="${COL.axis}" text-anchor="end" paint-order="stroke" stroke="${COL.bg}" stroke-width="4" stroke-linejoin="round" font-family="Noto Sans SC, Microsoft YaHei, sans-serif">现价 ${fmtPrice(p0)} · 80% 区间的轴</text>`;
 
   const BP = [{ step: 0, lo: p0, hi: p0 }].concat(band.points || []);
@@ -980,8 +984,8 @@ function drawChart() {
     s += `<path d="${dp}" fill="none" stroke="${COL.band}" stroke-width="1.1" stroke-dasharray="4 3" opacity=".8"/>`;
   });
   const zl = BP[BP.length - 1];
-  s += `<text x="${X(zl.step)}" y="${Y(zl.hi) - 7}" font-size="10.5" fill="#c9b4ff" text-anchor="end" font-family="Bahnschrift, sans-serif">${fmtPct((zl.hi / p0 - 1) * 100, 0)}</text>`
-    + `<text x="${X(zl.step)}" y="${Y(zl.lo) + 14}" font-size="10.5" fill="#c9b4ff" text-anchor="end" font-family="Bahnschrift, sans-serif">${fmtPct((zl.lo / p0 - 1) * 100, 0)}</text>`;
+  s += `<text x="${X(zl.step)}" y="${Y(zl.hi) - 7}" font-size="10.5" fill="${COL.bandText}" text-anchor="end" font-family="Bahnschrift, sans-serif">${fmtPct((zl.hi / p0 - 1) * 100, 0)}</text>`
+    + `<text x="${X(zl.step)}" y="${Y(zl.lo) + 14}" font-size="10.5" fill="${COL.bandText}" text-anchor="end" font-family="Bahnschrift, sans-serif">${fmtPct((zl.lo / p0 - 1) * 100, 0)}</text>`;
 
   if (path.available) {
     (path.alts || []).forEach(al => {
@@ -1002,7 +1006,7 @@ function drawChart() {
     s += `<path d="${dm}" fill="none" stroke="${COL.path}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
     const last = mainPts[mainPts.length - 1];
     s += `<circle cx="${X(last.step)}" cy="${Y(last.price)}" r="2.6" fill="${COL.path}" stroke="${COL.bg}" stroke-width="1.4"/>`;
-    s += `<text x="${X(last.step)}" y="${Y(last.price) - 14}" font-size="10.5" fill="#d9ccff" text-anchor="end" font-family="Bahnschrift, sans-serif">${fmtPct((last.price / p0 - 1) * 100)}</text>`;
+    s += `<text x="${X(last.step)}" y="${Y(last.price) - 14}" font-size="10.5" fill="${COL.bandText}" text-anchor="end" font-family="Bahnschrift, sans-serif">${fmtPct((last.price / p0 - 1) * 100)}</text>`;
   }
 
   const bw = Math.max(1.4, step * .62);
@@ -1149,11 +1153,11 @@ function drawReplay(box, r) {
     s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${COL.grid}"/>`
       + `<text x="${pad.l - 6}" y="${Y(v) + 3.5}" font-size="10.5" fill="${COL.axis}" text-anchor="end" font-family="Bahnschrift, sans-serif">${fmtPct(v, 0)}</text>`;
   }
-  s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="rgba(238,233,220,.32)" stroke-dasharray="2 4"/>`;
+  s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="${_cva('--ink-rgb', '.32')}" stroke-dasharray="2 4"/>`;
   let da = `M ${X(0)} ${Y(hi[0])}`;
   for (let i = 1; i <= n; i++) da += ` L ${X(i)} ${Y(hi[i])}`;
   for (let i = n; i >= 0; i--) da += ` L ${X(i)} ${Y(lo[i])}`;
-  s += `<path d="${da} Z" fill="rgba(183,155,255,.10)"/>`;
+  s += `<path d="${da} Z" fill="${_cva('--violet-deep-rgb', '.10')}"/>`;
   let d1 = `M ${X(0)} ${Y(hi[0])}`, d2 = `M ${X(0)} ${Y(lo[0])}`;
   for (let i = 1; i <= n; i++) { d1 += ` L ${X(i)} ${Y(hi[i])}`; d2 += ` L ${X(i)} ${Y(lo[i])}`; }
   s += `<path d="${d1}" fill="none" stroke="${COL.band}" stroke-width="1" stroke-dasharray="4 3" opacity=".78"/>`;
@@ -1500,4 +1504,24 @@ async function loadHealth() {
   } catch (e) {
     $('#result').innerHTML = errorHtml(e.message);
   }
+})();
+
+/* ---------- 主题切换：白色 / 深色（localStorage 持久化；切换后重载让 SVG 图表用新配色重画） ---------- */
+(function themeToggle() {
+  var rootEl = document.documentElement;
+  var btn = document.getElementById('themeToggle');
+  if (!btn) return;
+  function label() {
+    var light = rootEl.getAttribute('data-theme') === 'light';
+    btn.textContent = light ? '☾ 深色' : '☀ 白色';
+    btn.setAttribute('aria-pressed', light ? 'true' : 'false');
+  }
+  label();
+  btn.addEventListener('click', function () {
+    var next = rootEl.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    try { localStorage.setItem('atlas-theme', next); } catch (e) {}
+    if (next === 'light') rootEl.setAttribute('data-theme', 'light');
+    else rootEl.removeAttribute('data-theme');
+    location.reload();
+  });
 })();
