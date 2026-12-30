@@ -1,12 +1,13 @@
 # A股图鉴 · A-SHARE ATLAS
 
-一个本地 **A 股 + 美股** 研究项目：**一个 Flask 进程、两个功能、一套视觉**。
+一个本地 **A 股 + 美股** 研究项目：**一个 Flask 进程、四个入口（今日 / 看股 / 形态对比 / 我的研究）、一套视觉**。
 
 | 功能 | 页面 | 目录 | 做什么 |
 |---|---|---|---|
 | **A股·今日** | `/home` | `today/` | 指数全景 · 市场温度 · 申万一级行业 · 国家队 ETF 份额 · 5 年份额图 |
 | **看股** | `/stock/` | `stock/` | 搜一只 A 股 / 美股：日/周/月 K 线 + 多周期相对大盘、52周区间、波动与回撤、MA/RSI/MACD/KDJ；一键去形态对比 |
 | **形态对比** | `/compare/` | `compare/` + `ssim/` | 在 A 股 + 美股历史里找相似片段；用 80% 区间参考未来波动与回撤 |
+| **我的研究** | `/research` | `today/static/research.*` | 自选股 / 个股观察记录 / 历史分析记录（本机 localStorage） |
 | **方法与验证** | `/compare/about` | `compare/` + `docs/` | 把方法说明和验证报告渲染成一页 |
 
 两个功能共用同一套「夜读研究档案」设计：墨绿黑底、象牙白文字、荧光黄绿交互强调，
@@ -54,7 +55,7 @@ python scripts/build_track.py --market us     # 可选：美股误差追踪
 自检：
 
 ```bash
-python tests/run_tests.py          # 58 项回归测试（不联网，含 HTTP 接口冒烟）
+python tests/run_tests.py          # 71 项回归测试（不联网，含 HTTP 接口冒烟）
 python scripts/experiment_match_weights.py  # 匹配质量权重对照（周线 24 窗口；只比像不像）
 python scripts/validate.py         # 样本外体检（紫线 vs 平线 / 区间实际覆盖）
 python scripts/experiment_vol.py   # 波动可预测性实验（EWMA σ vs 之后实际 |涨跌|）
@@ -63,6 +64,20 @@ python scripts/experiment_path_center.py  # 紫线中心：medoid vs 均值/中�
 python scripts/report_validation.py   # 汇总成 docs/validation.md（约 30 秒）
 python scripts/fetch_one.py 300979    # 只核对这一只的最新日线（有新 K 线才写回 + 重建面板）
 ```
+
+## V1.0 信息分层（2026-12-30）
+
+三个核心页面统一三级信息：**① 直接结论 → ② 数据依据 → ③ 专业分析**（顶栏「专业模式」开关才显示 `.pro-only`）。
+
+- **今日市场解读**（`today/insight.py`）：首屏之后第一块，拆成 原始事实 / 分析推断（规则，阈值写句子里）/ 不确定·不能推出；
+  数据不足直接说「不生成解读」，不硬编。`/api/today` 新增 `insight` 字段。
+- **统一指标解释**（`glossary.py` + `today/static/guide.js`）：33 个重要指标，每个都有 指标名称 / 当前数值 / 状态描述 / 通俗解释 /
+  能说明什么 / 不能说明什么 / 数据来源和口径；页面里用可展开的 `details.gi`。
+- **看股**：新增 一眼看懂（趋势状态 / 相对大盘 / 风险 / 52周位置）、风险分析、行业位置（`/api/stock` 新增 `industry`）、
+  历史相似走势、我的观察（localStorage）。技术指标保留，补通俗解释与 pro-only 口径块。
+- **形态对比**：加「三步开始」提示；六维相似度 / 全市场扫描 / METHOD 收进专业模式；样本数、区间、回撤、覆盖率保留。
+- **我的研究 `/research`**：自选股 / 个股观察记录 / 历史分析记录。
+- 详见 [`docs/upgrade-v1.md`](docs/upgrade-v1.md)。
 
 ## 功能一：A股·今日（`/home`）
 
@@ -225,10 +240,12 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
     path.py           紫线（medoid）+ 80% 区间（z 标定）
     mtf.py / replay.py / industry.py / update.py
   scripts/            抓数 / 建面板 / 标定 / 误差追踪 / 验证实验
-  tests/              run_tests.py + 58 项测试
+  tests/              run_tests.py + 71 项测试
   docs/method.md      方法说明
   docs/validation.md  验证报告（自动生成）
   docs/regime-validation.md  市场状态四维的历史有效性验证（P1，含明细 CSV）
+  docs/upgrade-v1.md  V1.0 产品升级实施记录（新旧结构对比 / 改动 / 测试）
+  glossary.py        统一指标解释（33 个指标 × 七件套；guide.js 渲染）
   data/               形态对比数据（不进 Git）
 ```
 

@@ -214,3 +214,41 @@ body.is-chart-drag { user-select: none; cursor: grabbing; }
 /* 白色主题：K 线区的黑色半透明底 / 内阴影在纸面上改浅 */
 :root[data-theme="light"] .chart-card .stock-chart { background: rgba(40, 50, 40, .045); }
 :root[data-theme="light"] .stock-chart { box-shadow: inset 0 20px 60px rgba(40, 50, 40, .05); }
+
+/* ============================================================
+   V1.0 · 看股：一眼看懂 / 风险分析 / 行业位置 / 相似走势 / 观察记录
+   ============================================================ */
+.stk-verdict { margin-top: 14px; }
+.verdict-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.vcard { min-width: 0; padding: 12px 13px 11px; border: 1px solid var(--line); background: rgba(var(--hl-rgb), .02); }
+.v-k { display: block; color: var(--faint); font-family: var(--font-label); font-size: 10px; letter-spacing: .08em; }
+.v-v { display: block; margin: 4px 0 3px; font-family: var(--font-serif); font-size: 24px; font-weight: 600; line-height: 1.15; }
+.vcard p { margin: 0 0 4px; color: var(--text-soft); font-size: 11.5px; line-height: 1.6; }
+.vcard .gi { display: inline-block; margin-top: 2px; }
+.risk-grid .ind-grid { margin: 0; }
+.indb-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 7px 0; border-bottom: 1px dotted var(--line); font-size: 12px; }
+.indb-w { color: var(--faint); font-family: var(--font-label); font-size: 10px; letter-spacing: .06em; }
+.indb-row b { font-family: var(--font-label); font-weight: 600; }
+.sim-list { display: grid; gap: 5px; }
+.sim-row { display: flex; align-items: baseline; gap: 10px; padding: 6px 0; border-bottom: 1px dotted var(--line); font-size: 12px; }
+.sim-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sim-name small { margin-left: 5px; color: var(--faint); font-family: var(--font-label); font-size: 10px; }
+.sim-date { color: var(--muted); font-family: var(--font-label); font-size: 10.5px; white-space: nowrap; }
+.sim-fwd { font-family: var(--font-label); font-size: 11.5px; white-space: nowrap; }
+.stk-notes-card { margin-top: 14px; }
+.notes-form { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 8px; }
+.notes-form textarea { flex: 1 1 auto; min-width: 0; resize: vertical; padding: 8px 10px; border: 1px solid var(--line); background: rgba(var(--hl-rgb), .015); color: var(--text); font: 400 12.5px/1.6 var(--font-sans); }
+.notes-form textarea:focus { outline: none; border-color: rgba(var(--accent-rgb), .55); }
+.notes-empty { color: var(--muted); font-size: 12px; }
+.note-item { position: relative; padding: 7px 26px 6px 0; border-bottom: 1px dotted var(--line); }
+.note-item p { margin: 0; font-size: 12.5px; line-height: 1.7; color: var(--text-soft); white-space: pre-wrap; word-break: break-word; }
+.note-item small { display: block; margin-top: 2px; color: var(--faint); font-size: 10px; }
+.note-del { position: absolute; top: 5px; right: 0; width: 22px; height: 22px; border: 0; background: transparent; color: var(--faint); font-size: 16px; line-height: 1; cursor: pointer; }
+.note-del:hover { color: var(--up); }
+@media (max-width: 980px) {
+  .verdict-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 560px) {
+  .verdict-grid { grid-template-columns: 1fr; }
+  .notes-form { flex-direction: column; align-items: stretch; }
+}

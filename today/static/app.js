@@ -131,6 +131,12 @@ function renderBreadth(b) {
         </div>`;
       }).join('')}
     </div>
+    <div class="guide-row">
+      ${G('market_breadth', { value: (b.up || 0) / n * 100 ? ((b.up || 0) / n * 100).toFixed(1) + '%' : '—', state: '' , label: '上涨家数占比' })}
+      ${G('median_return', { value: (b.median_pct == null ? '—' : (b.median_pct > 0 ? '+' : '') + Number(b.median_pct).toFixed(2) + '%'), state: '', label: '涨跌中位数' })}
+      ${G('limit_updown', { value: `${b.limit_up ?? '—'} / ${b.limit_down ?? '—'}`, state: '', label: '涨停 / 跌停' })}
+      ${G('turnover', { value: amt(b.amount_yi), state: '', label: '全市场成交额' })}
+    </div>
     ${ranksHtml(b)}`;
 }
 
@@ -579,6 +585,52 @@ function _regimeTone(s) {
   return 'neu';
 }
 
+const G = (k, o) => (window.AtlasGuide ? AtlasGuide.pop(k, o) : '');
+
+/* ---------------- 今日市场解读（后端规则化 insight；事实 / 推断 / 不确定） ---------------- */
+function renderInsight(ins) {
+  const el = document.getElementById('insightPanel');
+  if (!el) return;
+  el.hidden = false;
+  if (!ins || !ins.ok) {
+    el.innerHTML = `<div class="section-head"><span class="section-num" aria-hidden="true">00</span>
+        <div class="head-copy"><p class="eyebrow">TODAY'S READ</p><h2 id="insightTitle">今日市场解读</h2></div>
+        <span class="hint">规则化生成 · 不是预测</span></div>
+      <div class="warn">${esc((ins && ins.reason) || '数据不足，今天不生成解读。')}</div>`;
+    return;
+  }
+  const tone = ins.tone === 'strong' ? 'is-strong' : (ins.tone === 'weak' ? 'is-weak' : 'is-mixed');
+  const facts = (ins.facts || []).map(f => `<div><dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd></div>`).join('');
+  const infs = (ins.inferences || []).map(x => `<li><b>${esc(x.title || '')}</b>${esc(x.text || '')}${x.basis ? `<small>依据：${esc(x.basis)}</small>` : ''}</li>`).join('');
+  const uncs = (ins.uncertainty || []).map(x => `<li>${esc(x)}</li>`).join('');
+  el.innerHTML = `<div class="section-head">
+      <span class="section-num" aria-hidden="true">00</span>
+      <div class="head-copy"><p class="eyebrow">TODAY'S READ</p><h2 id="insightTitle">今日市场解读</h2></div>
+      <span class="hint">规则化生成 · 不是预测</span>
+    </div>
+    <div class="insight-head ${tone}">
+      <p class="insight-kicker">${esc(ins.label || '—')} · 一句话</p>
+      <h3>${esc(ins.headline || '')}</h3>
+      <p class="insight-sum">${esc(ins.summary || '')}</p>
+    </div>
+    <div class="insight-grid">
+      <div class="insight-block insight-facts">
+        <h4><span class="tier-no">1</span>原始事实</h4>
+        <p class="insight-tip">直接从当日行情快照取数，没做加工。</p>
+        <dl class="insight-fact-list">${facts}</dl>
+      </div>
+      <div class="insight-block insight-infer">
+        <h4><span class="tier-no">2</span>分析推断（规则）</h4>
+        <p class="insight-tip">按固定阈值 / 简单比较算出来，阈值都写在句子里。</p>
+        <ul>${infs}</ul>
+      </div>
+      <div class="insight-block insight-unc">
+        <h4><span class="tier-no">3</span>不确定 / 不能推出</h4>
+        <ul>${uncs}</ul>
+      </div>
+    </div>`;
+}
+
 function renderRegime(r) {
   const el = document.getElementById('regimePanel');
   if (!el) return;
@@ -652,7 +704,22 @@ function renderRegime(r) {
     </div>
     <div class="regime-summary"><span>当前读数</span><b>${esc(r.summary || '—')}</b></div>
     <div class="regime-grid">${breadthCard}${volCard}${industryCard}${etfCard}</div>
-    <p class="regime-note">历史宽度 / 波动 / 行业收益由 A 股日线面板（约 5,149 只）推算；ETF 用最新已公布份额。只描述当下状态，不预测方向。</p>`;
+    <div class="guide-row">
+      ${G('market_breadth', { value: p1(b.up_ratio), state: b.state, label: '市场广度' })}
+      ${G('vol20', { value: p1(v.vol20_pct), state: v.state, label: '市场波动' })}
+      ${G('industry_strength', { value: `${ind.positive_n ?? '—'}/${ind.n ?? '—'} 个行业上涨`, state: ind.state, label: '行业结构' })}
+      ${G('etf_net', { value: (e.last5_money_yi == null ? '—' : sgn(e.last5_money_yi, 1) + ' 亿（近5日）'), state: e.state, label: 'ETF 资金' })}
+    </div>
+    <p class="regime-note">历史宽度 / 波动 / 行业收益由 A 股日线面板（约 5,149 只）推算；ETF 用最新已公布份额。只描述当下状态，不预测方向。</p>
+    <div class="pro-only regime-pro">
+      <b>PRO / 口径与历史验证</b>
+      <ul>
+        <li>四维 24 个口径 × 5/20/60 日 × 4 类目标 = 288 个检验，BH-FDR 校正、块状 Bootstrap 后，只有 4 条通过全部样本外检验。</li>
+        <li>通过：<code>v_vol20 → 未来已实现波动（5日 / 20日）</code>、<code>v_vol_pct → 20日未来波动</code>、<code>i_leader_dur → 60日行业轮动</code>。</li>
+        <li>未通过：广度（含改善）、行业集中度、ETF 资金 → 对未来收益 / 回撤没有稳定预测力。</li>
+        <li>口径与样本：2019-01-02~2026-12-30（1,940 交易日，5,149 只）；训练 / 测试按时间切分；详见 docs/regime-validation.md。</li>
+      </ul>
+    </div>`;
 }
 
 function render(j) {
@@ -660,6 +727,7 @@ function render(j) {
   const clock = (j.asof_time || '') <= '15:00:00' ? '盘中' : '收盘';
   $('#asof').textContent = `${j.asof} 周${wd(j.asof)} · ${clock} ${j.asof_time || ''}`;
   $('#built').textContent = `数据生成 ${j.built_at}`;
+  renderInsight(j.insight);
   renderDataQuality(j.data_quality);
   renderRegime(j.regime);
   renderContinue();

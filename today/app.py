@@ -34,11 +34,15 @@ from werkzeug.middleware.dispatcher import DispatcherMiddleware
 from werkzeug.serving import run_simple
 
 import etf_flow
+import insight
 import market
 import quality
 import regime
 
 ROOT = Path(__file__).resolve().parent
+if str(ROOT.parent) not in sys.path:
+    sys.path.insert(0, str(ROOT.parent))
+import glossary  # noqa: E402  (项目根，统一指标解释)
 DATA = ROOT / "data"
 CACHE = DATA / "today_cache.json"
 TTL = 300.0                      # 缓存 5 分钟
@@ -104,7 +108,7 @@ def build() -> dict:
         regime_data = regime.build(asof, breadth, sectors, national)
     except Exception as e:  # noqa: BLE001
         regime_data = {"ok": False, "reason": f"{type(e).__name__}: {e}"}
-    return {
+    payload = {
         "ok": True, "asof": asof, "asof_time": idx["time"],
         "built_at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "took": round(time.time() - t0, 1),
@@ -112,6 +116,11 @@ def build() -> dict:
         "national": national, "share_update": share_update,
         "data_quality": data_quality, "regime": regime_data, "_ts": time.time(),
     }
+    try:
+        payload["insight"] = insight.build(payload)
+    except Exception as e:  # noqa: BLE001
+        payload["insight"] = {"ok": False, "reason": f"{type(e).__name__}: {e}"}
+    return payload
 
 
 def _read_cache() -> dict | None:
@@ -153,19 +162,41 @@ def index_root():
     return redirect("/home")
 
 
+def _vt(name: str) -> int:
+    try:
+        return int((ROOT / "static" / name).stat().st_mtime)
+    except OSError:
+        return 0
+
+
+def _guide_inject(html: str) -> str:
+    """把统一指标解释（glossary JSON + guide.js）注入页面：替换 <!-- ATLAS_GUIDE -->。"""
+    g = json.dumps(glossary.all_dict(), ensure_ascii=False).replace("</", "<\\/")
+    js = (ROOT / "static" / "guide.js").read_text(encoding="utf-8")
+    block = ("<script>window.ATLAS_GUIDE=" + g + ";</script>\n<script>" + js + "</script>")
+    return html.replace("<!-- ATLAS_GUIDE -->", block)
+
+
 @app.get("/home")
 def index():
     """首页：读 index.html 并给 app.css / app.js 加上 mtime 版本号（改了样式立即生效，不吃旧缓存）。"""
     html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+    html = html.replace('href="/static/app.css"', 'href="/static/app.css?v=%d"' % _vt("app.css"))
+    html = html.replace('src="/static/app.js"', 'src="/static/app.js?v=%d"' % _vt("app.js"))
+    html = _guide_inject(html)
+    r = make_response(html)
+    r.headers["Content-Type"] = "text/html; charset=utf-8"
+    r.headers["Cache-Control"] = "no-store"
+    return r
 
-    def vt(name: str) -> int:
-        try:
-            return int((ROOT / "static" / name).stat().st_mtime)
-        except OSError:
-            return 0
 
-    html = html.replace('href="/static/app.css"', 'href="/static/app.css?v=%d"' % vt("app.css"))
-    html = html.replace('src="/static/app.js"', 'src="/static/app.js?v=%d"' % vt("app.js"))
+@app.get("/research")
+def research():
+    """我的研究：自选股 / 个股观察记录 / 历史分析记录（全部读本机 localStorage）。"""
+    html = (ROOT / "static" / "research.html").read_text(encoding="utf-8")
+    html = html.replace('href="/static/app.css"', 'href="/static/app.css?v=%d"' % _vt("app.css"))
+    html = html.replace('src="/static/research.js"', 'src="/static/research.js?v=%d"' % _vt("research.js"))
+    html = _guide_inject(html)
     r = make_response(html)
     r.headers["Content-Type"] = "text/html; charset=utf-8"
     r.headers["Cache-Control"] = "no-store"
@@ -198,6 +229,11 @@ def api_today():
     if stale and not STATE["building"]:
         _kick()
     out = dict(d)
+    if not out.get("insight"):
+        try:
+            out["insight"] = insight.build(out)
+        except Exception as e:  # noqa: BLE001
+            out["insight"] = {"ok": False, "reason": f"{type(e).__name__}: {e}"}
     out["stale"] = stale
     out["building"] = STATE["building"]
     out["error"] = STATE["error"]

@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#0b0f0e">
 <meta name="color-scheme" content="dark">
 <script>(function(){try{if(localStorage.getItem('atlas-theme')==='light'){var d=document.documentElement;d.setAttribute('data-theme','light');var m=document.querySelector('meta[name="color-scheme"]');if(m)m.setAttribute('content','light');var c=document.querySelector('meta[name="theme-color"]');if(c)c.setAttribute('content','#f4f0e4');}}catch(e){}})();</script>
+<!-- ATLAS_GUIDE -->
 <meta name="description" content="A股·今日：一页看完今天的 A 股——指数、涨跌家数、申万一级行业、国家队 ETF 资金。">
 <title>A股·今日 · A股图鉴</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='4' fill='%23d7f26b'/%3E%3Ctext x='32' y='46' font-size='40' font-family='serif' font-weight='700' text-anchor='middle' fill='%230b0f0e'%3E%E9%89%B4%3C/text%3E%3C/svg%3E">
@@ -23,10 +24,12 @@
         <a href="/home" class="on" aria-current="page" title="首页：A股·今日">A股·今日</a>
         <a href="/stock/" title="看一只股票的 K 线与区间数据">看股</a>
         <a href="/compare/" title="单只股票的历史相似行情 / 80% 区间 / 紫线">形态对比</a>
+        <a href="/research" title="我的研究：自选股 / 观察记录 / 历史分析记录">我的研究</a>
       </nav>
     </div>
     <div class="topbar-right">
       <span class="data-date"><span class="mono">SESSION</span> <b id="asof">—</b></span>
+      <button id="proToggle" class="theme-toggle pro-toggle" type="button" title="专业模式：显示统计口径与验证结果">专业模式</button>
       <button id="themeToggle" class="theme-toggle" type="button" title="切换白色 / 深色主题" aria-label="切换主题">☀ 白色</button>
       <button id="copySummary" class="btn btn-ghost btn-sm" title="复制今日市场摘要">复制摘要</button>
       <button id="refresh" class="btn btn-ghost btn-sm" title="强制重抓今日数据">刷新数据</button>
@@ -89,13 +92,14 @@
   </div>
 
   <div id="content" hidden>
+    <section class="panel insight-panel reveal" id="insightPanel" aria-labelledby="insightTitle"></section>
     <section class="panel dq-panel reveal" id="dataQuality" aria-label="数据状态"></section>
-    <section class="panel regime-panel reveal" id="regimePanel" aria-labelledby="regimeTitle"></section>
     <div id="continueBar" class="continue-bar" hidden></div>
+
     <section class="panel reveal" aria-labelledby="idxTitle">
       <div class="section-head">
         <span class="section-num" aria-hidden="true">01</span>
-        <div class="head-copy"><p class="eyebrow">INDICES</p><h2 id="idxTitle">指数</h2></div>
+        <div class="head-copy"><p class="eyebrow">INDICES</p><h2 id="idxTitle">主要指数</h2></div>
         <span class="hint">红涨绿跌 · 成交额为当日</span>
       </div>
       <div id="indexes" class="idx"></div>
@@ -104,16 +108,18 @@
     <section class="panel reveal" aria-labelledby="breadthTitle">
       <div class="section-head">
         <span class="section-num" aria-hidden="true">02</span>
-        <div class="head-copy"><p class="eyebrow">MARKET BREADTH</p><h2 id="breadthTitle">市场温度</h2></div>
+        <div class="head-copy"><p class="eyebrow">MARKET BREADTH</p><h2 id="breadthTitle">上涨与下跌</h2></div>
         <span class="hint" id="breadthHint"></span>
       </div>
       <div id="breadth"></div>
     </section>
 
+    <section class="panel regime-panel reveal" id="regimePanel" aria-labelledby="regimeTitle"></section>
+
     <section class="panel reveal" aria-labelledby="sectorTitle">
       <div class="section-head">
-        <span class="section-num" aria-hidden="true">03</span>
-        <div class="head-copy"><p class="eyebrow">SECTORS · SW LEVEL 1</p><h2 id="sectorTitle">行业</h2></div>
+        <span class="section-num" aria-hidden="true">04</span>
+        <div class="head-copy"><p class="eyebrow">SECTORS · SW LEVEL 1</p><h2 id="sectorTitle">行业排行</h2></div>
         <span class="hint">申万一级 · 等权平均涨跌 · 家数「涨/总数」</span>
       </div>
       <div class="sector-tools">
@@ -132,8 +138,8 @@
 
     <section class="panel reveal" aria-labelledby="etfTitle">
       <div class="section-head">
-        <span class="section-num" aria-hidden="true">04</span>
-        <div class="head-copy"><p class="eyebrow">NATIONAL TEAM · ETF FLOW</p><h2 id="etfTitle">国家队资金 · ETF 份额</h2></div>
+        <span class="section-num" aria-hidden="true">05</span>
+        <div class="head-copy"><p class="eyebrow">NATIONAL TEAM · ETF FLOW</p><h2 id="etfTitle">ETF 份额变化</h2></div>
         <span class="hint">每日盘后由交易所公示</span>
       </div>
       <div id="national"></div>
@@ -141,8 +147,8 @@
 
     <section class="panel reveal" aria-labelledby="shareTitle">
       <div class="section-head">
-        <span class="section-num" aria-hidden="true">05</span>
-        <div class="head-copy"><p class="eyebrow">5-YEAR RELATIONSHIP</p><h2 id="shareTitle">ETF 份额 × 上证指数</h2></div>
+        <span class="section-num" aria-hidden="true">06</span>
+        <div class="head-copy"><p class="eyebrow">5-YEAR RELATIONSHIP</p><h2 id="shareTitle">历史比较 · ETF 份额 × 上证指数</h2></div>
         <span class="hint">份额涨 = 一级市场净申购 · 看它和指数走势的关系</span>
       </div>
       <div class="shctl">

@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import json
 import math
 import os
 import sys
@@ -24,6 +25,19 @@ from ssim import panel as panel_mod  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 app = Flask(__name__, static_folder=os.path.join(HERE, "static"), static_url_path="")
+
+
+def _guide_inject(html: str) -> str:
+    """注入统一指标解释（glossary JSON + today/static/guide.js）。"""
+    try:
+        import glossary  # noqa: PLC0415
+        g = json.dumps(glossary.all_dict(), ensure_ascii=False).replace("</", "<\\/")
+        with open(ROOT / "today" / "static" / "guide.js", encoding="utf-8") as fh:
+            js = fh.read()
+        return html.replace("<!-- ATLAS_GUIDE -->",
+                            "<script>window.ATLAS_GUIDE=" + g + ";</script>\n<script>" + js + "</script>")
+    except Exception:  # noqa: BLE001
+        return html
 
 _PERIODS = {"d": ("日线", "天"), "w": ("周线", "周"), "m": ("月线", "月")}
 
@@ -197,6 +211,7 @@ def index():
 
     html = html.replace('href="app.css"', 'href="app.css?v=%d"' % vt("app.css"))
     html = html.replace('src="app.js"', 'src="app.js?v=%d"' % vt("app.js"))
+    html = _guide_inject(html)
     r = make_response(html)
     r.headers["Content-Type"] = "text/html; charset=utf-8"
     return r
@@ -262,6 +277,25 @@ def api_quotes():
     return jsonify({"ok": True, "n": len(out), "quotes": out})
 
 
+def _industry_brief(code: str) -> dict:
+    """同行业相对强弱（申万一级，20/60 日）——只读价格，不含基本面。"""
+    try:
+        from ssim import industry as industry_mod  # noqa: PLC0415
+        p = panel_mod.load("d", _market(code))
+        j = p.pos.get(code)
+        if j is None:
+            return {"available": False, "reason": "面板里没有这只"}
+        C = p.C[:, j]
+        idx = np.where(np.isfinite(C))[0]
+        t = int(idx[-1])
+        items = [industry_mod.strength("d", code, t, H) for H in (20, 60)]
+        r = items[0]
+        return {"available": bool(r.get("available")), "sw1": r.get("sw1"), "sw2": r.get("sw2"),
+                "items": items}
+    except Exception as e:  # noqa: BLE001
+        return {"available": False, "reason": str(e)[:120]}
+
+
 @app.get("/api/stock")
 def api_stock():
     code = (request.args.get("code") or "").strip()
@@ -292,6 +326,7 @@ def api_stock():
         "l": _num_arr(p.L[:, j]), "c": _num_arr(C), "v": _num_arr(p.V[:, j]),
         "T": p.T, "first": first, "last": last, "last_date": p.dates[last],
         "stats": st,
+        "industry": _industry_brief(code),
     })
 
 

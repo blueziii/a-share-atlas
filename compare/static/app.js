@@ -31,6 +31,7 @@ const DIMS = [
   ['price', '价形'], ['vol', '量能'], ['amp', '振幅'],
   ['kdj', 'KDJ'], ['macd', 'MACD'], ['mkt', '大盘']
 ];
+const _gp = (k, o) => (window.AtlasGuide ? AtlasGuide.pop(k, o) : '');
 
 let STOCKS = [], CUR = null, PERIOD = 'w';
 let OV = null, SEL = { i0: 0, i1: 0 }, H = 26;
@@ -688,7 +689,7 @@ function renderResult() {
       <div class="cdate">${esc(m.start)} → ${esc(m.end)}</div>
       <div class="cfwd ${m.fwd_ret_pct >= 0 ? 'up' : 'down'}"><span>之后 ${H} ${esc(unit)}</span><b>${fmtPct(m.fwd_ret_pct)}</b></div>
       <div class="spark">${sparkSvg(m.fwd_path || [])}</div>
-      ${dimsRow(m)}
+      <div class="pro-only">${dimsRow(m)}</div>
     </article>`).join('');
 
   const scans = scanRows.map((s2, i) => `
@@ -751,6 +752,16 @@ function renderResult() {
       </div>
     </div>
 
+    <div class="guide-row">
+      ${_gp('band80', { value: fmtPct(loPct, 0) + ' ~ ' + fmtPct(hiPct, 0), state: '名义 80% · 实测 ' + cov, label: '80% 区间' })}
+      ${_gp('purple_line', { value: pathEnd == null ? '—' : fmtPct(pathEnd, 1), state: 'medoid', label: '紫线' })}
+      ${_gp('sample_n', { value: String(nScen) + ' 段（候选 ' + (a.n_cand != null ? a.n_cand : '—') + '）', state: '', label: '相似样本数量' })}
+      ${_gp('coverage_measured', { value: cov, state: '名义 80%', label: '样本外覆盖率' })}
+      ${_gp('vol_est', { value: rk.vol_pct != null ? Number(rk.vol_pct).toFixed(1) + '%' : '—', state: '', label: '近期波动估计' })}
+      ${_gp('mdd_dist', { value: rk.mdd2 ? Number(rk.mdd2.p50).toFixed(1) + '%' : '—', state: '', label: '最大回撤分布' })}
+      ${_gp('similarity', { value: '', state: '', label: '相似度（六维分）' })}
+    </div>
+
     <div class="chart-card">
       <div class="chart-bar">
         <div class="legend">
@@ -799,13 +810,13 @@ function renderResult() {
     </div>
 
     ${scanRows.length ? `
-    <div class="sect">
-      <div class="sect-head"><h3>全市场扫描</h3><span class="count-pill">${scanRows.length} 只</span></div>
+    <div class="sect pro-only">
+      <div class="sect-head"><h3>全市场扫描 <span class="pro-tag">PRO</span></h3><span class="count-pill">${scanRows.length} 只</span></div>
       <p class="sectnote">截至 <b>${esc(endDay)}</b>，还有谁和这段形态像：同一天收尾的窗口横向比出来的六维分（横截面，不是历史检索）。点击切换。</p>
       <ol class="scanlist">${scans}</ol>
     </div>` : ''}
 
-    <details class="method">
+    <details class="method pro-only">
       <summary><span class="eyebrow">METHOD</span><b>这些数字怎么来的</b></summary>
       <div class="method-body"><ol>
       <li><b>相似度</b>：六维加权——价格形态 0.60 / 量能 0.12 / 振幅 0.06 / KDJ 0.06 / MACD 0.06 / 大盘 0.10；形态通道低于 0.70、涨跌节奏低于 0.20 的候选不要。</li>

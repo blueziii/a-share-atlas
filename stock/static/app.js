@@ -251,6 +251,148 @@ function renderDeep() {
   ].join('');
 }
 
+const _gp = (k, o) => (window.AtlasGuide ? AtlasGuide.pop(k, o) : '');
+const NOTES_KEY = 'atlas_stock_notes_v1';
+
+/* ---------------- V1.0 一眼看懂（第一层：趋势 / 相对大盘 / 风险 / 位置） ---------------- */
+function trendState(s) {
+  s = s || {};
+  if (s.price == null || s.ma20 == null || s.ma60 == null || s.ret20 == null) {
+    return { label: '—', tone: '', text: '数据不足，暂不判断趋势。' };
+  }
+  if (s.price > s.ma20 && s.ma20 > s.ma60 && s.ret20 > 0) {
+    return { label: '偏强', tone: 'up', text: '现价在 MA20 上方，MA20 在 MA60 上方，20 日收益为正。' };
+  }
+  if (s.price < s.ma20 && s.ma20 < s.ma60 && s.ret20 < 0) {
+    return { label: '偏弱', tone: 'down', text: '现价在 MA20 下方，MA20 在 MA60 下方，20 日收益为负。' };
+  }
+  return { label: '震荡', tone: '', text: '价格 / 均线 / 20 日收益没有同向排列。' };
+}
+
+function renderVerdict() {
+  const box = $('#stockVerdict'); if (!box || !D) return;
+  const s = D.stats || {};
+  const tr = trendState(s);
+  const rel = s.rel20;
+  const vol = s.vol20_pct, mdd = s.mdd1y_pct, pos = s.range_pos;
+  const relWord = rel == null ? '—' : (rel > 0 ? '跑赢' : rel < 0 ? '跑输' : '持平');
+  const v = rel == null ? '—' : (rel > 0 ? '+' : '') + Number(rel).toFixed(1) + 'pt';
+  box.innerHTML = `<div class="verdict-grid">
+    <div class="vcard"><span class="v-k">趋势状态</span><b class="v-v ${tr.tone}">${tr.label}</b><p>${esc(tr.text)}</p>
+      ${_gp('trend_state', { value: tr.label, state: tr.tone === 'up' ? '偏强' : tr.tone === 'down' ? '偏弱' : '震荡', label: '趋势状态怎么读' })}</div>
+    <div class="vcard"><span class="v-k">相对大盘 · 20日</span><b class="v-v ${cls(rel)}">${v}</b>
+      <p>${rel == null ? '—' : '20 日' + relWord + '等权全市场 ' + Math.abs(Number(rel)).toFixed(1) + ' 个百分点'}</p>
+      ${_gp('rel_market', { value: v, state: relWord, label: '相对大盘怎么读' })}</div>
+    <div class="vcard"><span class="v-k">风险 · 近1年最大回撤</span><b class="v-v down">${mdd == null ? '—' : fnum(mdd, 1) + '%'}</b>
+      <p>20日年化波动 ${vol == null ? '—' : fnum(vol, 1) + '%'} · 52周位置 ${pos == null ? '—' : fnum(pos, 1) + '%'}</p>
+      ${_gp('mdd1y', { value: mdd == null ? '—' : fnum(mdd, 1) + '%', state: '历史已发生', label: '最大回撤怎么读' })}</div>
+    <div class="vcard"><span class="v-k">价格位置 · 52周</span><b class="v-v">${pos == null ? '—' : fnum(pos, 1) + '%'}</b>
+      <p>距高 ${fpct(s.dist_high, 1)} · 距低 ${fpct(s.dist_low, 1)}</p>
+      ${_gp('range_pos', { value: pos == null ? '—' : fnum(pos, 1) + '%', state: '0% 低 / 100% 高', label: '52周位置怎么读' })}</div>
+  </div>`;
+}
+
+function renderRisk() {
+  const box = $('#stockRisk'); if (!box || !D) return;
+  const s = D.stats || {};
+  box.innerHTML = `<div class="ind-grid">
+      ${indCard('20日年化波动', s.vol20_pct == null ? '—' : fnum(s.vol20_pct, 1) + '%', '', '对数收益 × √252')}
+      ${indCard('60日年化波动', s.vol60_pct == null ? '—' : fnum(s.vol60_pct, 1) + '%', '', s.vol20_pct != null && s.vol60_pct != null ? (s.vol20_pct >= s.vol60_pct ? '短期比中期更晃' : '短期比中期安静') : '')}
+      ${indCard('近1年最大回撤', s.mdd1y_pct == null ? '—' : fnum(s.mdd1y_pct, 1) + '%', 'down', s.mdd1y_peak ? `峰 ${String(s.mdd1y_peak).slice(2)} → 谷 ${String(s.mdd1y_trough).slice(2)}` : '')}
+      ${indCard('52周区间位置', s.range_pos == null ? '—' : fnum(s.range_pos, 1) + '%', '', `距高 ${fpct(s.dist_high, 1)} · 距低 ${fpct(s.dist_low, 1)}`)}
+      ${indCard('距52周高点', fpct(s.dist_high, 1), cls(s.dist_high), '负数 = 在一年高点下方')}
+      ${indCard('距52周低点', fpct(s.dist_low, 1), cls(s.dist_low), '正数 = 在一年低点上方')}
+    </div>
+    <div class="guide-row">
+      ${_gp('vol20_stock', { value: s.vol20_pct == null ? '—' : fnum(s.vol20_pct, 1) + '%', state: '', label: '20日波动' })}
+      ${_gp('vol60_stock', { value: s.vol60_pct == null ? '—' : fnum(s.vol60_pct, 1) + '%', state: '', label: '60日波动' })}
+      ${_gp('mdd1y', { value: s.mdd1y_pct == null ? '—' : fnum(s.mdd1y_pct, 1) + '%', state: '', label: '最大回撤' })}
+      ${_gp('range_pos', { value: s.range_pos == null ? '—' : fnum(s.range_pos, 1) + '%', state: '', label: '52周位置' })}
+    </div>
+    <p class="deep-note">风险分析 = 把已经发生的「晃动力度 / 最坏回撤 / 现在的位置」摆出来，不是对未来下跌的预测。波动率水平对「未来已实现波动」有历史验证（docs/regime-validation.md），但不判断涨跌方向。</p>`;
+}
+
+/* ---------------- V1.0 行业位置（申万一级） ---------------- */
+function renderIndustry() {
+  const box = $('#stockIndustry'); if (!box || !D) return;
+  const meta = $('#stkIndusMeta');
+  const ind = D.industry || {};
+  if (!ind.available) {
+    if (meta) meta.textContent = '—';
+    box.innerHTML = `<div class="warn">${esc(ind.reason || '暂无同行业数据（美股暂不提供行业分类）')}</div>`;
+    return;
+  }
+  if (meta) meta.textContent = `申万一级 · ${ind.sw1 || '—'}${ind.sw2 ? ' / ' + ind.sw2 : ''}`;
+  const rows = (ind.items || []).filter(it => it && it.available).map(it =>
+    `<div class="indb-row"><span class="indb-w">近 ${it.window} 日</span>
+      <b class="${cls(it.ret_pct)}">${fpct(it.ret_pct, 1)}</b>
+      <span>行业中位 <b class="${cls(it.ind_median_pct)}">${fpct(it.ind_median_pct, 1)}</b></span>
+      <span>行业平均 <b class="${cls(it.ind_avg_pct)}">${fpct(it.ind_avg_pct, 1)}</b></span>
+      <span>排名 <b>${it.rank}/${it.n}</b> · 强于 ${fnum(it.pct, 0)}% 同行</span></div>`).join('');
+  const r0 = (ind.items || [])[0] || {};
+  box.innerHTML = (rows || '<div class="warn">同行业样本太少</div>')
+    + `<div class="guide-row">${_gp('industry_rank', { value: r0.available ? r0.rank + '/' + r0.n : '—', state: '', label: '同行业相对强弱' })}</div>
+       <p class="deep-note">同行业 = 申万一级行业（近 20 / 60 日等权收益排名）。只用价格算，不含基本面 / 事件。</p>`;
+}
+
+/* ---------------- V1.0 历史相似走势（调「形态对比」的 /api/analog） ---------------- */
+let SIM_SEQ = 0;
+async function loadSimilar() {
+  const box = $('#stockSimilar'); if (!box || !D) return;
+  const meta = $('#stkSimMeta');
+  const seq = ++SIM_SEQ;
+  const L = state.period === 'd' ? 20 : (state.period === 'w' ? 12 : 6);
+  const H = state.period === 'd' ? 20 : (state.period === 'w' ? 8 : 3);
+  const i1 = D.last, i0 = Math.max(D.first, i1 - L + 1);
+  if (i1 - i0 + 1 < 6) { box.innerHTML = '<div class="warn">历史太短，无法检索相似走势。</div>'; return; }
+  const url = '../compare/api/analog?period=' + encodeURIComponent(state.period) + '&code=' + encodeURIComponent(D.code) + '&i0=' + i0 + '&i1=' + i1 + '&H=' + H;
+  try {
+    const a = await fetch(url, { cache: 'no-store' }).then(r => r.json());
+    if (seq !== SIM_SEQ) return;
+    if (!a || a.error) throw new Error((a && a.error) || 'no data');
+    const ms = a.matches || [];
+    if (meta) meta.textContent = `最近 ${i1 - i0 + 1} ${D.unit || ''}窗口 · 看未来 ${H} ${D.unit || ''} · 样本 ${a.n_kept != null ? a.n_kept : ms.length} 段`;
+    if (!ms.length) { box.innerHTML = '<div class="warn">没有找到形态足够相似的片段。</div>'; return; }
+    const top = ms.slice(0, 3).map(m => `<div class="sim-row">
+        <span class="sim-name">${esc(m.name)}<small>${esc(String(m.code || '').replace(/^us/i, ''))}</small></span>
+        <span class="sim-date">${esc(m.start)} → ${esc(m.end)}</span>
+        <span class="sim-fwd ${cls(m.fwd_ret_pct)}">之后 ${H} ${esc(D.unit || '')} ${fpct(m.fwd_ret_pct, 1)}</span>
+      </div>`).join('');
+    box.innerHTML = `<div class="sim-list">${top}</div>
+      <p class="deep-note">历史相似 ≠ 未来重演；样本 ${a.n_kept != null ? a.n_kept : ms.length} 段（候选 ${a.n_cand != null ? a.n_cand : '—'}）。这里只摆「后来实际发生了什么」，不预测方向。</p>
+      <a class="btn btn-ghost btn-sm" href="/compare/?code=${encodeURIComponent(D.code)}&period=${encodeURIComponent(state.period)}&i0=${i0}&i1=${i1}&H=${H}">去「形态对比」看完整版 →</a>`;
+  } catch (e) {
+    if (seq !== SIM_SEQ) return;
+    box.innerHTML = '<div class="warn">相似走势暂不可用（需要「形态对比」服务在线）。</div>';
+  }
+}
+
+/* ---------------- V1.0 个股观察记录（localStorage，也出现在「我的研究」） ---------------- */
+function readNotes() {
+  try { const a = JSON.parse(localStorage.getItem(NOTES_KEY) || '[]'); return Array.isArray(a) ? a.filter(Boolean) : []; } catch (e) { return []; }
+}
+function writeNotes(list) { try { localStorage.setItem(NOTES_KEY, JSON.stringify(list.slice(0, 200))); } catch (e) {} }
+function renderNotes() {
+  const box = $('#stockNotes'); if (!box || !D) return;
+  const list = readNotes().filter(n => n.code === D.code);
+  if (!list.length) { box.innerHTML = '<div class="notes-empty">还没有记录。想到什么就记一笔（只存在本机，也出现在「我的研究」）。</div>'; return; }
+  box.innerHTML = list.map(n => `<div class="note-item"><p>${esc(n.text)}</p>
+      <small>${esc(new Date(n.at).toLocaleString('zh-CN', { hour12: false }))}</small>
+      <button type="button" class="note-del" data-id="${esc(n.id)}" aria-label="删除这条观察记录" title="删除">×</button></div>`).join('');
+}
+function saveNote() {
+  if (!D) return;
+  const ta = $('#noteText'), btn = $('#noteSave');
+  const text = (ta && ta.value || '').trim();
+  if (!text) { if (btn) { btn.textContent = '先写点什么'; setTimeout(() => { if (btn.isConnected) btn.textContent = '记一笔'; }, 1400); } return; }
+  const list = readNotes();
+  list.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), code: D.code, name: D.name, text, at: new Date().toISOString() });
+  writeNotes(list);
+  if (ta) ta.value = '';
+  renderNotes();
+  if (btn) { btn.textContent = '已记下 ✓'; setTimeout(() => { if (btn.isConnected) btn.textContent = '记一笔'; }, 1400); }
+}
+
 function renderMeta() {
   const s = D.stats || {};
   $('#lastDate').textContent = D.last_date || '—';
@@ -285,6 +427,11 @@ function renderMeta() {
     }));
   } catch (e) {}
   updateWatchBtn();
+  renderVerdict();
+  renderRisk();
+  renderIndustry();
+  renderNotes();
+  loadSimilar();
 }
 
 function drawChart() {
@@ -565,6 +712,16 @@ function endChartDrag() {
 }
 window.addEventListener('pointerup', endChartDrag);
 window.addEventListener('pointercancel', endChartDrag);
+
+(function bindNotes() {
+  const b = $('#noteSave'); if (b) b.addEventListener('click', saveNote);
+  const box = $('#stockNotes');
+  if (box) box.addEventListener('click', e => {
+    const d = e.target.closest('.note-del'); if (!d) return;
+    writeNotes(readNotes().filter(n => String(n.id) !== d.getAttribute('data-id')));
+    renderNotes();
+  });
+})();
 
 init();
 

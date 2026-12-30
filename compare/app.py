@@ -36,6 +36,19 @@ from ssim.analog import searcher  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 app = Flask(__name__, static_folder=os.path.join(HERE, "static"), static_url_path="")
 
+
+def _guide_inject(html: str) -> str:
+    """注入统一指标解释（glossary JSON + today/static/guide.js）。"""
+    try:
+        import glossary  # noqa: PLC0415
+        g = json.dumps(glossary.all_dict(), ensure_ascii=False).replace("</", "<\\/")
+        with open(os.path.join(ROOT, "today", "static", "guide.js"), encoding="utf-8") as fh:
+            js = fh.read()
+        return html.replace("<!-- ATLAS_GUIDE -->",
+                            "<script>window.ATLAS_GUIDE=" + g + ";</script>\n<script>" + js + "</script>")
+    except Exception:  # noqa: BLE001
+        return html
+
 import threading  # noqa: E402
 
 UPD = {"running": False, "ok": None, "msg": "", "changed": None, "code": None,
@@ -104,6 +117,7 @@ def index():
         html = html.replace('href="/app.css', 'href="%s/app.css' % root)
         html = html.replace('src="/app.js', 'src="%s/app.js' % root)
         html = html.replace('href="/about"', 'href="%s/about"' % root)
+    html = _guide_inject(html)
     r = make_response(html)
     r.headers["Content-Type"] = "text/html; charset=utf-8"
     r.headers["Cache-Control"] = "no-store"
@@ -146,6 +160,7 @@ def about():
             "var c=document.querySelector('meta[name=theme-color]');if(c)c.setAttribute('content','#f4f0e4');"
             "}}catch(e){}})();</script>"
             "<title>方法与验证 · A股图鉴</title>"
+            "<!-- ATLAS_GUIDE -->"
             "<link rel='icon' href=\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='4' fill='%23d7f26b'/%3E%3Ctext x='32' y='46' font-size='42' font-family='serif' font-weight='700' text-anchor='middle' fill='%230b0f0e'%3E%E9%89%B4%3C/text%3E%3C/svg%3E\">"
             "<link rel='stylesheet' href='" + root + "/app.css'></head><body class='doc-body'>"
             "<header class='topbar'><div class='wrap topbar-in'><div class='topbar-left'>"
@@ -153,8 +168,11 @@ def about():
             "<a class='brandword' href='/home'>A股图鉴</a>"
             "<nav class='topnav'><a href='/home'>A股·今日</a>"
             "<a href='/stock/'>看股</a>"
-            "<a href='" + root + "/' class='on' aria-current='page'>形态对比</a></nav></div>"
-            "<div class='topbar-right'><button id='themeToggle' class='theme-toggle' type='button' "
+            "<a href='" + root + "/' class='on' aria-current='page'>形态对比</a>"
+            "<a href='/research'>我的研究</a></nav></div>"
+            "<div class='topbar-right'><button id='proToggle' class='theme-toggle pro-toggle' type='button' "
+            "title='专业模式：显示统计口径与验证'>专业模式</button>"
+            "<button id='themeToggle' class='theme-toggle' type='button' "
             "title='切换白色 / 深色主题' aria-label='切换主题'>☀ 白色</button>"
             "<a class='toplink' href='" + root + "/'>&larr; 返回对照</a></div>"
             "</div></header>"
@@ -172,6 +190,7 @@ def about():
              "try{localStorage.setItem('atlas-theme',n);}catch(e){}"
              "if(n==='light')r.setAttribute('data-theme','light');else r.removeAttribute('data-theme');"
              "location.reload();});})();</script></body></html>")
+    page = _guide_inject(page)
     r = make_response(page)
     r.headers["Content-Type"] = "text/html; charset=utf-8"
     return r
