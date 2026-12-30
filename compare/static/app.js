@@ -1323,7 +1323,9 @@ async function _updStartAll() {
   } else if (jj.already) {
     const st = jj.status || {};
     _updShowPanel(st);
-    await _updWatchAll(st.mode === 'one');
+    // 别的市场正在跑全市场任务时，也要等它结束后再启动当前市场，不能把它当成自己的任务
+    const waitThenStart = st.mode === 'one' || (st.mode === 'all' && st.market && st.market !== _updMarket);
+    await _updWatchAll(waitThenStart);
   } else {
     await _updWatchAll(false);
   }

@@ -276,7 +276,15 @@ def api_replay():
         H = int(request.args.get("H") or config.DEFAULT_H[period])
         L = int(request.args.get("L") or config.DEFAULT_L[period])
         market = combined.market_of(code)
-        return jsonify(replay_mod.replay(period, code, i1, back, H=H, L=L, market=market))
+        kept = None
+        try:
+            i0 = i1 - back
+            if back >= 1 and i0 >= 0:
+                kept = combined.kept_refs(period, code, i0, L, H, k=30)
+        except Exception:  # noqa: BLE001
+            kept = None
+        return jsonify(replay_mod.replay(period, code, i1, back, H=H, L=L,
+                                         market=market, kept_refs=kept))
     except Exception as e:  # noqa: BLE001
         return jsonify({"error": str(e)}), 400
 
@@ -329,8 +337,11 @@ def api_update():
                 from ssim import update as update_mod
             res = update_mod.fetch_and_update(code)
             UPD["changed"] = bool(res["changed"])
-            UPD["msg"] = ("有新数据：+%d 根，已重建面板" % res["n_new"]) if res["changed"] \
-                else "没有新 K 线"
+            if res["changed"]:
+                UPD["msg"] = ("有新数据：+%d 根，已重建面板" % res["n_new"]) if res["n_new"] > 0 \
+                    else "复权数据有变化，已重建面板"
+            else:
+                UPD["msg"] = "没有新 K 线"
             UPD["phase"] = "done"
             if res["changed"]:
                 # 面板 / σ / Searcher 全是进程内缓存，重建后必须清掉

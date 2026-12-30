@@ -45,7 +45,8 @@ def fetch_and_update(code: str, rebuild: bool = True) -> dict:
             if not changed:
                 changed = not (new["d"].shape == old["d"].shape
                                and np.array_equal(new["d"], old["d"])
-                               and np.array_equal(new["v"], old["v"]))
+                               and np.allclose(new["v"], old["v"], rtol=1e-4, atol=1e-3,
+                                               equal_nan=True))
         if changed:
             raw[code] = new
             _save(raw)

@@ -128,7 +128,7 @@ def build_all(verbose: bool = True, market: str = "cn") -> None:
         np.savez(feat_path(period, market),
                  vol=ch["vol"], kdj=ch["kdj"], macd=ch["macd"])
         if verbose:
-            print(f"  {period}: {len(dts)} × {len(codes)}  -> panel_{period}.npz", flush=True)
+            print(f"  {period}: {len(dts)} × {len(codes)}  -> {panel_path(period, market).name}", flush=True)
 
     save("d", dates, O, H, L, C, V)
 

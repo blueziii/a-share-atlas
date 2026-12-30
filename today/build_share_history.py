@@ -309,9 +309,10 @@ def main():
             "missing_days": missing[:20], "n_missing": len(missing)}
     (DATA / "share_hist_meta.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
     print("done:", json.dumps(meta, ensure_ascii=False))
-    # 抽查：12-25 的核心池合计
-    tot = sum(merged.get("2026-12-25", {}).values())
-    print("check 2026-12-25 核心池合计(亿份):", round(tot / 1e4, 1))
+    # 抽查最后一个交易日核心池合计
+    last = dates[-1]
+    tot = sum(merged.get(last, {}).values())
+    print(f"check {last} 核心池合计(亿份):", round(tot / 1e4, 1))
 
 
 if __name__ == "__main__":

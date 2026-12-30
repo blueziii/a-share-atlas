@@ -75,6 +75,7 @@ def main(argv) -> int:
             out = json.loads(fp.read_text(encoding="utf-8"))
         except Exception:
             pass
+    out["generated_at"] = time.strftime("%Y-%m-%d %H:%M")
     if len(args) >= 2:
         gears = [(args[0], int(args[1]))]
     else:
