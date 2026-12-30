@@ -35,6 +35,40 @@ let etfTab = 'core';
 const etfSort = { core: '', movers: '', watch: '' };
 let LAST_TODAY = null, TOAST_TIMER = null;
 
+const ATLAS_CTX_KEY = 'atlas_last_stock_v1';
+function readAtlasCtx() {
+  try {
+    const c = JSON.parse(localStorage.getItem(ATLAS_CTX_KEY) || 'null');
+    return c && c.code ? c : null;
+  } catch (e) { return null; }
+}
+function atlasCtxQuery(c) {
+  return '?code=' + encodeURIComponent(c.code) + '&period=' + encodeURIComponent(c.period || 'd');
+}
+function updateAtlasLinks() {
+  const c = readAtlasCtx();
+  if (!c) return;
+  const qs = atlasCtxQuery(c);
+  document.querySelectorAll('.topnav a[href^="/stock"]').forEach(a => a.setAttribute('href', '/stock/' + qs));
+  document.querySelectorAll('.topnav a[href^="/compare"]').forEach(a => a.setAttribute('href', '/compare/' + qs));
+}
+function renderContinue() {
+  const el = document.getElementById('continueBar');
+  if (!el) return;
+  const c = readAtlasCtx();
+  if (!c) { el.hidden = true; return; }
+  const qs = atlasCtxQuery(c);
+  const plain = String(c.code).replace(/^us/i, '').replace(/^(sh|sz)/i, '');
+  el.hidden = false;
+  el.innerHTML = `<span class="cb-kicker">CONTINUE / 继续看</span>`
+    + `<b>${esc(c.name || c.code)}</b><span class="cb-code">${esc(plain)}</span>`
+    + `<span class="cb-actions">`
+    + `<a href="/stock/${qs}">看股 K 线 <span aria-hidden="true">→</span></a>`
+    + `<a href="/compare/${qs}">形态对比 <span aria-hidden="true">→</span></a>`
+    + `</span>`;
+  updateAtlasLinks();
+}
+
 function toast(msg) {
   const el = document.getElementById('toast');
   if (!el) return;
@@ -107,8 +141,12 @@ function rankRow(r, i) {
     + `<span class="rkp ${cls(r.pct)}">${spct(r.pct)}</span>`
     + `<span class="rka">${amt(r.amount_yi)}</span>`;
   if (r.sym) {
-    return `<a class="rk" href="/compare/?code=${r.sym}&period=w" target="_blank"`
-      + ` title="去「形态对比」看 ${esc(r.name)} 的历史相似行情">${inner}</a>`;
+    return `<div class="rkrow">`
+      + `<a class="rk" href="/compare/?code=${r.sym}&period=w" target="_blank"`
+      + ` title="去「形态对比」看 ${esc(r.name)} 的历史相似行情">${inner}</a>`
+      + `<a class="rkquick" href="/stock/?code=${r.sym}&period=d" target="_blank"`
+      + ` title="去「看股」看 ${esc(r.name)} 的 K 线">看股</a>`
+      + `</div>`;
   }
   return `<span class="rk">${inner}</span>`;
 }
@@ -117,7 +155,7 @@ function ranksHtml(b) {
   if (!b.gainers || !b.gainers.length) return '';
   return `<div class="rank2">
     <div class="rankcol">
-      <div class="h3">涨幅榜 · 前 10 <span class="rknote">点名字 →「形态对比」看它</span></div>
+      <div class="h3">涨幅榜 · 前 10 <span class="rknote">点名字 →「形态对比」· 右侧「看股」看 K 线</span></div>
       ${b.gainers.map((r, i) => rankRow(r, i)).join('')}
     </div>
     <div class="rankcol">
@@ -628,6 +666,7 @@ function render(j) {
   $('#built').textContent = `数据生成 ${j.built_at}`;
   renderDataQuality(j.data_quality);
   renderRegime(j.regime);
+  renderContinue();
   renderPulse(j, clock);
   renderIndexes(j.indexes || []);
   renderBreadth(j.breadth);
@@ -803,4 +842,5 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && document.activeElement === $('#secQ')) $('#secQ').blur();
 });
 
+renderContinue();
 poll();

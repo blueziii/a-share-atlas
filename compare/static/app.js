@@ -37,6 +37,7 @@ let DRAG_START_SEL = null;
 let CHART_INFO = null;
 let URLQ = new URLSearchParams(location.search);
 let APPLY_URL = true;
+const ATLAS_CTX_KEY = 'atlas_last_stock_v1';
 const LS = readJson('ssim_last', {});
 let PENDING_SEL = null, PENDING_H = null;
 let SUG_IDX = -1, SUG_ITEMS = [];
@@ -113,7 +114,19 @@ function syncUrl() {
     u.searchParams.set('H', H);
     history.replaceState(null, '', u.toString());
     writeJson('ssim_last', { code: CUR.code, period: PERIOD, H: H });
+    writeJson(ATLAS_CTX_KEY, { code: CUR.code, name: CUR.name, market: codeMarket(CUR.code), period: PERIOD });
+    updateStockNav();
   } catch (e) {}
+}
+
+function updateStockNav() {
+  if (!CUR) return;
+  const href = '/stock/?code=' + encodeURIComponent(CUR.code) + '&period=' + encodeURIComponent(PERIOD);
+  $$('.topnav a[href^="/stock"]').forEach(a => a.setAttribute('href', href));
+}
+function readAtlasCtx() {
+  const c = readJson(ATLAS_CTX_KEY, null);
+  return c && c.code ? c : null;
 }
 
 function setSegUI() {
@@ -690,6 +703,7 @@ function renderResult() {
       <div class="head-copy"><p class="eyebrow">THE ANALOGUE</p><h2>对照结果</h2></div>
       <div class="head-actions">
         <button type="button" id="sharebtn" class="btn btn-ghost" title="复制当前视图链接">复制链接</button>
+        <a class="btn btn-ghost" href="/stock/?code=${encodeURIComponent(d.code)}&period=${encodeURIComponent(PERIOD)}" title="去「看股」看它的 K 线、区间与回撤">看股 <span aria-hidden="true">↗</span></a>
         <button type="button" id="savebtn" class="btn btn-ghost" title="把当前窗口存入研究档案">存入档案</button>
         <button type="button" id="csvbtn" class="btn btn-accent" title="把当前结果导出为 CSV">导出 CSV <span aria-hidden="true">↗</span></button>
       </div>
@@ -1470,11 +1484,12 @@ async function loadHealth() {
 (async function init() {
   renderArchive();
   try {
-    const wp = URLQ.get('period') || (LS && LS.period);
+    const shared = readAtlasCtx();
+    const wp = URLQ.get('period') || (shared && shared.period) || (LS && LS.period);
     if (wp && ['d', 'w', 'm'].indexOf(wp) >= 0) PERIOD = wp;
     setSegUI();
     await loadStocks();
-    const want = URLQ.get('code') || (LS && LS.code);
+    const want = URLQ.get('code') || (shared && shared.code) || (LS && LS.code);
     CUR = (want && STOCKS.find(s => s.code === want))
       || STOCKS.find(s => s.code === 'sz300979') || STOCKS[0];
     if (!CUR) throw new Error('股票列表为空，请先更新数据');

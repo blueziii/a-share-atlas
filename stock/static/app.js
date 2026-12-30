@@ -215,7 +215,14 @@ function renderMeta() {
     statCard('20日均量', s.avg_vol20 == null ? '—' : fvol(s.avg_vol20), '', '成交量（股/份）')
   ].join('');
   renderDeep();
-  $('#toCompare').href = '/compare/?code=' + encodeURIComponent(D.code) + '&period=' + encodeURIComponent(state.period);
+  const cmp = '/compare/?code=' + encodeURIComponent(D.code) + '&period=' + encodeURIComponent(state.period);
+  $('#toCompare').href = cmp;
+  $$('.topnav a[href^="/compare"], .toplink[href^="/compare"]').forEach(a => a.setAttribute('href', cmp));
+  try {
+    localStorage.setItem('atlas_last_stock_v1', JSON.stringify({
+      code: D.code, name: D.name, market: D.market, period: state.period
+    }));
+  } catch (e) {}
   updateWatchBtn();
 }
 
