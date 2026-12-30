@@ -83,6 +83,8 @@ python scripts/fetch_one.py 300979    # 只核对这一只的最新日线（有�
 首屏：大标题 + 研究原则（不猜方向 / 不给目标价）+ 「80% 区间不是胜率」卡与数据规模
 吸顶工具条：搜索框（代码/名称联想；Ctrl/⌘K 或 / 聚焦）· 日线/周线/月线 · 「看未来 N 期」
             · 当前股票 · 「核对最新」「更新全市场」
+            「更新全市场」在右下角显示进度面板（阶段 / 已抓只数 / 成功失败 / 已用时）；
+            刷新页面或重复点击会接上正在跑的任务，不会重复启动。
 01 ／ 选一段走势来比
    该股全历史 K 线。按住鼠标左右拖动选区间（默认已选推荐长度）；触屏可左右滑动图表。
    快捷窗口（默认长度的 1/4、1/2、1 倍）一键切换；← / → 按一期平移窗口。
@@ -198,7 +200,8 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
 | `GET /compare/api/replay?period=w&code=...&i1=..&back=26&H=26&L=52` | 回放：N 期前的紫线/区间 vs 后来实际 |
 | `GET /compare/api/track?period=w&H=26` | 该档位过去 12 次回放的平均（误差追踪） |
 | `POST /compare/api/update?code=sz300979` | 核对这只股票的最新日线（后台线程） |
-| `POST /compare/api/update_all` | 更新全市场（重抓 5000+ 只 → 重建面板，约 4 分钟） |
+| `POST /compare/api/update_all` | 启动全市场更新（重抓 5000+ 只 → 重建面板，约 4 分钟）；已有任务时返回 `already + status` 而非报错 |
+| `GET /compare/api/update/status` | 更新进度：`phase / percent / done / total / ok_count / fail_count / elapsed_sec` |
 | `GET /compare/api/health` | 形态对比数据/标定自检 |
 
 ## 不做什么

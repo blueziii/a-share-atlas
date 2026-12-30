@@ -38,8 +38,30 @@ app = Flask(__name__, static_folder=os.path.join(HERE, "static"), static_url_pat
 import threading  # noqa: E402
 
 UPD = {"running": False, "ok": None, "msg": "", "changed": None, "code": None,
-       "mode": None, "percent": None, "detail": ""}
+       "mode": None, "percent": None, "detail": "", "phase": "",
+       "done": 0, "total": 0, "ok_count": 0, "fail_count": 0,
+       "started_at": None, "finished_at": None, "job_id": 0}
 _UPD_LOCK = threading.Lock()
+_UPD_SEQ = 0
+
+
+def _upd_snapshot() -> dict:
+    """给前端/接口用的更新状态快照（补上已用时）。"""
+    st = dict(UPD)
+    start = st.get("started_at")
+    end = st.get("finished_at") if not st.get("running") else time.time()
+    st["elapsed_sec"] = round(max(0.0, end - start), 1) if start and end else None
+    return st
+
+
+def _upd_start(**kw) -> None:
+    """在持有 _UPD_LOCK 时开启一轮新任务。"""
+    global _UPD_SEQ
+    _UPD_SEQ += 1
+    UPD.update(running=True, ok=None, msg="", changed=None, code=None, mode=None,
+               percent=None, detail="", phase="", done=0, total=0, ok_count=0,
+               fail_count=0, started_at=time.time(), finished_at=None, job_id=_UPD_SEQ)
+    UPD.update(kw)
 
 
 def _period() -> str:
@@ -270,9 +292,9 @@ def api_update():
         return jsonify({"error": "缺少 code"}), 400
     with _UPD_LOCK:
         if UPD["running"]:
-            return jsonify({"error": "已经在核对中"}), 409
-        UPD.update(running=True, ok=None, msg="正在核对…", changed=None, code=code,
-                   mode="one", percent=None, detail="")
+            msg = "正在更新全市场，完成后可核对单只" if UPD["mode"] == "all" else "已经在核对中"
+            return jsonify({"error": msg, "busy": True, "status": _upd_snapshot()}), 409
+        _upd_start(mode="one", msg="正在核对…", code=code, phase="one", detail="只抓当前这一只最新日线")
 
     def work():
         try:
@@ -281,6 +303,7 @@ def api_update():
             UPD["changed"] = bool(res["changed"])
             UPD["msg"] = ("有新数据：+%d 根，已重建面板" % res["n_new"]) if res["changed"] \
                 else "没有新 K 线"
+            UPD["phase"] = "done"
             if res["changed"]:
                 # 面板 / σ / Searcher 全是进程内缓存，重建后必须清掉
                 panel_mod.load.cache_clear()
@@ -289,9 +312,11 @@ def api_update():
             UPD["ok"] = True
         except Exception as e:  # noqa: BLE001
             UPD["ok"] = False
+            UPD["phase"] = "error"
             UPD["msg"] = "失败：%s" % e
         finally:
             UPD["running"] = False
+            UPD["finished_at"] = time.time()
 
     threading.Thread(target=work, daemon=True).start()
     return jsonify({"started": True, "code": code})
@@ -302,41 +327,61 @@ def api_update_all():
     """更新全市场数据（后台线程，约 4 分钟）：重抓全部日线 → 重建面板 → 清缓存。"""
     with _UPD_LOCK:
         if UPD["running"]:
-            return jsonify({"error": "已经在更新中"}), 409
-        UPD.update(running=True, ok=None, msg="正在更新全市场…", changed=None, code=None,
-                   mode="all", percent=0, detail="")
+            # 已有任务在跑：不报错，直接返回当前状态，前端据此接上进度条
+            return jsonify({"started": False, "already": True, "status": _upd_snapshot()})
+        _upd_start(mode="all", msg="正在更新全市场…", percent=0, phase="universe",
+                   detail="抓取股票清单…")
+        snapshot = _upd_snapshot()
 
     def work():
         try:
             from ssim import update as update_mod
 
             def cb(i, n, ok, fail, secs):
-                UPD["percent"] = round(i / max(1, n) * 100, 1)
-                UPD["detail"] = f"{i}/{n} 只（ok={ok} fail={fail}，{secs:.0f}s）"
+                UPD.update(
+                    phase="fetch",
+                    percent=round(i / max(1, n) * 100, 1),
+                    done=i, total=n, ok_count=ok, fail_count=fail,
+                    detail=f"{i}/{n} 只（ok={ok} fail={fail}，{secs:.0f}s）",
+                )
 
             res = update_mod.fetch_all(progress=cb)
-            UPD["detail"] = "重建面板…"
+            UPD.update(
+                phase="panel", percent=100.0,
+                done=res.get("total", UPD.get("done", 0)),
+                total=res.get("total", UPD.get("total", 0)),
+                ok_count=res.get("ok", UPD.get("ok_count", 0)),
+                fail_count=res.get("fail", UPD.get("fail_count", 0)),
+                detail="抓取完成，正在重建日 / 周 / 月面板…",
+            )
             panel_mod.build_all(verbose=False)
+            UPD.update(phase="cache", detail="清理旧缓存…")
             panel_mod.load.cache_clear()
             risk_mod._lc_sigma.cache_clear()
             searcher.cache_clear()
             UPD["changed"] = True
             UPD["ok"] = True
+            UPD["phase"] = "done"
+            UPD["percent"] = 100.0
             UPD["msg"] = ("全市场更新完成：ok=%d fail=%d，%s 秒" %
                           (res["ok"], res["fail"], res["secs"]))
         except Exception as e:  # noqa: BLE001
             UPD["ok"] = False
+            UPD["phase"] = "error"
             UPD["msg"] = "全市场更新失败：%s" % e
         finally:
             UPD["running"] = False
+            UPD["finished_at"] = time.time()
 
     threading.Thread(target=work, daemon=True).start()
-    return jsonify({"started": True})
+    return jsonify({"started": True, "status": snapshot})
 
 
 @app.get("/api/update/status")
 def api_update_status():
-    return jsonify(dict(UPD))
+    resp = jsonify(_upd_snapshot())
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 @app.get("/api/health")

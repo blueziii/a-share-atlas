@@ -113,8 +113,10 @@ mid_k ≡ p0            （轴永远是现价，不跟紫线走）
   （横截面，不是历史检索；大盘通道对所有候选相同，恒为 1 只抬总分）。过 `price ≥ 0.70`，
   取 top 15，返回 code/name/score/各维分/窗口涨跌。
 - 更新全市场（`ssim/update.py: fetch_all` + `POST /api/update_all`）：重抓 5000+ 只日线 →
-  写 `data/raw/daily.pkl` + `universe.json` → `build_panel` → 清缓存。后台线程，状态
-  （`percent` / `detail`）走 `/api/update/status`。约 4 分钟。
+  写 `data/raw/daily.pkl` + `universe.json` → `build_panel` → 清缓存。后台线程；状态
+  （`phase` / `percent` / `done` / `total` / `ok_count` / `fail_count` / `elapsed_sec`）走
+  `/api/update/status`，前端右下角进度面板实时显示。任务在跑时再次请求返回
+  `already + status`（不再 409 报错），刷新页面或重复点击都会接上同一个任务。约 4 分钟。
 - URL 深链接：页面支持 `?code=sz300979&period=w&i0=356&i1=407&H=26`；
   之后任何操作都会 `history.replaceState` 把当前状态写回地址栏，可直接复制分享。
 

@@ -174,6 +174,16 @@
   <div id="archiveList" class="archive-list"></div>
 </aside>
 
+<div class="updpanel" id="updpanel" hidden role="status" aria-live="polite">
+  <div class="updpanel-head">
+    <b id="updTitle">更新全市场</b>
+    <span id="updPct">0%</span>
+  </div>
+  <div class="updbar" id="updBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="updFill"></i></div>
+  <div class="updpanel-msg" id="updMsg">—</div>
+  <div class="updpanel-sub" id="updSub"></div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="/app.js"></script>

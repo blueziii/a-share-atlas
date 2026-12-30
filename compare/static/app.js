@@ -1170,7 +1170,7 @@ if (_updbtn) _updbtn.addEventListener('click', async () => {
     if (!r.ok || j.error) throw new Error(j.error || ('HTTP ' + r.status));
     for (;;) {
       await new Promise(res => setTimeout(res, 1000));
-      const st = await (await fetch('/api/update/status')).json();
+      const st = await _updStatus();
       if (st.running) continue;
       tip.textContent = st.msg || (st.ok ? '完成' : '失败');
       if (st.changed) { await loadStocks(); await loadOverview(); }
@@ -1178,37 +1178,171 @@ if (_updbtn) _updbtn.addEventListener('click', async () => {
     }
   } catch (e) {
     tip.textContent = '失败：' + e.message;
+    if (typeof _updResume === 'function') _updResume();
   } finally {
     _updbtn.disabled = false;
   }
 });
 
+/* ---------------- 更新全市场：进度面板 / 重复点击接上现有任务 ---------------- */
 const _updall = document.getElementById('updallbtn');
-if (_updall) _updall.addEventListener('click', async () => {
-  const tip = document.getElementById('updtip');
-  _updall.disabled = true; tip.textContent = '更新全市场：启动…';
+const _updpanel = document.getElementById('updpanel');
+let _updWatchRunning = false;
+let _updHideTimer = 0;
+
+function _updSleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+function _updFmtElapsed(s) {
+  if (s == null) return '—';
+  s = Math.max(0, Number(s));
+  return s >= 60 ? Math.floor(s / 60) + 'm ' + Math.round(s % 60) + 's' : Math.round(s) + 's';
+}
+function _updSetBtn(busy, label) {
+  if (!_updall) return;
+  _updall.disabled = !!busy;
+  _updall.textContent = label || (busy ? '更新中…' : '更新全市场');
+}
+function _updHidePanel() { if (_updpanel) _updpanel.hidden = true; }
+
+function _updShowPanel(st) {
+  if (!_updpanel) return;
+  clearTimeout(_updHideTimer);
+  _updpanel.hidden = false;
+  _updpanel.classList.toggle('is-error', st.ok === false && !st.running);
+  const pct = Math.max(0, Math.min(100, Number(st.percent) || 0));
+  let title = '全市场更新';
+  let pctText = Math.round(pct) + '%';
+  let msg = st.detail || '正在更新全市场…';
+  let sub = '';
+  if (st.running && st.mode === 'all') {
+    if (st.phase === 'universe') { title = '全市场更新 · 准备'; msg = '正在抓取股票清单…'; }
+    else if (st.phase === 'fetch') {
+      title = '全市场更新 · 抓取日线';
+      msg = st.total ? `已抓 ${st.done || 0} / ${st.total} 只 · 成功 ${st.ok_count || 0} · 失败 ${st.fail_count || 0}` : (st.detail || '正在抓取日线…');
+    } else if (st.phase === 'panel') { title = '全市场更新 · 重建面板'; msg = '日线已抓完，正在重建日 / 周 / 月面板（约 10–30 秒）…'; }
+    else if (st.phase === 'cache') { title = '全市场更新 · 收尾'; msg = '清理旧缓存…'; }
+    sub = `已用时 ${_updFmtElapsed(st.elapsed_sec)} · 离开本页也会继续`;
+  } else if (st.running) {
+    title = '等待前面的任务'; pctText = '—';
+    msg = st.mode === 'one' ? '正在核对单只股票，结束后会自动开始全市场更新…' : '正在处理另一个任务，结束后会自动开始全市场更新…';
+    sub = '不用重复点击，页面会自动接上';
+  } else {
+    title = st.ok === false ? '全市场更新失败' : '全市场更新完成';
+    pctText = st.ok === false ? '—' : '100%';
+    msg = st.msg || (st.ok === false ? '全市场更新失败' : '全市场更新完成');
+    sub = st.elapsed_sec != null ? `总用时 ${_updFmtElapsed(st.elapsed_sec)}` : '';
+  }
+  const set = (id, txt) => { const e = document.getElementById(id); if (e) e.textContent = txt; };
+  set('updTitle', title); set('updPct', pctText); set('updMsg', msg); set('updSub', sub);
+  const bar = document.getElementById('updBar'), fill = document.getElementById('updFill');
+  if (bar) bar.setAttribute('aria-valuenow', String(Math.round(pct)));
+  if (fill) fill.style.width = pct + '%';
+}
+
+function _updShowError(msg) {
+  if (!_updpanel) return;
+  _updpanel.hidden = false;
+  _updpanel.classList.add('is-error');
+  const set = (id, txt) => { const e = document.getElementById(id); if (e) e.textContent = txt; };
+  set('updTitle', '全市场更新失败'); set('updPct', '—'); set('updMsg', '失败：' + msg);
+  set('updSub', '可以再点一次「更新全市场」重试');
+  const bar = document.getElementById('updBar'), fill = document.getElementById('updFill');
+  if (bar) bar.setAttribute('aria-valuenow', '0');
+  if (fill) fill.style.width = '0%';
+  clearTimeout(_updHideTimer);
+  _updHideTimer = setTimeout(_updHidePanel, 18000);
+}
+
+async function _updStatus() {
+  return await (await fetch('/api/update/status', { cache: 'no-store' })).json();
+}
+async function _updPostAll() {
+  const r = await fetch('/api/update_all', { method: 'POST' });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+}
+
+async function _updWatchAll(waitThenStart) {
+  if (_updWatchRunning) return;
+  _updWatchRunning = true;
+  let sawAll = false;
+  let pendingStart = !!waitThenStart;
+  let netFail = 0;
   try {
-    const r = await fetch('/api/update_all', { method: 'POST' });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || j.error) throw new Error(j.error || ('HTTP ' + r.status));
     for (;;) {
-      await new Promise(res => setTimeout(res, 1500));
-      const st = await (await fetch('/api/update/status')).json();
+      let st;
+      try { st = await _updStatus(); netFail = 0; }
+      catch (e) { if (++netFail >= 5) throw e; await _updSleep(1500); continue; }
       if (st.running) {
-        tip.textContent = '全市场更新 ' + (st.percent != null ? st.percent.toFixed(0) + '% ' : '')
-          + (st.detail || '');
-        continue;
+        if (st.mode === 'all') { sawAll = true; pendingStart = false; _updShowPanel(st); _updSetBtn(true, '更新中…'); }
+        else { _updShowPanel(st); _updSetBtn(true, '等待中…'); }
+        await _updSleep(1200); continue;
       }
-      tip.textContent = st.msg || (st.ok ? '完成' : '失败');
-      if (st.ok) { await loadStocks(); await loadOverview(); }
-      break;
+      if (sawAll) {
+        _updShowPanel(st); _updSetBtn(false);
+        if (st.ok) { try { await loadStocks(); await loadOverview(); } catch (e) {} }
+        _updHideTimer = setTimeout(_updHidePanel, st.ok ? 14000 : 20000);
+        break;
+      }
+      if (pendingStart) {
+        pendingStart = false;
+        let jj;
+        try { jj = await _updPostAll(); }
+        catch (e) { _updShowError(e.message); _updSetBtn(false); break; }
+        if (jj.started) { sawAll = true; await _updSleep(500); continue; }
+        if (jj.already) {
+          if (jj.status && jj.status.mode === 'all') sawAll = true;
+          else if (jj.status && jj.status.mode === 'one') pendingStart = true;
+          await _updSleep(700); continue;
+        }
+        await _updSleep(500); continue;
+      }
+      _updSetBtn(false); break;
     }
   } catch (e) {
-    tip.textContent = '失败：' + e.message;
+    _updShowError(e.message); _updSetBtn(false);
   } finally {
-    _updall.disabled = false;
+    _updWatchRunning = false;
   }
-});
+}
+
+async function _updStartAll() {
+  if (_updWatchRunning) return;
+  clearTimeout(_updHideTimer);
+  _updSetBtn(true, '更新中…');
+  const tip = document.getElementById('updtip'); if (tip) tip.textContent = '';
+  let jj;
+  try { jj = await _updPostAll(); }
+  catch (e) { _updShowError(e.message); _updSetBtn(false); return; }
+  if (jj.started) {
+    _updShowPanel({ running: true, mode: 'all', phase: 'universe', percent: 0, elapsed_sec: 0 });
+    await _updWatchAll(false);
+  } else if (jj.already) {
+    const st = jj.status || {};
+    _updShowPanel(st);
+    await _updWatchAll(st.mode === 'one');
+  } else {
+    await _updWatchAll(false);
+  }
+}
+
+async function _updResume() {
+  if (!_updall) return;
+  try {
+    const st = await _updStatus();
+    if (st.running) {
+      if (st.mode === 'all') { _updShowPanel(st); _updSetBtn(true, '更新中…'); _updWatchAll(false); }
+      else { const tip = document.getElementById('updtip'); if (tip) tip.textContent = '正在核对最新…'; }
+      return;
+    }
+    if (st.mode === 'all' && st.finished_at && st.ok && (Date.now() / 1000 - st.finished_at) < 180) {
+      _updShowPanel(st);
+      _updHideTimer = setTimeout(_updHidePanel, 9000);
+    }
+  } catch (e) {}
+}
+
+if (_updall) _updall.addEventListener('click', _updStartAll);
 
 /* ---------------- 事件绑定 ---------------- */
 $('#q').addEventListener('input', renderSug);
@@ -1341,6 +1475,7 @@ async function loadHealth() {
     if (!CUR) throw new Error('股票列表为空，请先更新数据');
     $('#q').value = CUR.name + ' ' + plainCode(CUR.code);
     loadHealth();
+    _updResume();
     await loadOverview();
   } catch (e) {
     $('#result').innerHTML = errorHtml(e.message);

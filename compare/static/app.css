@@ -1371,6 +1371,44 @@ body.archive-open .archive-drawer { transform: none; visibility: visible; }
 }
 .toast.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
 
+/* ---------- 全市场更新进度 ---------- */
+.updpanel {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 215;
+  width: min(380px, calc(100vw - 28px));
+  padding: 13px 15px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  background: rgba(17, 26, 23, .98);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .48);
+  color: var(--text-soft);
+}
+.updpanel[hidden] { display: none; }
+.updpanel::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: -1px;
+  width: 76px;
+  height: 2px;
+  background: var(--accent);
+}
+.updpanel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.updpanel-head b { color: var(--text); font-family: var(--font-serif); font-size: 16px; font-weight: 600; letter-spacing: .03em; }
+.updpanel-head span { color: var(--accent); font-family: var(--font-label); font-size: 12px; font-variant-numeric: tabular-nums; }
+.updbar { height: 4px; margin: 9px 0 10px; overflow: hidden; border-radius: 1px; background: rgba(238, 233, 220, .10); }
+.updbar i { display: block; width: 0%; height: 100%; background: var(--accent); transition: width .35s ease; }
+.updpanel-msg { color: var(--text-soft); font-size: 12px; line-height: 1.55; }
+.updpanel-sub { margin-top: 3px; color: var(--faint); font-family: var(--font-label); font-size: 10.5px; line-height: 1.5; }
+.updpanel.is-error::before { background: var(--up); }
+.updpanel.is-error .updpanel-head span { color: var(--up); }
+.updpanel.is-error .updbar i { background: var(--up); }
+@media (max-width: 640px) {
+  .updpanel { left: 12px; right: 12px; bottom: 12px; width: auto; }
+}
+
 /* ---------- 文档页 ---------- */
 .doc-body { background: var(--bg); }
 .doc-shell { max-width: 1000px; margin: 0 auto; padding: 42px 24px 74px; }
