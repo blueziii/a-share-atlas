@@ -55,6 +55,7 @@ python scripts/experiment_match_weights.py  # 匹配质量权重对照（周线 
 python scripts/validate.py         # 样本外体检（紫线 vs 平线 / 区间实际覆盖）
 python scripts/experiment_vol.py   # 波动可预测性实验（EWMA σ vs 之后实际 |涨跌|）
 python scripts/experiment_weights.py  # 换六维权重能不能提高准确率（29 组权重 + 复验）
+python scripts/experiment_path_center.py  # 紫线中心：medoid vs 均值/中位数/向零收缩（144 时点）
 python scripts/report_validation.py   # 汇总成 docs/validation.md（约 30 秒）
 python scripts/fetch_one.py 300979    # 只核对这一只的最新日线（有新 K 线才写回 + 重建面板）
 ```
@@ -152,6 +153,9 @@ URL：带 ?code=&period=&i0=&i1=&H= 可直接分享 / 复现当前画面（操�
 - **波动（幅度）有预测力**：EWMA σ 与之后实际 |涨跌| 的相关约 0.10~0.28，σ 最高与最低 20% 的实际幅度差 ×1.33~2.5。
 - **换六维权重不能提高准确率**：9 组固定 + 20 组随机权重，3 个周期 29 组全都没能稳定赢过平线；
   相对默认的 1~2pt「改善」是 20 组里挑最好的（多重比较后不显著），换独立样本复验就消失。
+- **紫线中心**：mean / median / 向零收缩比 medoid 的逐期 MAE 低 0.6~0.8pt（144 个时点，配对差 95% CI 为负）；
+  但最好的 `shrink_mean_0.5` 相对平线仅 −0.26pt、CI 含 0（70/144 时点低于平线），仍不构成预测力。
+  详见 [`docs/path-center-experiment.md`](docs/path-center-experiment.md)。
 
 ## 目录
 
