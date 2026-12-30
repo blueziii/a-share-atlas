@@ -52,7 +52,7 @@ python scripts/build_track.py --market us     # 可选：美股误差追踪
 自检：
 
 ```bash
-python tests/run_tests.py          # 46 项回归测试（不联网，含 HTTP 接口冒烟）
+python tests/run_tests.py          # 52 项回归测试（不联网，含 HTTP 接口冒烟）
 python scripts/experiment_match_weights.py  # 匹配质量权重对照（周线 24 窗口；只比像不像）
 python scripts/validate.py         # 样本外体检（紫线 vs 平线 / 区间实际覆盖）
 python scripts/experiment_vol.py   # 波动可预测性实验（EWMA σ vs 之后实际 |涨跌|）
@@ -160,6 +160,10 @@ URL：带 ?code=&period=&i0=&i1=&H= 可直接分享 / 复现当前画面（操�
 - **紫线中心**：mean / median / 向零收缩比 medoid 的逐期 MAE 低 0.6~0.8pt（144 个时点，配对差 95% CI 为负）；
   但最好的 `shrink_mean_0.5` 相对平线仅 −0.26pt、CI 含 0（70/144 时点低于平线），仍不构成预测力。
   详见 [`docs/path-center-experiment.md`](docs/path-center-experiment.md)。
+- **市场状态（P1）四维的历史有效性**：`docs/regime-validation.md`（`python scripts/validate_regime.py`）。
+  24 口径 × 3 期限 × 4 目标 = 288 个检验，只有「波动率 → 未来已实现波动」（3 条）与「领涨持续 → 60 日行业轮动」（1 条）
+  过了全样本 FDR、训练/测试、固定切分 OOS、扩展窗口、年度阶段五关；**没有任何指标能稳定预测未来收益或最大回撤**；
+  广度（含改善）、行业集中度、ETF 资金结构都没有稳定证据。面板仍是描述，不是预测。
 
 ## 功能三：看股（`/stock/`）
 
@@ -219,9 +223,10 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
     path.py           紫线（medoid）+ 80% 区间（z 标定）
     mtf.py / replay.py / industry.py / update.py
   scripts/            抓数 / 建面板 / 标定 / 误差追踪 / 验证实验
-  tests/              run_tests.py + 46 项测试
+  tests/              run_tests.py + 52 项测试
   docs/method.md      方法说明
   docs/validation.md  验证报告（自动生成）
+  docs/regime-validation.md  市场状态四维的历史有效性验证（P1，含明细 CSV）
   data/               形态对比数据（不进 Git）
 ```
 

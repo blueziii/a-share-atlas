@@ -111,6 +111,11 @@ ETF 的**份额**只有一级市场申购/赎回才会变（二级市场买卖�
 
 接口：`/api/today` 的 `regime: {ok, asof, panel_date, summary, breadth, volatility, industry, etf}`。
 
+**历史有效性验证**：见 [`docs/regime-validation.md`](../docs/regime-validation.md)（`python scripts/validate_regime.py`）。
+四维 24 个口径 × 5/20/60 日 × 4 类目标共 288 个检验：只有「波动率 → 未来已实现波动」（3 条）与
+「领涨持续 → 60 日行业轮动」（1 条）过了全样本 FDR、训练/测试、固定切分 OOS、扩展窗口、年度阶段五关；
+广度（含改善）、行业集中度、ETF 资金结构都没有稳定证据。**以上仍是描述性状态，不是预测。**
+
 ## 文件结构
 
 ```
