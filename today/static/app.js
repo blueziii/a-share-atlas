@@ -537,12 +537,97 @@ function renderDataQuality(q) {
   </div>`;
 }
 
+function _regimeTone(s) {
+  const t = String(s || '');
+  if (/扩张|扩散|偏强|净申购|集中/.test(t)) return 'pos';
+  if (/收缩|偏弱|净赎回|普跌|偏低/.test(t)) return 'neg';
+  if (/偏高|中性/.test(t)) return 'warn';
+  return 'neu';
+}
+
+function renderRegime(r) {
+  const el = document.getElementById('regimePanel');
+  if (!el) return;
+  if (!r || !r.ok) { el.hidden = true; return; }
+  el.hidden = false;
+  const b = r.breadth || {}, v = r.volatility || {}, ind = r.industry || {}, e = r.etf || {};
+  const p1 = (x, nd = 1) => x == null ? '—' : `${Number(x).toFixed(nd)}%`;
+  const sgnPct = x => x == null ? '—' : `${Number(x) > 0 ? '+' : ''}${Number(x).toFixed(1)}%`;
+  const badge = s => `<span class="rc-state ${_regimeTone(s)}">${esc(s || '—')}</span>`;
+  const deltaN = x => x == null ? '—' : `${Number(x) > 0 ? '+' : ''}${Number(x).toFixed(0)}`;
+
+  const top = (ind.top || []);
+  const leader = top[0] || null;
+  const topHtml = top.slice(0, 3).map(x =>
+    `<span><b>${esc(x.name)}</b><i>${sgnPct(x.ret20)}</i></span>`).join('');
+  const bottom = (ind.bottom || []).slice(0, 2).map(x =>
+    `<span><b>${esc(x.name)}</b><i>${sgnPct(x.ret20)}</i></span>`).join('');
+
+  const breadthCard = `<article class="regime-card">
+    <div class="rc-top"><span class="rc-kicker">01 / BREADTH</span>${badge(b.state)}</div>
+    <h3>市场广度</h3>
+    <div class="rc-big">${p1(b.up_ratio)}<small>上涨股票占比</small></div>
+    <p class="rc-sub">涨跌中位数 ${sgnPct(b.median_pct)} · 5日上涨 ${p1(b.up5_ratio)} · 20日 ${p1(b.up20_ratio)}</p>
+    <dl class="rc-facts">
+      <div><dt>60日新高 / 新低</dt><dd>${b.new_high_60 ?? '—'} / ${b.new_low_60 ?? '—'} <em>${deltaN(b.new_high_delta)} / ${deltaN(b.new_low_delta)}</em></dd></div>
+      <div><dt>涨停 / 跌停</dt><dd>${b.limit_up ?? '—'} / ${b.limit_down ?? '—'} <em>${deltaN(b.limit_up_delta)} / ${deltaN(b.limit_down_delta)}</em></dd></div>
+    </dl>
+  </article>`;
+
+  const volCard = `<article class="regime-card">
+    <div class="rc-top"><span class="rc-kicker">02 / VOLATILITY</span>${badge(v.state)}</div>
+    <h3>市场波动</h3>
+    <div class="rc-big">${p1(v.vol20_pct)}<small>20日年化波动</small></div>
+    <p class="rc-sub">60日 ${p1(v.vol60_pct)} · 近5年分位 ${p1(v.vol20_percentile, 0)} · ${esc(v.vol_trend || '—')}</p>
+    <dl class="rc-facts">
+      <div><dt>20日波动 5日变化</dt><dd>${v.vol20_delta5_pt == null ? '—' : `${Number(v.vol20_delta5_pt) > 0 ? '+' : ''}${Number(v.vol20_delta5_pt).toFixed(2)}pt`}</dd></div>
+      <div><dt>等权指数 5年最大回撤</dt><dd>${p1(v.mdd_5y_pct)} <em>当前 ${p1(v.current_dd_pct)}</em></dd></div>
+    </dl>
+  </article>`;
+
+  const industryCard = `<article class="regime-card">
+    <div class="rc-top"><span class="rc-kicker">03 / STRUCTURE</span>${badge(ind.state)}</div>
+    <h3>行业结构</h3>
+    <div class="rc-big is-text">${leader ? esc(leader.name) : '—'}<small>${leader ? `20日 ${sgnPct(leader.ret20)}` : '行业'}</small></div>
+    <p class="rc-sub">${leader ? `相对大盘 ${sgnPct(leader.rel20)} · 领涨持续 ${ind.leader_duration ?? '—'} 天` : '—'}</p>
+    <dl class="rc-facts">
+      <div><dt>正收益行业</dt><dd>${ind.positive_n ?? '—'} / ${ind.n ?? '—'}</dd></div>
+      <div><dt>前3行业占正收益</dt><dd>${ind.top3_share_pct == null ? '—' : p1(ind.top3_share_pct)} <em>${ind.top3_share_change_pt == null ? '' : `${ind.top3_share_change_pt > 0 ? '+' : ''}${Number(ind.top3_share_change_pt).toFixed(1)}pt`}</em></dd></div>
+    </dl>
+    <div class="rc-mini"><span class="rc-mini-label">TOP3</span>${topHtml}</div>
+    ${bottom ? `<div class="rc-mini rc-mini-bottom"><span class="rc-mini-label">BOTTOM</span>${bottom}</div>` : ''}
+  </article>`;
+
+  const etfCard = `<article class="regime-card">
+    <div class="rc-top"><span class="rc-kicker">04 / ETF FLOW</span>${badge(e.state)}</div>
+    <h3>ETF 资金</h3>
+    ${e.available ? `
+      <div class="rc-big ${Number(e.last5_money_yi) > 0 ? 'up' : Number(e.last5_money_yi) < 0 ? 'down' : ''}">${e.last5_money_yi == null ? '—' : sgn(e.last5_money_yi, 1)}<small>亿元 / 近5日</small></div>
+      <p class="rc-sub">最新 ${sgn(e.today_money_yi, 1)} 亿元 · 连续 ${e.streak_days ?? '—'} 天${esc(e.streak_dir || '')} · 数据 ${esc(e.date || '—')}${e.data_status === 'delayed' ? '（延迟）' : ''}</p>
+      <dl class="rc-facts">
+        <div><dt>最大流入</dt><dd>${esc(e.top_inflow ? e.top_inflow.name : '—')} <em>${e.top_inflow ? sgn(e.top_inflow.money_yi, 1) : '—'} 亿</em></dd></div>
+        <div><dt>最大流出</dt><dd>${esc(e.top_outflow ? e.top_outflow.name : '—')} <em>${e.top_outflow ? sgn(e.top_outflow.money_yi, 1) : '—'} 亿</em></dd></div>
+        <div><dt>宽基差异</dt><dd>${e.group_spread_yi == null ? '—' : `${Number(e.group_spread_yi).toFixed(1)} 亿元`}</dd></div>
+      </dl>` : `<div class="rc-big">—</div><p class="rc-sub">${esc(e.reason || 'ETF 数据暂不足')}</p>`}
+  </article>`;
+
+  el.innerHTML = `
+    <div class="section-head regime-head">
+      <div class="head-copy"><p class="eyebrow">MARKET REGIME ANALYSIS</p><h2 id="regimeTitle">市场状态</h2></div>
+      <span class="hint">四维状态 · 基于 ${esc(r.panel_date || r.asof || '—')} 收盘</span>
+    </div>
+    <div class="regime-summary"><span>当前读数</span><b>${esc(r.summary || '—')}</b></div>
+    <div class="regime-grid">${breadthCard}${volCard}${industryCard}${etfCard}</div>
+    <p class="regime-note">历史宽度 / 波动 / 行业收益由 A 股日线面板（约 5,149 只）推算；ETF 用最新已公布份额。只描述当下状态，不预测方向。</p>`;
+}
+
 function render(j) {
   LAST_TODAY = j;
   const clock = (j.asof_time || '') <= '15:00:00' ? '盘中' : '收盘';
   $('#asof').textContent = `${j.asof} 周${wd(j.asof)} · ${clock} ${j.asof_time || ''}`;
   $('#built').textContent = `数据生成 ${j.built_at}`;
   renderDataQuality(j.data_quality);
+  renderRegime(j.regime);
   renderPulse(j, clock);
   renderIndexes(j.indexes || []);
   renderBreadth(j.breadth);

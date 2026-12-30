@@ -35,6 +35,7 @@ from werkzeug.serving import run_simple
 import etf_flow
 import market
 import quality
+import regime
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
@@ -98,13 +99,17 @@ def build() -> dict:
     except Exception as e:  # noqa: BLE001
         share_update = {"ok": False, "error": f"{type(e).__name__}: {e}"}
     data_quality = _data_quality(idx, sl, national)
+    try:
+        regime_data = regime.build(asof, breadth, sectors, national)
+    except Exception as e:  # noqa: BLE001
+        regime_data = {"ok": False, "reason": f"{type(e).__name__}: {e}"}
     return {
         "ok": True, "asof": asof, "asof_time": idx["time"],
         "built_at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "took": round(time.time() - t0, 1),
         "indexes": idx["rows"], "breadth": breadth, "sectors": sectors,
         "national": national, "share_update": share_update,
-        "data_quality": data_quality, "_ts": time.time(),
+        "data_quality": data_quality, "regime": regime_data, "_ts": time.time(),
     }
 
 

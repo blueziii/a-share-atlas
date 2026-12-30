@@ -99,6 +99,17 @@ ETF 的**份额**只有一级市场申购/赎回才会变（二级市场买卖�
 
 `/api/today` 返回 `data_quality: {overall, overall_label, checked_at, modules{indexes,stocks,etf}}`；`national.data_status` 进一步含 `exchanges`、`core_coverage`、`missing_dates`、`history_missing_dates`。
 
+## 市场状态（P1）
+
+首页首个行情面板为 `MARKET REGIME ANALYSIS / 市场状态`，四维独立计算（全部是描述，不是预测）：
+
+- **市场广度**：上涨股票占比、涨跌中位数、5日/20日上涨股票占比、60日新高/新低家数、涨停/跌停及较前日变化。
+- **市场波动**：等权全市场指数 20日/60日年化实际波动、20日波动近5年分位、5年最大回撤、当前回撤、20日波动5日变化与扩大/收敛。
+- **行业结构**：31 个申万一级行业 5/20/60 日等权涨幅、行业内上涨占比、20日相对大盘强弱、领涨行业持续天数、正收益行业数、强势行业集中度（正收益行业不足 3 个时不给集中度，直标普跌）。
+- **ETF 资金结构**：核心宽基份额变化/估算净申购、连续净申购/赎回天数、近5日累计、最大流入/流出 ETF、宽基分组间差异。
+
+接口：`/api/today` 的 `regime: {ok, asof, panel_date, summary, breadth, volatility, industry, etf}`。
+
 ## 文件结构
 
 ```
@@ -107,6 +118,7 @@ today/            A股图鉴 功能一
   market.py       指数 / 全市场个股快照 / 涨跌家数 / 涨跌停 / 行业
   etf_flow.py     国家队 ETF 份额数据层（SSE / SZSE / 新浪 / 核心池汇总 / 异动榜 / 历史）
   quality.py      数据状态词表（normal/delayed/partial/anomalous/failed）
+  regime.py       P1 市场状态：广度 / 波动 / 行业结构 / ETF 资金结构
 build_share_history.py  回补近 5 年份额历史（SSE 按日 + SZSE 按季度 + 上证指数/ETF 日线）；
                         日常抓取后自动调用 update_latest() 增量补新；也可手工 `python today/build_share_history.py --update`
   tracker.py      命令行版：python today/tracker.py --date 2026-12-25 → reports/2026-12-25.md

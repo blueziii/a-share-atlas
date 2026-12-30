@@ -50,7 +50,7 @@ python scripts/build_track.py --market us     # 可选：美股误差追踪
 自检：
 
 ```bash
-python tests/run_tests.py          # 42 项回归测试（不联网，含 HTTP 接口冒烟）
+python tests/run_tests.py          # 43 项回归测试（不联网，含 HTTP 接口冒烟）
 python scripts/experiment_match_weights.py  # 匹配质量权重对照（周线 24 窗口；只比像不像）
 python scripts/validate.py         # 样本外体检（紫线 vs 平线 / 区间实际覆盖）
 python scripts/experiment_vol.py   # 波动可预测性实验（EWMA σ vs 之后实际 |涨跌|）
@@ -65,6 +65,8 @@ python scripts/fetch_one.py 300979    # 只核对这一只的最新日线（有�
 把今天的 A 股一页看完：
 
 - 首屏「市场温度」卡：涨跌中位数、上涨 / 平 / 下跌占比条、涨停 / 跌停、全部 A 股成交额
+- **数据状态**：`DATA QUALITY` 条显示指数 / 股票快照 / ETF 份额的「正常 / 数据延迟 / 部分缺失 / 数据异常 / 接口失败」、数据日与抓取时间
+- **市场状态 · MARKET REGIME ANALYSIS**：四维状态——市场广度（上涨占比、5/20日、60日新高新低、涨跌停变化）、市场波动（20/60日年化、5年分位、回撤、扩大/收敛）、行业结构（31行业5/20/60日、相对大盘、领涨持续、集中度）、ETF 资金结构（连续净申购、近5日、宽基差异）
 - **01 指数**：9 张指数卡，自动标出「最强 / 最弱」；悬停看开 / 高 / 低 / 昨收
 - **02 市场温度**：13 桶涨跌分布直方图 + 涨跌幅前 10；点股票名直达「形态对比」深链接
 - **03 行业**：申万一级 31 个行业；支持筛选（`/` 快捷聚焦）与「涨跌幅 / 上涨占比」排序
@@ -190,7 +192,7 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
     path.py           紫线（medoid）+ 80% 区间（z 标定）
     mtf.py / replay.py / industry.py / update.py
   scripts/            抓数 / 建面板 / 标定 / 误差追踪 / 验证实验
-  tests/              run_tests.py + 42 项测试
+  tests/              run_tests.py + 43 项测试
   docs/method.md      方法说明
   docs/validation.md  验证报告（自动生成）
   data/               形态对比数据（不进 Git）
@@ -202,7 +204,7 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
 
 | 路径 | 说明 |
 |---|---|
-| `GET /api/today` | 今日全部数据（indexes / breadth / sectors / national / data_quality，带 stale / building）；data_quality 给每个模块的状态、数据日、抓取时间、缺页/缺失/核心池覆盖 |
+| `GET /api/today` | 今日全部数据（indexes / breadth / sectors / national / data_quality / regime，带 stale / building）；data_quality 给每个模块的状态、数据日、抓取时间、缺页/缺失/核心池覆盖；regime 为 P1 市场状态 |
 | `GET /api/share_history` | 近 5 年核心池 ETF 份额 × 上证指数（日 / 周 / 月） |
 | `POST /api/refresh` | 后台重抓今日数据 |
 | `GET /api/health` | 首页数据与构建状态 |

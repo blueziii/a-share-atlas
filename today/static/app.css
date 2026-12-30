@@ -497,6 +497,40 @@ img, svg { max-width: 100%; }
 .dq-status-delayed { --dq-status: var(--gold); }
 .dq-status-partial, .dq-status-anomalous, .dq-status-failed { --dq-status: var(--up); }
 
+/* ---------- 市场状态 P1 ---------- */
+.regime-panel { padding-bottom: 16px; }
+.regime-summary { display: flex; align-items: baseline; flex-wrap: wrap; gap: 7px 10px; margin: 4px 0 11px; padding: 8px 11px; border-left: 2px solid var(--accent); background: rgba(215, 242, 107, .045); color: var(--text-soft); font-size: 12.5px; }
+.regime-summary span { color: var(--faint); font-family: var(--font-label); font-size: 10px; letter-spacing: .07em; }
+.regime-summary b { font-weight: 500; }
+.regime-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.regime-card { min-width: 0; padding: 12px 13px 11px; border: 1px solid var(--line); background: linear-gradient(180deg, rgba(255, 255, 255, .028), rgba(255, 255, 255, .008)); }
+.rc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rc-kicker { color: var(--faint); font-family: var(--font-label); font-size: 9.5px; letter-spacing: .12em; }
+.rc-state { padding: 2px 7px; border: 1px solid var(--line); border-radius: 20px; font-size: 10.5px; line-height: 1.4; white-space: nowrap; }
+.rc-state.pos { color: var(--accent); border-color: rgba(215, 242, 107, .38); }
+.rc-state.neg { color: var(--up); border-color: rgba(255, 107, 82, .42); }
+.rc-state.warn { color: var(--gold); border-color: rgba(230, 201, 137, .38); }
+.rc-state.neu { color: var(--muted); }
+.regime-card h3 { margin: 6px 0 8px; font-family: var(--font-serif); font-size: 17px; font-weight: 600; letter-spacing: .05em; }
+.rc-big { color: var(--text); font-family: var(--font-num); font-size: 32px; font-weight: 500; line-height: 1.1; letter-spacing: -.01em; white-space: nowrap; }
+.rc-big small { margin-left: 5px; color: var(--muted); font-family: var(--font-label); font-size: 10px; font-weight: 400; letter-spacing: .03em; }
+.rc-big.is-text { font-family: var(--font-serif); font-size: 25px; letter-spacing: .03em; }
+.rc-big.up { color: var(--up); }
+.rc-big.down { color: var(--down); }
+.rc-sub { margin: 6px 0 0; color: var(--muted); font-size: 10.8px; line-height: 1.55; }
+.rc-facts { display: flex; flex-direction: column; gap: 5px; margin: 10px 0 0; padding-top: 8px; border-top: 1px dashed var(--line); }
+.rc-facts div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.rc-facts dt { color: var(--faint); font-size: 10.3px; white-space: nowrap; }
+.rc-facts dd { margin: 0; color: var(--text-soft); font-family: var(--font-label); font-size: 10.8px; text-align: right; }
+.rc-facts em { margin-left: 4px; color: var(--faint); font-size: 9.8px; font-style: normal; }
+.rc-mini { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 9px; }
+.rc-mini-label { color: var(--faint); font-family: var(--font-label); font-size: 9px; letter-spacing: .12em; }
+.rc-mini span:not(.rc-mini-label) { display: inline-flex; align-items: baseline; gap: 4px; font-size: 10.5px; }
+.rc-mini b { color: var(--text-soft); font-weight: 500; }
+.rc-mini i { color: var(--muted); font-family: var(--font-label); font-style: normal; }
+.rc-mini-bottom { opacity: .76; }
+.regime-note { margin: 10px 0 0; color: var(--faint); font-size: 10.5px; line-height: 1.6; }
+
 /* ---------- 01 指数 ---------- */
 .idx { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 9px; }
 .icard {
@@ -1102,6 +1136,13 @@ body.is-share-panning .shchart svg { cursor: grabbing; }
   .hero-principles span { font-size: 10.5px; }
   .shctl { gap: 8px; }
   #shSel { max-width: none; flex: 1 1 100%; }
+}
+@media (max-width: 1060px) {
+  .regime-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .regime-grid { grid-template-columns: 1fr; }
+  .regime-summary { align-items: flex-start; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .001ms !important; }
