@@ -50,7 +50,7 @@ python scripts/build_track.py --market us     # 可选：美股误差追踪
 自检：
 
 ```bash
-python tests/run_tests.py          # 39 项回归测试（不联网，含 HTTP 接口冒烟）
+python tests/run_tests.py          # 42 项回归测试（不联网，含 HTTP 接口冒烟）
 python scripts/experiment_match_weights.py  # 匹配质量权重对照（周线 24 窗口；只比像不像）
 python scripts/validate.py         # 样本外体检（紫线 vs 平线 / 区间实际覆盖）
 python scripts/experiment_vol.py   # 波动可预测性实验（EWMA σ vs 之后实际 |涨跌|）
@@ -190,7 +190,7 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
     path.py           紫线（medoid）+ 80% 区间（z 标定）
     mtf.py / replay.py / industry.py / update.py
   scripts/            抓数 / 建面板 / 标定 / 误差追踪 / 验证实验
-  tests/              run_tests.py + 39 项测试
+  tests/              run_tests.py + 42 项测试
   docs/method.md      方法说明
   docs/validation.md  验证报告（自动生成）
   data/               形态对比数据（不进 Git）
@@ -202,7 +202,7 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
 
 | 路径 | 说明 |
 |---|---|
-| `GET /api/today` | 今日全部数据（indexes / breadth / sectors / national，带 stale / building） |
+| `GET /api/today` | 今日全部数据（indexes / breadth / sectors / national / data_quality，带 stale / building）；data_quality 给每个模块的状态、数据日、抓取时间、缺页/缺失/核心池覆盖 |
 | `GET /api/share_history` | 近 5 年核心池 ETF 份额 × 上证指数（日 / 周 / 月） |
 | `POST /api/refresh` | 后台重抓今日数据 |
 | `GET /api/health` | 首页数据与构建状态 |

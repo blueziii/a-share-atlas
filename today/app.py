@@ -34,6 +34,7 @@ from werkzeug.serving import run_simple
 
 import etf_flow
 import market
+import quality
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
@@ -44,6 +45,42 @@ STATE = {"data": None, "building": False, "error": None}
 _LOCK = threading.Lock()
 
 app = Flask(__name__, static_folder=str(ROOT / "static"), static_url_path="/static")
+
+
+def _data_quality(idx: dict, sl: dict, national: dict) -> dict:
+    now = time.strftime("%Y-%m-%d %H:%M:%S")
+    rows = idx.get("rows") or []
+    expected = {c for c, _ in market.INDEXES}
+    got = {r.get("code") for r in rows}
+    missing = sorted(expected - got)
+    idx_status = "normal" if rows and not missing else ("partial" if rows else "failed")
+    idx_mod = quality.module(
+        "指数", idx_status, idx.get("date"), now,
+        f"{len(rows)}/{len(expected)} 个指数" + (f" · 缺 {','.join(missing)}" if missing else ""),
+        expected=len(expected), actual=len(rows), missing=missing, source="新浪 hq.sinajs.cn")
+
+    sl = sl or {}
+    st_status = sl.get("status", "failed")
+    stock_mod = quality.module(
+        "股票快照", st_status, idx.get("date"), sl.get("fetched_at"),
+        sl.get("detail") or "",
+        expected=sl.get("expected"), actual=sl.get("actual"), complete=bool(sl.get("complete")),
+        pages_expected=sl.get("pages_expected"), pages_ok=sl.get("pages_ok"),
+        missing_pages=sl.get("missing_pages") or [], duplicates=sl.get("duplicates", 0),
+        dropped=sl.get("dropped", 0), source=sl.get("source"))
+
+    etf_mod = dict(national.get("data_status") or {})
+    etf_mod.setdefault("name", "ETF 份额")
+    etf_mod.setdefault("status", "failed")
+    etf_mod.setdefault("label", quality.label(etf_mod["status"]))
+    etf_mod.setdefault("data_date", national.get("date"))
+    etf_mod.setdefault("fetched_at", now)
+    etf_mod.setdefault("detail", national.get("reason") or "")
+
+    modules = {"indexes": idx_mod, "stocks": stock_mod, "etf": etf_mod}
+    overall = quality.worst([m.get("status") for m in modules.values()])
+    return {"overall": overall, "overall_label": quality.label(overall),
+            "checked_at": now, "modules": modules}
 
 
 def build() -> dict:
@@ -60,12 +97,14 @@ def build() -> dict:
         share_update = _update_share_history()
     except Exception as e:  # noqa: BLE001
         share_update = {"ok": False, "error": f"{type(e).__name__}: {e}"}
+    data_quality = _data_quality(idx, sl, national)
     return {
         "ok": True, "asof": asof, "asof_time": idx["time"],
         "built_at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "took": round(time.time() - t0, 1),
         "indexes": idx["rows"], "breadth": breadth, "sectors": sectors,
-        "national": national, "share_update": share_update, "_ts": time.time(),
+        "national": national, "share_update": share_update,
+        "data_quality": data_quality, "_ts": time.time(),
     }
 
 

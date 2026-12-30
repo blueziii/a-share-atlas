@@ -88,6 +88,17 @@ ETF 的**份额**只有一级市场申购/赎回才会变（二级市场买卖�
   改走 `SHOWTYPE=xlsx` 整表下载 0.2 秒搞定；https 翻页会被断连，**必须 http**。
 - 上交所一次 query 约 4 秒，深交所 xlsx 约 0.2 秒，全市场个股快照（56 页 × 100 只，8 线程）约 13 秒。
 
+## 数据完整性（P0）
+
+页面顶部 `DATA QUALITY` 数据状态条显示三个模块，每项都有「正常 / 数据延迟 / 部分缺失 / 数据异常 / 接口失败」状态、数据日和抓取时间：
+
+- **指数**：应到 9 个指数；缺任何一个标为部分缺失。
+- **股票快照**：先取新浪总数 `getHQNodeStockCount`，按 `ceil(total/100)` 抓全部分页；检查实际去重行数 == 总数、缺页列表、重复/丢弃行。**不完整时不写 `stocks_cache.json`**，只写 `stocks_status.json`，页面标部分缺失/异常；指数接口失败或总数取不到时拒绝把未知数量当完整快照。
+- **ETF 份额**：上交所、深交所分别记录抓取状态；只有两个交易所都非空（且 `etf_shares_YYYYMMDD.csv` 中 SH、SZ 都有数据）才写当日合格缓存；部分失败不写正常缓存，`has_day()` 不会把 partial 当交易日。核心池 8 只 ETF 在最新/前一日任一缺失 → `totals=None`（禁止完整汇总），状态标部分缺失；若最新公布日落后于行情日 → 数据延迟。
+- **历史**：`etf_fetch_status.json` 保存每日 SSE/SZSE 抓取状态、缺失日期；`share_hist_meta.json` 保存 `missing_days`、`sources`、`backfill` 回补记录。
+
+`/api/today` 返回 `data_quality: {overall, overall_label, checked_at, modules{indexes,stocks,etf}}`；`national.data_status` 进一步含 `exchanges`、`core_coverage`、`missing_dates`、`history_missing_dates`。
+
 ## 文件结构
 
 ```
@@ -95,6 +106,7 @@ today/            A股图鉴 功能一
   app.py            功能路由（/home）+ 缓存/后台刷新 + 挂载 compare/
   market.py       指数 / 全市场个股快照 / 涨跌家数 / 涨跌停 / 行业
   etf_flow.py     国家队 ETF 份额数据层（SSE / SZSE / 新浪 / 核心池汇总 / 异动榜 / 历史）
+  quality.py      数据状态词表（normal/delayed/partial/anomalous/failed）
 build_share_history.py  回补近 5 年份额历史（SSE 按日 + SZSE 按季度 + 上证指数/ETF 日线）；
                         日常抓取后自动调用 update_latest() 增量补新；也可手工 `python today/build_share_history.py --update`
   tracker.py      命令行版：python today/tracker.py --date 2026-12-25 → reports/2026-12-25.md

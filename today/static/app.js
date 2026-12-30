@@ -512,11 +512,37 @@ function renderPulse(j, clock) {
 }
 
 /* ---------------- 汇总渲染 ---------------- */
+function renderDataQuality(q) {
+  const el = document.getElementById('dataQuality');
+  if (!el) return;
+  if (!q || !q.modules) { el.hidden = true; return; }
+  el.hidden = false;
+  const order = ['indexes', 'stocks', 'etf'];
+  const items = order.map(k => q.modules[k]).filter(Boolean).map(m => {
+    const bits = [m.detail || ''];
+    if (m.data_date) bits.push('数据日 ' + m.data_date);
+    if (m.fetched_at) bits.push('抓取 ' + m.fetched_at);
+    const tip = bits.filter(Boolean).join(' · ');
+    return `<span class="dq-item dq-status-${esc(m.status)}" title="${esc(tip)}"><i></i>${esc(m.name)} <b>${esc(m.label)}</b><small>${esc(m.detail || '')}</small></span>`;
+  }).join('');
+  el.className = 'panel dq-panel reveal' + (q.overall === 'delayed' ? ' is-delayed' :
+    (q.overall && q.overall !== 'normal' ? ' is-warn' : ''));
+  el.innerHTML = `<div class="dq-in">
+    <div class="dq-head">
+      <span class="eyebrow">DATA QUALITY</span>
+      <span class="dq-overall dq-status-${esc(q.overall)}"><i></i>数据状态 · ${esc(q.overall_label || q.overall || '—')}</span>
+      <span class="dq-check">${esc(q.checked_at || '')}</span>
+    </div>
+    <div class="dq-list">${items}</div>
+  </div>`;
+}
+
 function render(j) {
   LAST_TODAY = j;
   const clock = (j.asof_time || '') <= '15:00:00' ? '盘中' : '收盘';
   $('#asof').textContent = `${j.asof} 周${wd(j.asof)} · ${clock} ${j.asof_time || ''}`;
   $('#built').textContent = `数据生成 ${j.built_at}`;
+  renderDataQuality(j.data_quality);
   renderPulse(j, clock);
   renderIndexes(j.indexes || []);
   renderBreadth(j.breadth);

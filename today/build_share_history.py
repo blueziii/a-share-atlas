@@ -219,6 +219,11 @@ def update_latest() -> dict:
     })
     meta.setdefault("missing_days", [])
     meta["n_missing"] = len(meta.get("missing_days") or [])
+    meta.setdefault("sources", {"etf": "上交所 ETF规模 + 深交所基金规模",
+                                "index": "新浪日线 sh000001", "close": "新浪日线"})
+    backfill = meta.setdefault("backfill", [])
+    backfill.append({"at": time.strftime("%Y-%m-%d %H:%M:%S"), "added_dates": appended})
+    meta["backfill"] = backfill[-30:]
     meta_path.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
     return {"ok": True, "updated": appended, "end": max(share_dates), "n_days": len(share_dates)}
 
@@ -306,7 +311,10 @@ def main():
 
     meta = {"generated_at": time.strftime("%Y-%m-%d %H:%M"),
             "start": dates[0], "end": dates[-1], "n_days": len(dates),
-            "missing_days": missing[:20], "n_missing": len(missing)}
+            "missing_days": missing[:20], "n_missing": len(missing),
+            "sources": {"etf": "上交所 ETF规模 + 深交所基金规模",
+                        "index": "新浪日线 sh000001", "close": "新浪日线"},
+            "backfill": []}
     (DATA / "share_hist_meta.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
     print("done:", json.dumps(meta, ensure_ascii=False))
     # 抽查最后一个交易日核心池合计

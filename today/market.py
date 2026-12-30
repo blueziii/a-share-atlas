@@ -7,6 +7,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from quality import STATUS_LABELS
+
 import requests
 
 ROOT = Path(__file__).resolve().parent
@@ -85,17 +87,22 @@ SINA_LIST = ("https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.p
 _TOTAL = {"n": None}
 
 
-def _list_page(page: int) -> list[dict]:
+def _list_page(page: int) -> dict:
+    """抓一页并保留成功/失败与丢弃行数，不能把失败页当成空列表。"""
     try:
         r = _get(SINA_LIST, {"page": str(page), "num": "100", "sort": "symbol", "asc": "1",
                              "node": "hs_a", "symbol": "", "_s_r_a": "page"}, timeout=30)
         arr = r.json() or []
-    except Exception:  # noqa: BLE001
-        return []
-    out = []
+        if not isinstance(arr, list):
+            raise RuntimeError("返回不是列表")
+    except Exception as e:  # noqa: BLE001
+        return {"page": page, "ok": False, "rows": [], "raw": 0, "dropped": 0,
+                "error": str(e)[:200]}
+    out, dropped = [], 0
     for x in arr:
         pct = _num(x.get("changepercent"))
         if pct is None:
+            dropped += 1
             continue
         out.append({
             "code": str(x.get("code", "")).strip(),
@@ -104,44 +111,116 @@ def _list_page(page: int) -> list[dict]:
             "price": _num(x.get("trade")),
             "amount": _num(x.get("amount")) or 0.0,
         })
-    return out
+    return {"page": page, "ok": bool(out), "rows": out, "raw": len(arr), "dropped": dropped,
+            "error": "" if out else "空页"}
+
+
+def _save_stock_status(meta: dict) -> None:
+    try:
+        DATA.mkdir(exist_ok=True)
+        (DATA / "stocks_status.json").write_text(
+            json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def fetch_stock_list(max_age: float = 240.0) -> dict:
-    """全市场 A 股快照。带磁盘缓存（max_age 秒），返回 {rows, n, ts}。"""
+    """全市场 A 股快照。带磁盘缓存（max_age 秒），返回 {rows, n, ts, status...}。
+
+    完整性规则：
+      · 先取接口总数；按 ceil(total/100) 逐页抓
+      · 任一页最终失败、或去重后行数 != 总数 → status=partial/failed，不写正常缓存
+      · 只有完整快照才写 stocks_cache.json
+    """
     cache = DATA / "stocks_cache.json"
+    cached = None
     if cache.exists():
         try:
-            j = json.loads(cache.read_text(encoding="utf-8"))
-            if time.time() - j.get("ts", 0) < max_age and j.get("rows"):
-                return j
+            cached = json.loads(cache.read_text(encoding="utf-8"))
         except Exception:  # noqa: BLE001
-            pass
-    # 先拿总数（一次请求）→ 算页数
+            cached = None
+    if (cached and cached.get("rows") and cached.get("complete") is True
+            and time.time() - cached.get("ts", 0) < max_age):
+        return cached
+
+    # 先拿总数
+    total, total_err = None, None
     try:
         rc = _get(SINA_LIST.replace("getHQNodeData", "getHQNodeStockCount"),
                   {"node": "hs_a"}, timeout=20)
         total = int(float(rc.text.strip().strip('"')))
-    except Exception:  # noqa: BLE001
-        total = 5600
-    pages = (total + 99) // 100 + 1
+    except Exception as e:  # noqa: BLE001
+        total_err = str(e)[:200]
+
+    if not total or total < 100:
+        raise RuntimeError(f"股票总数接口失败（{total_err or 'invalid total'}），拒绝把未知总数当完整快照")
+
+    pages = (total + 99) // 100
     with ThreadPoolExecutor(max_workers=8) as ex:
         parts = list(ex.map(_list_page, range(1, pages + 1)))
     for attempt in range(3):                   # 有页失败（限流/超时）→ 补抓
-        bad = [i for i, p in enumerate(parts) if not p]
+        bad = [i for i, p in enumerate(parts) if not p["ok"]]
         if not bad:
             break
         time.sleep(1.0 + attempt)
         with ThreadPoolExecutor(max_workers=4) as ex:
             for i, p in zip(bad, ex.map(_list_page, [i + 1 for i in bad])):
                 parts[i] = p
-    rows = [r for p in parts for r in p]
-    out = {"rows": rows, "n": len(rows), "ts": time.time()}
-    try:
-        DATA.mkdir(exist_ok=True)
-        cache.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
-    except Exception:  # noqa: BLE001
-        pass
+
+    rows, raw, dropped, bad_pages = [], 0, 0, []
+    for i, p in enumerate(parts):
+        raw += p.get("raw", 0)
+        dropped += p.get("dropped", 0)
+        if not p["ok"]:
+            bad_pages.append(i + 1)
+            continue
+        rows.extend(p["rows"])
+
+    seen, uniq, duplicates = set(), [], 0
+    for r in rows:
+        c = r["code"]
+        if not c:
+            dropped += 1
+            continue
+        if c in seen:
+            duplicates += 1
+            continue
+        seen.add(c)
+        uniq.append(r)
+
+    actual = len(uniq)
+    complete = (not bad_pages) and actual == total
+    if complete:
+        status = "normal"
+    elif actual == 0:
+        status = "failed"
+    elif bad_pages or actual < total:
+        status = "partial"
+    else:
+        status = "anomalous"
+    detail = f"{actual}/{total} 只 · {pages - len(bad_pages)}/{pages} 页"
+    if bad_pages:
+        detail += f" · 缺页 {bad_pages[:10]}"
+    if duplicates or dropped:
+        detail += f" · 重复 {duplicates} · 丢弃 {dropped}"
+
+    out = {
+        "rows": uniq, "n": actual, "ts": time.time(),
+        "status": status, "label": STATUS_LABELS.get(status, status),
+        "detail": detail, "complete": complete,
+        "expected": total, "actual": actual,
+        "pages_expected": pages, "pages_ok": pages - len(bad_pages),
+        "missing_pages": bad_pages, "duplicates": duplicates, "dropped": dropped,
+        "fetched_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "source": "新浪 Market_Center.getHQNodeData",
+    }
+    _save_stock_status({k: v for k, v in out.items() if k not in ("rows",)})
+    if complete:
+        try:
+            DATA.mkdir(exist_ok=True)
+            cache.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+        except Exception:  # noqa: BLE001
+            pass
     return out
 
 
