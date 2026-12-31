@@ -10,10 +10,10 @@
 | **我的研究** | `/research` | `today/static/research.*` | 自选股 / 个股观察记录 / 历史分析记录（本机 localStorage） |
 | **方法与验证** | `/compare/about` | `compare/` + `docs/` | 把方法说明和验证报告渲染成一页 |
 
-两个功能共用同一套「夜读研究档案」设计：墨绿黑底、象牙白文字、荧光黄绿交互强调，
-同一个顶栏与品牌字标「鉴」，点击顶栏即可切换功能。
-顶栏右侧有「☀ 白色 / ☾ 深色」主题切换：白色主题是同一套 token 的象牙白纸本（`<html data-theme="light">`，
-只覆盖 token；SVG 图表读 CSS 变量），选择存 `localStorage['atlas-theme']`，三页 + 方法与验证共用。
+全站共用一套「纸本晨报」视觉（v3，2026-12-31）：象牙纸底、墨字、靛蓝交互强调、朱砂印「鉴」，
+同一个顶栏 + 四个入口，点击顶栏即可切换功能。
+**默认浅色纸本**；顶栏右侧「☾ 深色」一键切夜版（`<html data-theme="dark">`，只覆盖 token；SVG 图表读 CSS 变量），
+选择存 `localStorage['atlas-theme']`，五个页面共用。设计 token 与逐页改动见 [`docs/visual-redesign.md`](docs/visual-redesign.md)。
 
 ## 快速开始
 
@@ -55,7 +55,7 @@ python scripts/build_track.py --market us     # 可选：美股误差追踪
 自检：
 
 ```bash
-python tests/run_tests.py          # 96 项回归测试（不联网，含 HTTP 接口冒烟）
+python tests/run_tests.py          # 103 项回归测试（不联网，含 HTTP 接口冒烟）
 python scripts/experiment_match_weights.py  # 匹配质量权重对照（周线 24 窗口；只比像不像）
 python scripts/validate.py         # 样本外体检（紫线 vs 平线 / 区间实际覆盖）
 python scripts/experiment_vol.py   # 波动可预测性实验（EWMA σ vs 之后实际 |涨跌|）
@@ -93,6 +93,14 @@ python scripts/fetch_one.py 300979    # 只核对这一只的最新日线（有�
 - **我的研究 `/research`**：页面不变；看股自选栏底部加「我的研究 →」。
 - 改动只在 `*/static/*` + 测试 + 文档：**没有改 API、没有改算法、没有改 P1/P2 口径**；原 DOM id 全部保留。
   测试 89 → 96（新增 `tests/test_ia_v2.py` 7 项）。
+
+## 视觉 v3「纸本晨报」（2026-12-31）
+
+全站外观重设计：默认**浅色纸本**（象牙纸 `#f1ece0` + 墨字 `#191713` + 靛蓝 `#1f4b8c` 交互 + 朱砂 `#b23a24` 品牌印 / 题眼），
+`<html data-theme="dark">` 为同一套 token 的**夜版**；标题 Noto Serif SC 900、数字 Georgia；
+`.panel` 从「卡片」改**墨线分栏**、总览两栏之间加竖栏线、分段控件黑底反白、刊头粗-细双墨线 + 朱砂题眼、纸纹噪点底。
+**只改外观**：功能 / 数据 / API / IA v2 结构 / DOM id / 交互都没动；`test_theme.py` 按新主题改写，新增 `tests/test_visual_v3.py` 7 项 →
+全量 96 → **103** 通过。完整 token 表、逐页改动、实测见 [`docs/visual-redesign.md`](docs/visual-redesign.md)。
 
 ## 功能一：A股·今日（`/home`）
 
@@ -262,13 +270,14 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
     path.py           紫线（medoid）+ 80% 区间（z 标定）
     mtf.py / replay.py / industry.py / update.py
   scripts/            抓数 / 建面板 / 标定 / 误差追踪 / 验证实验
-  tests/              run_tests.py + 96 项测试
+  tests/              run_tests.py + 103 项测试
   docs/method.md      方法说明
   docs/validation.md  验证报告（自动生成）
   docs/regime-validation.md  市场状态四维的历史有效性验证（P1，含明细 CSV）
   docs/regime-p2.md  P2 波动环境分级 + 行业轮动观察（研究 + 产品化）
   docs/p2-audit.md  P2 历史时点可靠性审计（发现的 bug / 修复 / 未解决风险）
   docs/ia-redesign.md  信息架构 v2：页面结构清单 / 新布局 / 视觉规范 / 实测
+  docs/visual-redesign.md  视觉 v3「纸本晨报」：token / 逐页改动 / 实测
   docs/vol-regime-stats.json  产品卡片引用的统计表（validate_vol_regime.py 生成）
   docs/upgrade-v1.md  V1.0 产品升级实施记录（新旧结构对比 / 改动 / 测试）
   glossary.py        统一指标解释（33 个指标 × 七件套；guide.js 渲染）

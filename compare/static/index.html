@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0b0f0e">
-<meta name="color-scheme" content="dark">
-<script>(function(){try{if(localStorage.getItem('atlas-theme')==='light'){var d=document.documentElement;d.setAttribute('data-theme','light');var m=document.querySelector('meta[name="color-scheme"]');if(m)m.setAttribute('content','light');var c=document.querySelector('meta[name="theme-color"]');if(c)c.setAttribute('content','#f4f0e4');}}catch(e){}})();</script>
+<meta name="theme-color" content="#f1ece0">
+<meta name="color-scheme" content="light">
+<script>(function(){try{if(localStorage.getItem('atlas-theme')==='dark'){var d=document.documentElement;d.setAttribute('data-theme','dark');var m=document.querySelector('meta[name="color-scheme"]');if(m)m.setAttribute('content','dark');var c=document.querySelector('meta[name="theme-color"]');if(c)c.setAttribute('content','#101214');}}catch(e){}})();</script>
 <!-- ATLAS_GUIDE -->
 <meta name="description" content="A股图鉴 · 形态对比：在 A 股与美股历史里寻找形态相似的片段，用 80% 区间参考未来波动与回撤。不预测方向，不给目标价。">
 <title>形态对比 · A股图鉴</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='4' fill='%23d7f26b'/%3E%3Ctext x='32' y='46' font-size='42' font-family='serif' font-weight='700' text-anchor='middle' fill='%230b0f0e'%3E%E9%89%B4%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='4' fill='%23b23a24'/%3E%3Ctext x='32' y='46' font-size='42' font-family='serif' font-weight='700' text-anchor='middle' fill='%23fbf6e9'%3E%E9%89%B4%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
@@ -30,7 +30,7 @@
     <div class="topbar-right">
       <span class="data-date"><span class="mono">DATA AS OF</span> <b id="lastDate">—</b></span>
       <button id="proToggle" class="theme-toggle pro-toggle" type="button" title="专业模式：显示六维相似度、全市场扫描与完整统计口径">专业模式</button>
-      <button id="themeToggle" class="theme-toggle" type="button" title="切换白色 / 深色主题" aria-label="切换主题">☀ 白色</button>
+      <button id="themeToggle" class="theme-toggle" type="button" title="切换 纸本浅色 / 夜版 主题" aria-label="切换主题">☀ 白色</button>
       <button type="button" class="toplink archive-btn" id="archiveBtn" aria-controls="archiveDrawer" aria-expanded="false">
         研究档案 <span class="count-badge" id="archiveBadge">0</span>
       </button>
@@ -70,27 +70,27 @@
       <svg class="hero-band" viewBox="0 0 480 140" role="img" aria-label="以现价为轴向外张开的 80% 区间示意">
         <defs>
           <linearGradient id="heroFill" x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0" stop-color="#b79bff" stop-opacity=".02"/>
-            <stop offset="1" stop-color="#b79bff" stop-opacity=".22"/>
+            <stop offset="0" class="hb-s0" stop-opacity=".02"/>
+            <stop offset="1" class="hb-s1" stop-opacity=".22"/>
           </linearGradient>
         </defs>
-        <g stroke="rgba(238,233,220,.08)" stroke-width="1">
+        <g class="hb-grid" stroke-width="1">
           <line x1="0" y1="26" x2="480" y2="26"/>
           <line x1="0" y1="72" x2="480" y2="72"/>
           <line x1="0" y1="118" x2="480" y2="118"/>
         </g>
-        <path d="M 224 72 C 286 66 340 36 472 12 L 472 126 C 340 102 286 78 224 72 Z" fill="url(#heroFill)"/>
-        <path d="M 224 72 C 286 66 340 36 472 12" fill="none" stroke="#b79bff" stroke-width="1.1" stroke-dasharray="4 4" opacity=".75"/>
-        <path d="M 224 72 C 286 78 340 102 472 126" fill="none" stroke="#b79bff" stroke-width="1.1" stroke-dasharray="4 4" opacity=".75"/>
-        <path d="M 10 121 C 58 114 82 116 116 104 S 184 79 224 72" fill="none" stroke="#eee9dc" stroke-width="1.8"/>
-        <path d="M 224 72 C 270 60 298 48 334 54 S 404 42 472 38" fill="none" stroke="#c4abff" stroke-width="2.2"/>
-        <path d="M 224 72 C 270 84 304 94 342 92 S 410 106 472 104" fill="none" stroke="#8d79c8" stroke-width="1.2" opacity=".55"/>
-        <line x1="224" y1="8" x2="224" y2="134" stroke="#d7f26b" stroke-width="1" stroke-dasharray="3 4" opacity=".6"/>
-        <circle cx="224" cy="72" r="3.8" fill="#d7f26b" stroke="#0b0f0e" stroke-width="2"/>
-        <circle cx="472" cy="38" r="2.8" fill="#c4abff"/>
-        <text x="232" y="19" font-size="9" fill="#d7f26b" letter-spacing="1.2">NOW</text>
-        <text x="472" y="130" font-size="10" fill="#b79bff" text-anchor="end">80% RANGE</text>
-        <text x="472" y="7" font-size="10" fill="#c4abff" text-anchor="end">POSSIBLE SHAPE</text>
+        <path class="hb-band" d="M 224 72 C 286 66 340 36 472 12 L 472 126 C 340 102 286 78 224 72 Z" fill="url(#heroFill)"/>
+        <path class="hb-edge" d="M 224 72 C 286 66 340 36 472 12" fill="none" stroke-width="1.1" stroke-dasharray="4 4" opacity=".75"/>
+        <path class="hb-edge" d="M 224 72 C 286 78 340 102 472 126" fill="none" stroke-width="1.1" stroke-dasharray="4 4" opacity=".75"/>
+        <path class="hb-path" d="M 10 121 C 58 114 82 116 116 104 S 184 79 224 72" fill="none" stroke-width="1.8"/>
+        <path class="hb-path2" d="M 224 72 C 270 60 298 48 334 54 S 404 42 472 38" fill="none" stroke-width="2.2"/>
+        <path class="hb-path3" d="M 224 72 C 270 84 304 94 342 92 S 410 106 472 104" fill="none" stroke-width="1.2" opacity=".55"/>
+        <line class="hb-now" x1="224" y1="8" x2="224" y2="134" stroke-width="1" stroke-dasharray="3 4" opacity=".6"/>
+        <circle class="hb-dot" cx="224" cy="72" r="3.8" stroke-width="2"/>
+        <circle class="hb-dot2" cx="472" cy="38" r="2.8"/>
+        <text class="hb-tnow" x="232" y="19" font-size="9" letter-spacing="1.2">NOW</text>
+        <text class="hb-trange" x="472" y="130" font-size="10" text-anchor="end">80% RANGE</text>
+        <text class="hb-tshape" x="472" y="7" font-size="10" text-anchor="end">POSSIBLE SHAPE</text>
       </svg>
       <div class="hero-card-foot">
 <div><span>UNIVERSE</span><b id="statN">—</b><small>只 A 股 + 美股</small></div>

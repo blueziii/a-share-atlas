@@ -23,11 +23,11 @@ const C = {
   gridStrong: `rgba(${_cv('--ink-rgb')}, .14)`,
   axis: `rgba(${_cv('--ink-rgb')}, .46)`,
   axisFaint: `rgba(${_cv('--ink-rgb')}, .30)`,
-  share: _cv('--violet') || '#c4abff',
-  idx: _cv('--gold') || '#e6c989',
-  net: _cv('--accent') || '#d7f26b',
-  netNeg: _cv('--c-net-neg') || '#6f7c74',
-  cross: _cv('--accent') || '#d7f26b'
+  share: _cv('--violet') || '#5b4a9e',
+  idx: _cv('--gold') || '#8a671c',
+  net: _cv('--accent') || '#1f4b8c',
+  netNeg: _cv('--c-net-neg') || '#8e8a7c',
+  cross: _cv('--accent') || '#1f4b8c'
 };
 
 let SECTORS = [];
@@ -1032,21 +1032,21 @@ document.addEventListener('keydown', e => {
 renderContinue();
 poll();
 
-/* ---------- 主题切换：白色 / 深色（localStorage 持久化；切换后重载让 SVG 图表用新配色重画） ---------- */
+/* ---------- 主题切换：纸本浅色 / 夜版（localStorage 持久化；切换后重载让 SVG 图表用新配色重画） ---------- */
 (function themeToggle() {
   var rootEl = document.documentElement;
   var btn = document.getElementById('themeToggle');
   if (!btn) return;
   function label() {
-    var light = rootEl.getAttribute('data-theme') === 'light';
-    btn.textContent = light ? '☾ 深色' : '☀ 白色';
-    btn.setAttribute('aria-pressed', light ? 'true' : 'false');
+    var dark = rootEl.getAttribute('data-theme') === 'dark';
+    btn.textContent = dark ? '☀ 白色' : '☾ 深色';
+    btn.setAttribute('aria-pressed', dark ? 'true' : 'false');
   }
   label();
   btn.addEventListener('click', function () {
-    var next = rootEl.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    var next = rootEl.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     try { localStorage.setItem('atlas-theme', next); } catch (e) {}
-    if (next === 'light') rootEl.setAttribute('data-theme', 'light');
+    if (next === 'dark') rootEl.setAttribute('data-theme', 'dark');
     else rootEl.removeAttribute('data-theme');
     location.reload();
   });

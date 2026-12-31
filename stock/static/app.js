@@ -8,7 +8,7 @@ let MA_CACHE = null, VMA_CACHE = null, MACD_CACHE = null, CHART_DRAG = null;
 const state = { period: 'd', range: '1y', view: null };
 const RANGE_BARS = { d: { '1y': 252, '3y': 756 }, w: { '1y': 52, '3y': 156 }, m: { '1y': 12, '3y': 36 } };
 const _cv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const C = { up: _cv('--up') || '#ff6b52', down: _cv('--down') || '#3dd6a3', accent: _cv('--accent') || '#d7f26b', grid: `rgba(${_cv('--ink-rgb')}, .075)`, axis: `rgba(${_cv('--ink-rgb')}, .46)`, muted: _cv('--muted') || '#969b90', text: _cv('--text') || '#eee9dc', violet: _cv('--violet') || '#c4abff', gold: _cv('--gold') || '#e6c989', ma5: _cv('--c-ma5') || '#ffb86b', ma10: _cv('--c-ma10') || '#7dd3fc', gridFaint: `rgba(${_cv('--ink-rgb')}, .035)`, gridSoft: `rgba(${_cv('--ink-rgb')}, .07)`, zero: `rgba(${_cv('--ink-rgb')}, .16)`, lineMid: `rgba(${_cv('--ink-rgb')}, .48)`, crossBg: _cv('--c-cross-bg') || '#26302b', accentSoft: `rgba(${_cv('--accent-rgb')}, .55)` };
+const C = { up: _cv('--up') || '#be3627', down: _cv('--down') || '#0b7a63', accent: _cv('--accent') || '#1f4b8c', grid: `rgba(${_cv('--ink-rgb')}, .075)`, axis: `rgba(${_cv('--ink-rgb')}, .46)`, muted: _cv('--muted') || '#645f53', text: _cv('--text') || '#191713', violet: _cv('--violet') || '#5b4a9e', gold: _cv('--gold') || '#8a671c', ma5: _cv('--c-ma5') || '#b86a00', ma10: _cv('--c-ma10') || '#1d7bae', gridFaint: `rgba(${_cv('--ink-rgb')}, .035)`, gridSoft: `rgba(${_cv('--ink-rgb')}, .07)`, zero: `rgba(${_cv('--ink-rgb')}, .16)`, lineMid: `rgba(${_cv('--ink-rgb')}, .48)`, crossBg: _cv('--c-cross-bg') || '#fffdf7', accentSoft: `rgba(${_cv('--accent-rgb')}, .55)` };
 const CW = 1280, CPADL = 64, CPADR = 54;
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
@@ -740,21 +740,21 @@ setStockTab('data');
 
 init();
 
-/* ---------- 主题切换：白色 / 深色（localStorage 持久化；切换后重载让 SVG 图表用新配色重画） ---------- */
+/* ---------- 主题切换：纸本浅色 / 夜版（localStorage 持久化；切换后重载让 SVG 图表用新配色重画） ---------- */
 (function themeToggle() {
   var rootEl = document.documentElement;
   var btn = document.getElementById('themeToggle');
   if (!btn) return;
   function label() {
-    var light = rootEl.getAttribute('data-theme') === 'light';
-    btn.textContent = light ? '☾ 深色' : '☀ 白色';
-    btn.setAttribute('aria-pressed', light ? 'true' : 'false');
+    var dark = rootEl.getAttribute('data-theme') === 'dark';
+    btn.textContent = dark ? '☀ 白色' : '☾ 深色';
+    btn.setAttribute('aria-pressed', dark ? 'true' : 'false');
   }
   label();
   btn.addEventListener('click', function () {
-    var next = rootEl.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    var next = rootEl.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     try { localStorage.setItem('atlas-theme', next); } catch (e) {}
-    if (next === 'light') rootEl.setAttribute('data-theme', 'light');
+    if (next === 'dark') rootEl.setAttribute('data-theme', 'dark');
     else rootEl.removeAttribute('data-theme');
     location.reload();
   });

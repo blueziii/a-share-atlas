@@ -10,22 +10,22 @@ const VIEW = { W: 1280, H: 430, PAD: { l: 64, r: 64, t: 20, b: 34 } };
 const _cv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const _cva = (n, a) => `rgba(${_cv(n)}, ${a})`;
 const COL = {
-  bg: _cv('--chart-bg') || '#0a100e',
-  up: _cv('--up') || '#ff6b52',
-  down: _cv('--down') || '#3dd6a3',
-  path: _cv('--violet') || '#c4abff',
-  pathSoft: _cv('--violet-soft') || '#8d79c8',
-  band: _cv('--c-band') || '#a68cff',
-  alt: _cv('--violet-soft') || '#8d79c8',
-  accent: _cv('--accent') || '#d7f26b',
-  gold: _cv('--gold') || '#e6c989',
+  bg: _cv('--chart-bg') || '#faf6ea',
+  up: _cv('--up') || '#be3627',
+  down: _cv('--down') || '#0b7a63',
+  path: _cv('--violet') || '#5b4a9e',
+  pathSoft: _cv('--violet-soft') || '#8d7cc0',
+  band: _cv('--c-band') || '#5b4a9e',
+  alt: _cv('--violet-soft') || '#8d7cc0',
+  accent: _cv('--accent') || '#1f4b8c',
+  gold: _cv('--gold') || '#8a671c',
   grid: _cva('--ink-rgb', '.075'),
   gridStrong: _cva('--ink-rgb', '.13'),
   axis: _cva('--ink-rgb', '.46'),
   axisFaint: _cva('--ink-rgb', '.30'),
-  text: _cv('--text') || '#eee9dc',
-  bandText: _cv('--c-band-text') || '#c9b4ff',
-  legendBg: _cv('--c-legend-bg') || '#0d1512'
+  text: _cv('--text') || '#191713',
+  bandText: _cv('--c-band-text') || '#4a3b8c',
+  legendBg: _cv('--c-legend-bg') || '#faf6ea'
 };
 const DIMS = [
   ['price', '价形'], ['vol', '量能'], ['amp', '振幅'],
@@ -1548,21 +1548,21 @@ async function loadHealth() {
   }
 })();
 
-/* ---------- 主题切换：白色 / 深色（localStorage 持久化；切换后重载让 SVG 图表用新配色重画） ---------- */
+/* ---------- 主题切换：纸本浅色 / 夜版（localStorage 持久化；切换后重载让 SVG 图表用新配色重画） ---------- */
 (function themeToggle() {
   var rootEl = document.documentElement;
   var btn = document.getElementById('themeToggle');
   if (!btn) return;
   function label() {
-    var light = rootEl.getAttribute('data-theme') === 'light';
-    btn.textContent = light ? '☾ 深色' : '☀ 白色';
-    btn.setAttribute('aria-pressed', light ? 'true' : 'false');
+    var dark = rootEl.getAttribute('data-theme') === 'dark';
+    btn.textContent = dark ? '☀ 白色' : '☾ 深色';
+    btn.setAttribute('aria-pressed', dark ? 'true' : 'false');
   }
   label();
   btn.addEventListener('click', function () {
-    var next = rootEl.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    var next = rootEl.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     try { localStorage.setItem('atlas-theme', next); } catch (e) {}
-    if (next === 'light') rootEl.setAttribute('data-theme', 'light');
+    if (next === 'dark') rootEl.setAttribute('data-theme', 'dark');
     else rootEl.removeAttribute('data-theme');
     location.reload();
   });

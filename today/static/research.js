@@ -160,15 +160,15 @@ function initThemeToggle() {
   var btn = document.getElementById('themeToggle');
   if (!btn) return;
   function label() {
-    var light = rootEl.getAttribute('data-theme') === 'light';
-    btn.textContent = light ? '☾ 深色' : '☀ 白色';
-    btn.setAttribute('aria-pressed', light ? 'true' : 'false');
+    var dark = rootEl.getAttribute('data-theme') === 'dark';
+    btn.textContent = dark ? '☀ 白色' : '☾ 深色';
+    btn.setAttribute('aria-pressed', dark ? 'true' : 'false');
   }
   label();
   btn.addEventListener('click', function () {
-    var next = rootEl.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    var next = rootEl.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     try { localStorage.setItem('atlas-theme', next); } catch (e) {}
-    if (next === 'light') rootEl.setAttribute('data-theme', 'light');
+    if (next === 'dark') rootEl.setAttribute('data-theme', 'dark');
     else rootEl.removeAttribute('data-theme');
     location.reload();
   });

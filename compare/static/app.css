@@ -2,61 +2,68 @@
    形态对比 · 夜读研究档案
    墨绿黑 / 象牙白 / 荧光黄绿 / 紫罗兰
    ============================================================ */
+/* ============================================================
+   A股图鉴 · 视觉 v3「纸本晨报」token
+   默认 = 浅色（纸本晨报）；<html data-theme="dark"> = 夜版
+   ============================================================ */
 :root {
-  --bg: #0a0f0d;
-  --bg-deep: #070b09;
-  --panel: #111916;
-  --panel-soft: #0e1513;
-  --chart-bg: #0a100e;
-  --line: rgba(235, 230, 215, .13);
-  --line-strong: rgba(235, 230, 215, .25);
-  --text: #eee9dc;
-  --text-soft: #cbc7ba;
-  --muted: #969b90;
-  --faint: #697168;
-  --accent: #d7f26b;
-  --accent-2: #e9ff92;
-  --ink-on-accent: #0d1408;
-  --up: #ff6b52;
-  --down: #3dd6a3;
-  --violet: #c4abff;
-  --violet-soft: #8d79c8;
-  --gold: #e6c989;
+  color-scheme: light;
+  --bg: #f1ece0;
+  --bg-deep: #e6dfce;
+  --panel: #faf6ea;
+  --panel-soft: #f4efe1;
+  --chart-bg: #faf6ea;
+  --line: rgba(28, 25, 19, .14);
+  --line-strong: rgba(28, 25, 19, .34);
+  --text: #191713;
+  --text-soft: #37332b;
+  --muted: #645f53;
+  --faint: #8f8878;
+  --accent: #1f4b8c;
+  --accent-2: #2c5fa8;
+  --ink-on-accent: #f7f2e4;
+  --seal: #b23a24;
+  --up: #be3627;
+  --down: #0b7a63;
+  --violet: #5b4a9e;
+  --violet-soft: #8d7cc0;
+  --gold: #8a671c;
   --font-sans: "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
   --font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif;
   --font-label: "Bahnschrift", "DIN Alternate", "Franklin Gothic Medium", "Noto Sans SC", sans-serif;
   --font-mono: "Consolas", "Cascadia Mono", "Noto Sans SC", monospace;
-  --font-num: "Noto Serif SC", Georgia, "Times New Roman", serif;
-  --shadow: 0 24px 70px rgba(0, 0, 0, .30);
-  /* 主题 token：rgba(var(--xxx-rgb), α) 和表面色；浅色主题在文件末尾 [data-theme="light"] 覆盖 */
-  --ink-rgb: 238, 233, 220;
-  --hl-rgb: 255, 255, 255;
-  --accent-rgb: 215, 242, 107;
-  --up-rgb: 255, 107, 82;
-  --down-rgb: 61, 214, 163;
-  --violet-rgb: 196, 171, 255;
-  --violet-deep-rgb: 183, 155, 255;
-  --violet-soft-rgb: 141, 121, 200;
-  --gold-rgb: 230, 201, 137;
-  --surface-bar: rgba(8, 13, 11, .76);
-  --surface-card-a: rgba(24, 35, 30, .96);
-  --surface-card-b: rgba(10, 16, 13, .985);
-  --surface-panel-a: rgba(20, 29, 26, .94);
-  --surface-panel-b: rgba(12, 18, 16, .97);
-  --surface-foot: rgba(6, 10, 8, .48);
-  --surface-toolbar: rgba(9, 14, 12, .88);
-  --surface-toolbar-stuck: rgba(8, 12, 10, .95);
-  --surface-menu: #111a17;
-  --surface-context: rgba(8, 13, 11, .36);
-  --surface-drawer-a: #111a17;
-  --surface-drawer-b: #0b110f;
-  --surface-pop: rgba(17, 26, 23, .98);
-  --surface-doc-a: rgba(20, 29, 26, .9);
-  --surface-doc-b: rgba(12, 18, 16, .96);
-  --c-net-neg: #6f7c74;
-  --c-band: #a68cff;
-  --c-band-text: #c9b4ff;
-  --c-legend-bg: #0d1512;
+  --font-num: "Georgia", "Noto Serif SC", "Times New Roman", serif;
+  --shadow: 0 18px 44px rgba(46, 36, 18, .10);
+  /* 主题 token：rgba(var(--xxx-rgb), α) 和表面色；夜版在文件末尾 [data-theme="dark"] 覆盖 */
+  --ink-rgb: 28, 25, 19;
+  --hl-rgb: 28, 25, 19;
+  --accent-rgb: 31, 75, 140;
+  --seal-rgb: 178, 58, 36;
+  --up-rgb: 190, 54, 39;
+  --down-rgb: 11, 122, 99;
+  --violet-rgb: 91, 74, 158;
+  --violet-deep-rgb: 72, 58, 138;
+  --violet-soft-rgb: 126, 114, 178;
+  --gold-rgb: 138, 103, 28;
+  --surface-bar: rgba(241, 236, 224, .94);
+  --surface-card-a: #faf6ea;
+  --surface-card-b: #f4efe1;
+  --surface-panel-a: #faf6ea;
+  --surface-panel-b: #f7f2e5;
+  --surface-foot: rgba(230, 223, 206, .55);
+  --surface-toolbar: rgba(243, 238, 226, .92);
+  --surface-toolbar-stuck: rgba(243, 238, 226, .97);
+  --surface-menu: #faf6ea;
+  --surface-context: rgba(250, 246, 234, .8);
+  --surface-drawer-a: #faf6ea;
+  --surface-drawer-b: #f1ecde;
+  --surface-pop: #faf6ea;
+  --surface-doc-a: #faf6ea;
+  --surface-doc-b: #f5f0e3;
+  --c-net-neg: #8e8a7c;
+  --c-band: #5b4a9e;
+  --c-band-text: #4a3b8c;
+  --c-legend-bg: #faf6ea;
 }
 
 * { box-sizing: border-box; }
@@ -1588,62 +1595,64 @@ a.ghost { text-decoration: none; display: inline-block; }
 }
 
 /* ============================================================
-   白色主题（象牙白纸本） —— <html data-theme="light"> 时生效
-   默认仍是深色（夜读研究档案）；这里只覆盖 token + 切换按钮
+   夜版（NIGHT EDITION） —— <html data-theme="dark"> 时生效
+   默认是纸本浅色（视觉 v3 · 纸本晨报）；这里只覆盖 token + 切换按钮
    ============================================================ */
-:root[data-theme="light"] {
-  color-scheme: light;
-  --bg: #f4f0e4;
-  --bg-deep: #e9e3d2;
-  --panel: #fffdf7;
-  --panel-soft: #f5f0e2;
-  --chart-bg: #fffdf7;
-  --line: rgba(28, 40, 32, .15);
-  --line-strong: rgba(28, 40, 32, .30);
-  --text: #1b2620;
-  --text-soft: #33423a;
-  --muted: #5d6b62;
-  --faint: #82908a;
-  --accent: #557400;
-  --accent-2: #6d9200;
-  --ink-on-accent: #f7fbe6;
-  --up: #d13f2a;
-  --down: #0e9170;
-  --violet: #6a52c4;
-  --violet-soft: #8d7cc0;
-  --gold: #97711f;
-  --shadow: 0 24px 70px rgba(40, 50, 40, .14);
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #101214;
+  --bg-deep: #08090a;
+  --panel: #16191c;
+  --panel-soft: #131518;
+  --chart-bg: #131518;
+  --line: rgba(236, 229, 213, .13);
+  --line-strong: rgba(236, 229, 213, .28);
+  --text: #ece6d6;
+  --text-soft: #c8c2b0;
+  --muted: #949080;
+  --faint: #68655a;
+  --accent: #8fb2f2;
+  --accent-2: #a9c8fa;
+  --ink-on-accent: #0e1422;
+  --seal: #dd5a3e;
+  --up: #ff6b52;
+  --down: #3dd6a3;
+  --violet: #b7a2ff;
+  --violet-soft: #8d79c8;
+  --gold: #e0c07a;
+  --shadow: 0 24px 70px rgba(0, 0, 0, .45);
 
-  --ink-rgb: 30, 42, 34;
-  --hl-rgb: 30, 42, 34;
-  --accent-rgb: 85, 116, 0;
-  --up-rgb: 209, 63, 42;
-  --down-rgb: 14, 145, 112;
-  --violet-rgb: 106, 82, 196;
-  --violet-deep-rgb: 84, 66, 168;
-  --violet-soft-rgb: 141, 124, 192;
-  --gold-rgb: 151, 113, 31;
+  --ink-rgb: 236, 229, 213;
+  --hl-rgb: 255, 255, 255;
+  --accent-rgb: 143, 178, 242;
+  --seal-rgb: 221, 90, 62;
+  --up-rgb: 255, 107, 82;
+  --down-rgb: 61, 214, 163;
+  --violet-rgb: 183, 162, 255;
+  --violet-deep-rgb: 160, 138, 245;
+  --violet-soft-rgb: 141, 121, 200;
+  --gold-rgb: 224, 192, 122;
 
-  --surface-bar: rgba(250, 247, 238, .88);
-  --surface-card-a: #fffdf7;
-  --surface-card-b: #f5f0e2;
-  --surface-panel-a: #fffdf7;
-  --surface-panel-b: #f5f0e2;
-  --surface-foot: rgba(233, 227, 210, .72);
-  --surface-toolbar: rgba(250, 247, 238, .92);
-  --surface-toolbar-stuck: rgba(250, 247, 238, .97);
-  --surface-menu: #fffdf7;
-  --surface-context: rgba(255, 253, 247, .8);
-  --surface-drawer-a: #fffdf7;
-  --surface-drawer-b: #f3eee0;
-  --surface-pop: #fffdf7;
-  --surface-doc-a: #fffdf7;
-  --surface-doc-b: #f6f1e4;
+  --surface-bar: rgba(16, 18, 20, .84);
+  --surface-card-a: rgba(28, 32, 36, .96);
+  --surface-card-b: rgba(16, 19, 22, .985);
+  --surface-panel-a: rgba(24, 27, 31, .94);
+  --surface-panel-b: rgba(15, 17, 20, .97);
+  --surface-foot: rgba(8, 10, 12, .5);
+  --surface-toolbar: rgba(15, 17, 20, .9);
+  --surface-toolbar-stuck: rgba(13, 15, 18, .96);
+  --surface-menu: #1a1d21;
+  --surface-context: rgba(16, 19, 22, .4);
+  --surface-drawer-a: #1a1d21;
+  --surface-drawer-b: #101214;
+  --surface-pop: rgba(24, 27, 31, .98);
+  --surface-doc-a: rgba(24, 27, 31, .9);
+  --surface-doc-b: rgba(15, 17, 20, .96);
 
-  --c-net-neg: #8a9a8f;
-  --c-band: #7a62d2;
-  --c-band-text: #5c46b4;
-  --c-legend-bg: #fffdf7;
+  --c-net-neg: #6f7c74;
+  --c-band: #a68cff;
+  --c-band-text: #c9b4ff;
+  --c-legend-bg: #101214;
 }
 
 /* 顶栏里的「白色 / 深色」切换按钮（三页共用） */
@@ -1668,8 +1677,8 @@ a.ghost { text-decoration: none; display: inline-block; }
 }
 
 /* 白色主题：图表内阴影 / 抽屉遮罩改浅 */
-:root[data-theme="light"] .chart-frame { box-shadow: inset 0 20px 60px rgba(40, 50, 40, .05), inset 0 0 0 1px rgba(var(--hl-rgb), .018); }
-:root[data-theme="light"] .archive-scrim { background: rgba(30, 36, 32, .32); }
+:root[data-theme="dark"] .chart-frame { box-shadow: inset 0 20px 60px rgba(40, 50, 40, .05), inset 0 0 0 1px rgba(var(--hl-rgb), .018); }
+:root[data-theme="dark"] .archive-scrim { background: rgba(30, 36, 32, .32); }
 
 /* ============================================================
    V1.0 · 三级信息 / 今日解读 / 统一指标解释 / 专业模式
@@ -1767,4 +1776,163 @@ a.ghost { text-decoration: none; display: inline-block; }
 }
 @media (max-width: 420px) {
   .topbar-right { gap: 7px; }
+}
+
+/* ============================================================
+   视觉 v3 · 纸本晨报 MORNING EDITION（形态对比 / 方法与验证）
+   —— 只改外观：纸色 / 墨线 / 铅字 / 朱印；不改骨架、id 与交互
+   默认浅色；<html data-theme="dark"> = 夜版
+   ============================================================ */
+
+/* ---------- 纸：底色 + 纤维颗粒 ---------- */
+body { background: var(--bg); }
+body::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 220px 220px;
+  opacity: .05;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+/* ---------- 报头 ---------- */
+.topbar { border-bottom: 1px solid var(--text); background: var(--surface-bar); }
+.brandmark { border-radius: 0; background: var(--seal); border-color: var(--seal); color: #fbf6e9; }
+.brandmark:hover { background: #c54a30; border-color: #c54a30; }
+.brandword { letter-spacing: .16em; }
+.topnav a { font-size: 13px; letter-spacing: .08em; }
+.topnav a.on::after { background: var(--text); }
+
+/* ---------- 按钮 ---------- */
+.btn, .icon-btn, .theme-toggle, .toplink { border-radius: 0; }
+.btn, .icon-btn, .theme-toggle { border-color: var(--line-strong); }
+.btn:hover, .icon-btn:hover, .theme-toggle:hover { color: var(--accent); border-color: var(--accent); background: rgba(var(--accent-rgb), .06); }
+.btn-accent { background: var(--text); border-color: var(--text); color: var(--bg); }
+.btn-accent:hover { background: var(--accent); border-color: var(--accent); color: var(--ink-on-accent); }
+.tab-btn.on { border-bottom-color: var(--text); }
+.res-tabs, .stock-tabs { border-bottom: 1px solid var(--line-strong); }
+
+/* ---------- 首屏 · 刊头 ---------- */
+.hero { overflow: visible; padding: 30px 0 26px; }
+.hero::before {
+  left: 0; right: 0; top: 0;
+  width: auto; height: 6px;
+  border: 0; border-top: 3px solid var(--text); border-bottom: 1px solid var(--text);
+  border-radius: 0; box-shadow: none;
+}
+.hero-eyebrow { letter-spacing: .24em; }
+.eyebrow-dot { border-radius: 0; box-shadow: none; background: var(--seal); }
+.hero-title { font-weight: 900; letter-spacing: -.045em; }
+.hero-title .outline { color: var(--seal); -webkit-text-stroke: 0; text-shadow: none; }
+.hero-tagline { letter-spacing: .04em; }
+.hero-tagline em { color: inherit; background-image: linear-gradient(transparent 62%, rgba(var(--seal-rgb), .24) 62%); }
+.hero-principles span { border: 1px solid var(--line); background: transparent; letter-spacing: .06em; }
+.hero-principles span::before { background: var(--seal); }
+.hero-card { background: var(--panel); border: 1px solid var(--text); box-shadow: 7px 7px 0 rgba(var(--ink-rgb), .07); }
+.hero-card::before { left: 0; top: 0; width: 100%; height: 4px; background: var(--text); }
+.hero-card::after { display: none; }
+.hero-card-foot b { font-weight: 400; }
+.coverage-big { color: var(--seal); font-weight: 400; }
+.coverage-big sup { color: var(--muted); }
+/* 刊头小示意图：颜色改走 token（HTML 里只留几何与 class） */
+.hero-band .hb-grid line { stroke: rgba(var(--ink-rgb), .10); }
+.hero-band .hb-band { fill: url(#heroFill); }
+.hero-band .hb-s0, .hero-band .hb-s1 { stop-color: var(--violet); }
+.hero-band .hb-edge { stroke: var(--violet); }
+.hero-band .hb-path { stroke: var(--text); }
+.hero-band .hb-path2 { stroke: var(--violet); }
+.hero-band .hb-path3 { stroke: var(--violet-soft); }
+.hero-band .hb-now { stroke: var(--accent); }
+.hero-band .hb-dot { fill: var(--accent); stroke: var(--chart-bg); }
+.hero-band .hb-dot2 { fill: var(--violet); }
+.hero-band .hb-tnow { fill: var(--accent); }
+.hero-band .hb-trange, .hero-band .hb-tshape { fill: var(--violet); }
+
+/* ---------- 吸顶工具条 ---------- */
+.toolbar { border-top: 1px solid var(--line); border-bottom: 1px solid var(--text); background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.toolbar.is-stuck { background: var(--bg); box-shadow: 0 8px 0 -7px rgba(var(--ink-rgb), .22); }
+.search input, .hsel select, #rpback, select.dark-select { border-radius: 0; border-color: var(--line-strong); background-color: transparent; }
+.search input:focus { box-shadow: none; border-color: var(--accent); }
+.seg { border: 1px solid var(--line-strong); background: transparent; border-radius: 0; }
+.seg button.on { color: var(--bg); background: var(--text); box-shadow: none; }
+#sug { border-radius: 0; box-shadow: 6px 6px 0 rgba(var(--ink-rgb), .10); }
+.quick-flow { border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: transparent; padding: 9px 2px; }
+.quick-flow b { border-radius: 0; background: var(--text); color: var(--bg); }
+.pill-btn { border-radius: 0; border-color: var(--line-strong); }
+.pill-btn.on { color: var(--bg); border-color: var(--text); background: var(--text); }
+.pill-btn.on { color: var(--bg); }
+
+/* ---------- 版心：章节用墨线分栏，不再套卡片 ---------- */
+.main { padding-top: 22px; }
+.panel {
+  margin: 0 0 22px;
+  padding: 24px 0 20px;
+  border: 0;
+  border-top: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.panel::before { display: none; }
+.section-head { gap: 14px; margin-bottom: 14px; }
+.section-num { min-width: 52px; color: var(--accent); font-family: var(--font-num); font-size: 42px; font-weight: 400; line-height: .8; letter-spacing: -.02em; opacity: 1; }
+.head-copy .eyebrow { color: var(--accent); letter-spacing: .2em; }
+.head-copy h2 { font-size: 27px; font-weight: 700; letter-spacing: .01em; }
+.hint { color: var(--faint); }
+.chart-frame { border-radius: 0; box-shadow: none; }
+.chart-card { border-radius: 0; }
+.picker-tools { border-top-style: solid; }
+.reading-note { border-left-color: var(--text); }
+
+/* ---------- 结果区：报头 / 三个数字 / 多周期 ---------- */
+.quote-row, .verdict { border-bottom-color: var(--line-strong); }
+.quote-name h3 { font-weight: 700; }
+.coverage-box { border-left-color: var(--line-strong); }
+.metrics { border-bottom-color: var(--line-strong); }
+.metric-val, .range-values, .quote-price strong { font-weight: 400; }
+.context-block { border: 1px solid var(--line); border-top: 2px solid var(--text); background: transparent; }
+.mtfcard { background: transparent; }
+.industry-pct b { color: var(--accent); }
+.mtf-verdict, .industry-facts, .meta-row { border-top-style: solid; }
+.fold, .method, .sect { border-top: 1px solid var(--line-strong); }
+.track-cell { background: transparent; }
+.rptable th, .rptable td { border-bottom-style: solid; }
+.count-pill { border-radius: 0; }
+.case { border: 1px solid var(--line); background: transparent; }
+.case-idx { font-family: var(--font-num); }
+.scan-item { border-bottom-style: solid; }
+.dims-row { border-top-style: solid; }
+.zdread, .pick-read { color: var(--muted); }
+
+/* ---------- 抽屉 / 提示 / 进度 ---------- */
+.archive-drawer { background: var(--panel); box-shadow: -18px 0 50px rgba(var(--ink-rgb), .18); }
+.archive-drawer::before { background: var(--text); }
+.archive-item { background: transparent; }
+.archive-empty, .case-empty { border-style: dashed; }
+.toast { border-radius: 0; }
+.updpanel { border-radius: 0; background: var(--panel); box-shadow: 6px 6px 0 rgba(var(--ink-rgb), .10); }
+.updpanel::before { background: var(--text); }
+.updbar { border-radius: 0; }
+
+/* ---------- 页脚 ---------- */
+.footer { border-top: 3px double var(--line-strong); background: transparent; }
+
+/* ---------- 方法 / 验证 文档页 ---------- */
+.doc-hero { border-bottom: 1px solid var(--text); }
+.doc { padding: 26px 0 34px; border: 0; background: transparent; box-shadow: none; }
+.doc h1, .doc h2, .doc h3 { font-weight: 700; }
+.doc h2 { border-bottom: 1px solid var(--line-strong); }
+.doc code { border-radius: 0; }
+.doc pre { border-radius: 0; }
+.doc th { background: transparent; border-bottom: 1px solid var(--text); }
+.doc tr:nth-child(even) td { background: transparent; }
+.doc table { border-collapse: collapse; }
+.doc blockquote { border-left-color: var(--text); background: transparent; }
+
+@media (max-width: 760px) {
+  .hero { padding: 20px 0 16px; }
+  .panel { padding: 18px 0 14px; margin-bottom: 16px; }
+  .section-num { min-width: 40px; font-size: 32px; }
+  .head-copy h2 { font-size: 22px; }
+  .doc-shell { padding: 26px 16px 50px; }
+  .doc { padding: 18px 0 26px; }
 }

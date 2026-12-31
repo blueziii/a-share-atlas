@@ -2,60 +2,68 @@
    A股图鉴 · A股·今日
    与「形态对比」共用同一套夜读研究档案视觉语言
    ============================================================ */
+/* ============================================================
+   A股图鉴 · 视觉 v3「纸本晨报」token
+   默认 = 浅色（纸本晨报）；<html data-theme="dark"> = 夜版
+   ============================================================ */
 :root {
-  --bg: #0a0f0d;
-  --bg-deep: #070b09;
-  --panel: #111916;
-  --panel-soft: #0e1513;
-  --chart-bg: #0a100e;
-  --line: rgba(235, 230, 215, .13);
-  --line-strong: rgba(235, 230, 215, .25);
-  --text: #eee9dc;
-  --text-soft: #cbc7ba;
-  --muted: #969b90;
-  --faint: #697168;
-  --accent: #d7f26b;
-  --accent-2: #e9ff92;
-  --ink-on-accent: #0d1408;
-  --up: #ff6b52;
-  --down: #3dd6a3;
-  --violet: #c4abff;
-  --gold: #e6c989;
+  color-scheme: light;
+  --bg: #f1ece0;
+  --bg-deep: #e6dfce;
+  --panel: #faf6ea;
+  --panel-soft: #f4efe1;
+  --chart-bg: #faf6ea;
+  --line: rgba(28, 25, 19, .14);
+  --line-strong: rgba(28, 25, 19, .34);
+  --text: #191713;
+  --text-soft: #37332b;
+  --muted: #645f53;
+  --faint: #8f8878;
+  --accent: #1f4b8c;
+  --accent-2: #2c5fa8;
+  --ink-on-accent: #f7f2e4;
+  --seal: #b23a24;
+  --up: #be3627;
+  --down: #0b7a63;
+  --violet: #5b4a9e;
+  --violet-soft: #8d7cc0;
+  --gold: #8a671c;
   --font-sans: "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
   --font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif;
   --font-label: "Bahnschrift", "DIN Alternate", "Franklin Gothic Medium", "Noto Sans SC", sans-serif;
   --font-mono: "Consolas", "Cascadia Mono", "Noto Sans SC", monospace;
-  --font-num: "Noto Serif SC", Georgia, "Times New Roman", serif;
-  --shadow: 0 24px 70px rgba(0, 0, 0, .30);
-  /* 主题 token：rgba(var(--xxx-rgb), α) 和表面色；浅色主题在文件末尾 [data-theme="light"] 覆盖 */
-  --ink-rgb: 238, 233, 220;
-  --hl-rgb: 255, 255, 255;
-  --accent-rgb: 215, 242, 107;
-  --up-rgb: 255, 107, 82;
-  --down-rgb: 61, 214, 163;
-  --violet-rgb: 196, 171, 255;
-  --violet-deep-rgb: 183, 155, 255;
-  --violet-soft-rgb: 141, 121, 200;
-  --gold-rgb: 230, 201, 137;
-  --surface-bar: rgba(8, 13, 11, .76);
-  --surface-card-a: rgba(24, 35, 30, .96);
-  --surface-card-b: rgba(10, 16, 13, .985);
-  --surface-panel-a: rgba(20, 29, 26, .94);
-  --surface-panel-b: rgba(12, 18, 16, .97);
-  --surface-foot: rgba(6, 10, 8, .48);
-  --surface-toolbar: rgba(9, 14, 12, .88);
-  --surface-toolbar-stuck: rgba(8, 12, 10, .95);
-  --surface-menu: #111a17;
-  --surface-context: rgba(8, 13, 11, .36);
-  --surface-drawer-a: #111a17;
-  --surface-drawer-b: #0b110f;
-  --surface-pop: rgba(17, 26, 23, .98);
-  --surface-doc-a: rgba(20, 29, 26, .9);
-  --surface-doc-b: rgba(12, 18, 16, .96);
-  --c-net-neg: #6f7c74;
-  --c-band: #a68cff;
-  --c-band-text: #c9b4ff;
-  --c-legend-bg: #0d1512;
+  --font-num: "Georgia", "Noto Serif SC", "Times New Roman", serif;
+  --shadow: 0 18px 44px rgba(46, 36, 18, .10);
+  /* 主题 token：rgba(var(--xxx-rgb), α) 和表面色；夜版在文件末尾 [data-theme="dark"] 覆盖 */
+  --ink-rgb: 28, 25, 19;
+  --hl-rgb: 28, 25, 19;
+  --accent-rgb: 31, 75, 140;
+  --seal-rgb: 178, 58, 36;
+  --up-rgb: 190, 54, 39;
+  --down-rgb: 11, 122, 99;
+  --violet-rgb: 91, 74, 158;
+  --violet-deep-rgb: 72, 58, 138;
+  --violet-soft-rgb: 126, 114, 178;
+  --gold-rgb: 138, 103, 28;
+  --surface-bar: rgba(241, 236, 224, .94);
+  --surface-card-a: #faf6ea;
+  --surface-card-b: #f4efe1;
+  --surface-panel-a: #faf6ea;
+  --surface-panel-b: #f7f2e5;
+  --surface-foot: rgba(230, 223, 206, .55);
+  --surface-toolbar: rgba(243, 238, 226, .92);
+  --surface-toolbar-stuck: rgba(243, 238, 226, .97);
+  --surface-menu: #faf6ea;
+  --surface-context: rgba(250, 246, 234, .8);
+  --surface-drawer-a: #faf6ea;
+  --surface-drawer-b: #f1ecde;
+  --surface-pop: #faf6ea;
+  --surface-doc-a: #faf6ea;
+  --surface-doc-b: #f5f0e3;
+  --c-net-neg: #8e8a7c;
+  --c-band: #5b4a9e;
+  --c-band-text: #4a3b8c;
+  --c-legend-bg: #faf6ea;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -1188,62 +1196,64 @@ body.is-share-panning .shchart svg { cursor: grabbing; }
 }
 
 /* ============================================================
-   白色主题（象牙白纸本） —— <html data-theme="light"> 时生效
-   默认仍是深色（夜读研究档案）；这里只覆盖 token + 切换按钮
+   夜版（NIGHT EDITION） —— <html data-theme="dark"> 时生效
+   默认是纸本浅色（视觉 v3 · 纸本晨报）；这里只覆盖 token + 切换按钮
    ============================================================ */
-:root[data-theme="light"] {
-  color-scheme: light;
-  --bg: #f4f0e4;
-  --bg-deep: #e9e3d2;
-  --panel: #fffdf7;
-  --panel-soft: #f5f0e2;
-  --chart-bg: #fffdf7;
-  --line: rgba(28, 40, 32, .15);
-  --line-strong: rgba(28, 40, 32, .30);
-  --text: #1b2620;
-  --text-soft: #33423a;
-  --muted: #5d6b62;
-  --faint: #82908a;
-  --accent: #557400;
-  --accent-2: #6d9200;
-  --ink-on-accent: #f7fbe6;
-  --up: #d13f2a;
-  --down: #0e9170;
-  --violet: #6a52c4;
-  --violet-soft: #8d7cc0;
-  --gold: #97711f;
-  --shadow: 0 24px 70px rgba(40, 50, 40, .14);
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #101214;
+  --bg-deep: #08090a;
+  --panel: #16191c;
+  --panel-soft: #131518;
+  --chart-bg: #131518;
+  --line: rgba(236, 229, 213, .13);
+  --line-strong: rgba(236, 229, 213, .28);
+  --text: #ece6d6;
+  --text-soft: #c8c2b0;
+  --muted: #949080;
+  --faint: #68655a;
+  --accent: #8fb2f2;
+  --accent-2: #a9c8fa;
+  --ink-on-accent: #0e1422;
+  --seal: #dd5a3e;
+  --up: #ff6b52;
+  --down: #3dd6a3;
+  --violet: #b7a2ff;
+  --violet-soft: #8d79c8;
+  --gold: #e0c07a;
+  --shadow: 0 24px 70px rgba(0, 0, 0, .45);
 
-  --ink-rgb: 30, 42, 34;
-  --hl-rgb: 30, 42, 34;
-  --accent-rgb: 85, 116, 0;
-  --up-rgb: 209, 63, 42;
-  --down-rgb: 14, 145, 112;
-  --violet-rgb: 106, 82, 196;
-  --violet-deep-rgb: 84, 66, 168;
-  --violet-soft-rgb: 141, 124, 192;
-  --gold-rgb: 151, 113, 31;
+  --ink-rgb: 236, 229, 213;
+  --hl-rgb: 255, 255, 255;
+  --accent-rgb: 143, 178, 242;
+  --seal-rgb: 221, 90, 62;
+  --up-rgb: 255, 107, 82;
+  --down-rgb: 61, 214, 163;
+  --violet-rgb: 183, 162, 255;
+  --violet-deep-rgb: 160, 138, 245;
+  --violet-soft-rgb: 141, 121, 200;
+  --gold-rgb: 224, 192, 122;
 
-  --surface-bar: rgba(250, 247, 238, .88);
-  --surface-card-a: #fffdf7;
-  --surface-card-b: #f5f0e2;
-  --surface-panel-a: #fffdf7;
-  --surface-panel-b: #f5f0e2;
-  --surface-foot: rgba(233, 227, 210, .72);
-  --surface-toolbar: rgba(250, 247, 238, .92);
-  --surface-toolbar-stuck: rgba(250, 247, 238, .97);
-  --surface-menu: #fffdf7;
-  --surface-context: rgba(255, 253, 247, .8);
-  --surface-drawer-a: #fffdf7;
-  --surface-drawer-b: #f3eee0;
-  --surface-pop: #fffdf7;
-  --surface-doc-a: #fffdf7;
-  --surface-doc-b: #f6f1e4;
+  --surface-bar: rgba(16, 18, 20, .84);
+  --surface-card-a: rgba(28, 32, 36, .96);
+  --surface-card-b: rgba(16, 19, 22, .985);
+  --surface-panel-a: rgba(24, 27, 31, .94);
+  --surface-panel-b: rgba(15, 17, 20, .97);
+  --surface-foot: rgba(8, 10, 12, .5);
+  --surface-toolbar: rgba(15, 17, 20, .9);
+  --surface-toolbar-stuck: rgba(13, 15, 18, .96);
+  --surface-menu: #1a1d21;
+  --surface-context: rgba(16, 19, 22, .4);
+  --surface-drawer-a: #1a1d21;
+  --surface-drawer-b: #101214;
+  --surface-pop: rgba(24, 27, 31, .98);
+  --surface-doc-a: rgba(24, 27, 31, .9);
+  --surface-doc-b: rgba(15, 17, 20, .96);
 
-  --c-net-neg: #8a9a8f;
-  --c-band: #7a62d2;
-  --c-band-text: #5c46b4;
-  --c-legend-bg: #fffdf7;
+  --c-net-neg: #6f7c74;
+  --c-band: #a68cff;
+  --c-band-text: #c9b4ff;
+  --c-legend-bg: #101214;
 }
 
 /* 顶栏里的「白色 / 深色」切换按钮（三页共用） */
@@ -1268,7 +1278,7 @@ body.is-share-panning .shchart svg { cursor: grabbing; }
 }
 
 /* 白色主题：图表区的深色内阴影在纸面上改浅 */
-:root[data-theme="light"] .shchart { box-shadow: inset 0 20px 60px rgba(40, 50, 40, .05), inset 0 0 0 1px rgba(var(--hl-rgb), .018); }
+:root[data-theme="dark"] .shchart { box-shadow: inset 0 20px 60px rgba(40, 50, 40, .05), inset 0 0 0 1px rgba(var(--hl-rgb), .018); }
 
 /* ============================================================
    V1.0 · 三级信息 / 今日解读 / 统一指标解释 / 专业模式
@@ -1474,4 +1484,159 @@ body.is-share-panning .shchart svg { cursor: grabbing; }
   .depth-tabs { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
   .glance-strip { grid-template-columns: 1fr 1fr; }
   .depth-title h2 { font-size: 22px; }
+}
+
+/* ============================================================
+   视觉 v3 · 纸本晨报 MORNING EDITION（今日 / 我的研究）
+   —— 只改外观：纸色 / 墨线 / 铅字 / 朱印；不改骨架、id 与交互
+   默认浅色；<html data-theme="dark"> = 夜版
+   ============================================================ */
+
+/* ---------- 纸：底色 + 纤维颗粒 ---------- */
+body { background: var(--bg); }
+body::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 220px 220px;
+  opacity: .05;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+/* ---------- 报头（顶栏） ---------- */
+.topbar { border-bottom: 1px solid var(--text); background: var(--surface-bar); }
+.brandmark { border-radius: 0; background: var(--seal); border-color: var(--seal); color: #fbf6e9; }
+.brandmark:hover { background: #c54a30; border-color: #c54a30; }
+.brandword { letter-spacing: .16em; }
+.topnav a { font-size: 13px; letter-spacing: .08em; }
+.topnav a.on::after { background: var(--text); }
+
+/* ---------- 按钮 ---------- */
+.btn, .theme-toggle { border-radius: 0; border-color: var(--line-strong); }
+.btn:hover, .theme-toggle:hover { color: var(--accent); border-color: var(--accent); background: rgba(var(--accent-rgb), .06); }
+
+/* ---------- 首屏 · 刊头 ---------- */
+.hero { overflow: visible; padding: 30px 0 26px; }
+.hero::before {
+  left: 0; right: 0; top: 0;
+  width: auto; height: 6px;
+  border: 0; border-top: 3px solid var(--text); border-bottom: 1px solid var(--text);
+  border-radius: 0; box-shadow: none;
+}
+.hero-eyebrow { letter-spacing: .24em; }
+.eyebrow-dot { border-radius: 0; box-shadow: none; background: var(--seal); }
+.hero-title { font-weight: 900; letter-spacing: -.045em; }
+.hero-title .outline { color: var(--seal); -webkit-text-stroke: 0; text-shadow: none; }
+.hero-tagline { letter-spacing: .04em; }
+.hero-tagline em { color: inherit; background-image: linear-gradient(transparent 62%, rgba(var(--seal-rgb), .24) 62%); }
+.hero-principles span { border: 1px solid var(--line); background: transparent; letter-spacing: .06em; }
+.hero-principles span::before { background: var(--seal); }
+.hero-card { background: var(--panel); border: 1px solid var(--text); box-shadow: 7px 7px 0 rgba(var(--ink-rgb), .07); }
+.hero-card::before { left: 0; top: 0; width: 100%; height: 4px; background: var(--text); }
+.hero-card::after { display: none; }
+.pulse-number { font-weight: 400; }
+.pulse-bar { height: 10px; gap: 3px; background: transparent; }
+.pulse-up { background: var(--up); }
+.pulse-flat { background: rgba(var(--ink-rgb), .22); }
+.pulse-down { background: var(--down); }
+.hero-card-foot b { font-weight: 400; }
+
+/* ---------- 版面：章节不再套卡片，用墨线分栏 ---------- */
+.main { padding-top: 22px; }
+.panel {
+  margin: 0 0 22px;
+  padding: 24px 0 20px;
+  border: 0;
+  border-top: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.panel::before { display: none; }
+.dq-panel { padding: 0; border-top: 0; margin-bottom: 14px; }
+.method-panel { padding-top: 0; padding-bottom: 0; }
+.regime-panel { padding-bottom: 18px; }
+.depth-pane > .panel { border-top: 0; padding-top: 4px; }
+.section-head { gap: 14px; margin-bottom: 14px; }
+.section-num { min-width: 52px; color: var(--accent); font-family: var(--font-num); font-size: 42px; font-weight: 400; line-height: .8; letter-spacing: -.02em; opacity: 1; }
+.head-copy .eyebrow { color: var(--accent); letter-spacing: .2em; }
+.head-copy h2 { font-size: 27px; font-weight: 700; letter-spacing: .01em; }
+.hint { color: var(--faint); }
+.today-overview { gap: 26px; }
+@media (min-width: 1101px) {
+  /* 报纸分栏：两栏之间一条竖栏线 */
+  .today-overview { gap: 0; }
+  .today-overview > .panel:first-child { padding-right: 30px; }
+  .today-overview > .panel + .panel { padding-left: 30px; border-left: 1px solid var(--line); }
+}
+
+/* ---------- 数据状态 / 继续看 ---------- */
+.dq-in { border-color: var(--line); background: transparent; }
+.continue-bar { border: 0; border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong); background: transparent; }
+
+/* ---------- 卡片：平纸 + 细墨线 ---------- */
+.icard { background: transparent; }
+.icard:hover { background: rgba(var(--hl-rgb), .03); border-color: var(--text); transform: none; }
+.regime-card { background: transparent; border-top-color: var(--text); }
+.regime-summary { border-left: 2px solid var(--text); background: rgba(var(--accent-rgb), .05); }
+.rc-state, .cb-actions a { border-radius: 0; }
+.p2-card, .insight-block, .nbig > div, .shm, .fold, .glance-item { background: transparent; }
+.insight-head { border-left-color: var(--text); }
+
+/* ---------- 标签 / 分段 / 速览 ---------- */
+.depth-tabs { border-bottom: 1px solid var(--line-strong); }
+.depth-tabs .tab-btn { letter-spacing: .04em; }
+.depth-tabs .tab-btn.on { border-bottom-color: var(--text); }
+.glance-strip { gap: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 12px 0 14px; }
+.glance-item { border: 0; border-left: 1px solid var(--line); padding: 9px 12px 8px; }
+.glance-item:first-child { border-left: 0; }
+.glance-item.on { background: rgba(var(--accent-rgb), .07); box-shadow: inset 0 -2px 0 var(--accent); }
+.seg { border: 1px solid var(--line-strong); background: transparent; border-radius: 0; }
+.seg button.on { color: var(--bg); background: var(--text); box-shadow: none; }
+.etf-tab.on span { color: var(--bg); background: var(--text); border-color: var(--text); }
+
+/* ---------- 表格 / 排行 ---------- */
+table.tbl th { border-bottom: 1px solid var(--text); color: var(--text-soft); }
+table.tbl td { border-bottom: 1px solid var(--line); }
+.secrow, .rk { border-bottom: 1px solid var(--line); }
+.rkidx { font-family: var(--font-num); }
+
+/* ---------- 柱状 / 分布：平涂 ---------- */
+.hbar { border-radius: 0; }
+.hbar.hup { background: var(--up); opacity: .85; }
+.hbar.hdown { background: var(--down); opacity: .85; }
+.nhbar, .nhbar.neg { border-radius: 0; background: var(--up); opacity: .8; }
+.nhbar.neg { background: var(--down); }
+.secbar { background: rgba(var(--ink-rgb), .08); }
+
+/* ---------- 图表 / 表单 ---------- */
+.small-search input, #shSel, .etf-sort select { border-radius: 0; background-color: transparent; }
+.shchart, :root[data-theme="dark"] .shchart { box-shadow: none; }
+.shzoom-ctl { background: transparent; }
+.toast { border-radius: 0; }
+
+/* ---------- 方法 / 页脚 ---------- */
+.method-panel { border-top: 1px solid var(--line-strong); }
+.footer { border-top: 3px double var(--line-strong); background: transparent; }
+
+@media (max-width: 760px) {
+  .hero { padding: 20px 0 16px; }
+  .panel { padding: 18px 0 14px; margin-bottom: 16px; }
+  .section-num { min-width: 40px; font-size: 32px; }
+  .head-copy h2 { font-size: 22px; }
+  .glance-strip { grid-template-columns: 1fr 1fr; }
+  .glance-item { border-left: 0; border-top: 1px solid var(--line); }
+  .glance-item:nth-child(-n+2) { border-top: 0; }
+  .today-overview { gap: 0; }
+  .method-panel { padding-left: 0; padding-right: 0; }
+}
+
+/* ---------- 我的研究 ---------- */
+.research-hero { padding: 26px 0 20px; border-top: 3px solid var(--text); border-bottom: 1px solid var(--text); }
+.research-hero h1 { font-weight: 900; letter-spacing: -.01em; }
+.research-hero h1 em { color: var(--seal); -webkit-text-stroke: 0; }
+.research-counts b { font-family: var(--font-num); font-size: 18px; font-weight: 400; }
+.r-tools .btn { border-radius: 0; }
+.research-main > .note { color: var(--faint); }
+@media (max-width: 760px) {
+  .research-hero { padding: 18px 0 16px; }
 }
