@@ -130,96 +130,86 @@ function renderRecent() {
     `<button type="button" data-code="${esc(s.code)}" data-name="${esc(s.name)}" data-market="${esc(s.market)}">${esc(s.name)}</button>`).join('') : '';
 }
 
-const WATCH_KEY = 'atlas_stock_watch_v1';
+/* ---------------- P4 · 我的关注（共享存储 AtlasWatch：分组 / 顺序 / 去重 / 行情缓存） ---------------- */
+function aw() { return window.AtlasWatch || null; }
 function readWatch() {
-  try { const a = JSON.parse(localStorage.getItem(WATCH_KEY) || '[]'); return Array.isArray(a) ? a.filter(x => x && x.code) : []; } catch (e) { return []; }
+  const A = aw(); if (!A) return [];
+  return A.allEntries().map(e => ({ code: e.code, name: A.nameOf(e.code), market: (A.meta(e.code) || {}).market || (String(e.code).startsWith('us') ? 'us' : 'cn') }));
 }
-function writeWatch(list) {
-  try { localStorage.setItem(WATCH_KEY, JSON.stringify(list.slice(0, 80))); } catch (e) {}
-  renderWatch(); updateWatchBtn();
-}
-function isWatched(code) { return readWatch().some(x => x.code === code); }
+function isWatched(code) { const A = aw(); return !!A && A.isWatched(code); }
 function quoteOfD() {
   const s = (D && D.stats) || {};
-  return { code: D.code, name: D.name, market: D.market, price: s.price, chg_pct: s.chg_pct, ret20: s.ret20, date: D.last_date };
+  const ind = (D && D.industry && D.industry.available) ? D.industry : {};
+  return { code: D.code, name: D.name, market: D.market, price: s.price, chg_pct: s.chg_pct, ret5: s.ret5, ret20: s.ret20,
+           date: D.last_date, industry: ind.sw1 || null, sw2: ind.sw2 || null };
 }
 function updateWatchBtn() {
   const b = $('#watchBtn'); if (!b) return;
   if (!D) { b.hidden = true; return; }
   b.hidden = false;
+  const A = aw();
   const on = isWatched(D.code);
   b.classList.toggle('on', on);
   b.setAttribute('aria-pressed', on ? 'true' : 'false');
-  b.textContent = on ? '★ 已自选' : '☆ 加自选';
-  b.title = on ? '从自选移除' : '加入自选';
+  b.textContent = on ? '★ 已关注' : '☆ 加关注';
+  b.title = on ? '从我的关注移出' : ('加入我的关注（' + (A ? A.targetGroup().name : '重点关注') + '）');
+}
+function watchItemHtml(code) {
+  const A = aw();
+  const m = A.meta(code) || {};
+  const q = A.getQuote(code) || {};
+  const name = q.name || m.name || code;
+  const market = m.market || (String(code).startsWith('us') ? 'us' : 'cn');
+  return `<div class="watch-item${D && D.code === code ? ' on' : ''}" data-code="${esc(code)}">
+      <button type="button" class="watch-main" data-pick="${esc(code)}" title="查看 ${esc(name)}">
+        <span class="watch-name">${esc(name)}<em>${esc(mkName(market))} · ${esc(String(code).replace(/^us/i, ''))}</em></span>
+        <span class="watch-quote"><b>${q.price == null ? '—' : fnum(q.price, 2)}</b><i class="${cls(q.chg_pct)}">${q.chg_pct == null ? '—' : fpct(q.chg_pct)}</i><small>20日 <span class="${cls(q.ret20)}">${q.ret20 == null ? '—' : fpct(q.ret20)}</span></small></span>
+      </button>
+      <button type="button" class="watch-del" data-del="${esc(code)}" aria-label="从我的关注移出 ${esc(name)}" title="从我的关注移出">×</button>
+    </div>`;
 }
 function renderWatch() {
   const box = $('#stockWatch'), cnt = $('#watchCount'); if (!box) return;
-  const list = readWatch();
-  const panel = $('#watchPanel'); if (panel) panel.classList.toggle('is-empty', !list.length);
-  if (cnt) cnt.textContent = list.length + ' 只';
-  if (!list.length) {
-    box.innerHTML = '<div class="watch-empty">还没有自选。打开一只股票，点名称旁的「☆ 加自选」。</div>';
+  const A = aw();
+  if (!A) { box.innerHTML = '<div class="watch-empty">关注组件未载入（atlas-watch.js 缺失）。</div>'; return; }
+  const total = A.total();
+  const panel = $('#watchPanel'); if (panel) panel.classList.toggle('is-empty', !total);
+  if (cnt) cnt.textContent = total + ' 只';
+  if (!total) {
+    box.innerHTML = '<div class="watch-empty">还没有关注。打开一只股票，点名称旁的「☆ 加关注」。</div>';
     return;
   }
-  box.innerHTML = list.map(x => {
-    const q = WATCH_QUOTES[x.code] || {};
-    const price = q.price != null ? q.price : x.price;
-    const chg = q.chg_pct != null ? q.chg_pct : x.chg_pct;
-    const ret20 = q.ret20 != null ? q.ret20 : x.ret20;
-    const name = q.name || x.name;
-    return `<div class="watch-item${D && D.code === x.code ? ' on' : ''}" data-code="${esc(x.code)}">
-      <button type="button" class="watch-main" data-pick="${esc(x.code)}" title="查看 ${esc(name)}">
-        <span class="watch-name">${esc(name)}<em>${esc(mkName(x.market))} · ${esc(String(x.code).replace(/^us/i, ''))}</em></span>
-        <span class="watch-quote"><b>${fnum(price, 2)}</b><i class="${cls(chg)}">${fpct(chg)}</i><small>20日 <span class="${cls(ret20)}">${fpct(ret20)}</span></small></span>
-      </button>
-      <button type="button" class="watch-del" data-del="${esc(x.code)}" aria-label="移除 ${esc(name)}" title="移除自选">×</button>
-    </div>`;
-  }).join('');
+  box.innerHTML = A.groups().map(g => g.codes.length
+    ? `<div class="wg-label">${esc(g.name)}<span>${g.codes.length}</span></div>` + g.codes.map(watchItemHtml).join('')
+    : '').join('');
 }
 async function refreshWatchQuotes() {
-  const list = readWatch(); if (!list.length) return;
+  const A = aw(); if (!A) return;
+  const codes = A.allCodes(); if (!codes.length) return;
   try {
-    const j = await fetch('api/quotes?codes=' + encodeURIComponent(list.map(x => x.code).join(',')), { cache: 'no-store' }).then(r => r.json());
+    const j = await fetch('api/quotes?codes=' + encodeURIComponent(codes.join(',')), { cache: 'no-store' }).then(r => r.json());
     if (!j || !j.ok) return;
     const map = {};
     (j.quotes || []).forEach(q => { map[q.code] = q; });
-    WATCH_QUOTES = map;
-    let changed = false;
-    const next = readWatch().map(x => {
-      const q = map[x.code]; if (!q) return x;
-      changed = true;
-      return Object.assign({}, x, { name: q.name || x.name, price: q.price, chg_pct: q.chg_pct, ret20: q.ret20, date: q.date });
-    });
-    if (changed) { try { localStorage.setItem(WATCH_KEY, JSON.stringify(next)); } catch (e) {} }
+    A.saveQuotes(map);
     renderWatch();
   } catch (e) {}
 }
 function syncWatchQuote() {
-  if (!D) return;
-  const list = readWatch();
-  const i = list.findIndex(x => x.code === D.code);
-  if (i < 0) return;
-  const q = quoteOfD();
-  WATCH_QUOTES[D.code] = q;
-  list[i] = Object.assign({}, list[i], q);
-  try { localStorage.setItem(WATCH_KEY, JSON.stringify(list)); } catch (e) {}
+  const A = aw(); if (!D || !A || !A.isWatched(D.code)) return;
+  const merged = Object.assign({}, A.getQuote(D.code) || {}, quoteOfD());
+  A.saveQuotes({ [D.code]: merged });
   renderWatch();
 }
 function toggleWatch() {
-  if (!D) return;
-  let list = readWatch();
-  const on = list.some(x => x.code === D.code);
-  if (on) {
-    list = list.filter(x => x.code !== D.code);
-    delete WATCH_QUOTES[D.code];
-  } else {
-    const q = quoteOfD();
-    WATCH_QUOTES[D.code] = q;
-    list.unshift(Object.assign({ added: Date.now() }, q));
+  const A = aw(); if (!D || !A) return;
+  const res = A.toggle(D.code, D.name);
+  if (!res.ok && res.why === 'max') {
+    const b = $('#watchBtn');
+    if (b) { b.textContent = '最多 80 只'; setTimeout(() => { if (b.isConnected) updateWatchBtn(); }, 1500); }
   }
-  writeWatch(list);
-  if (!on) refreshWatchQuotes();
+  renderWatch(); updateWatchBtn();
+  if (res.ok) refreshWatchQuotes();
 }
 
 function renderDeep() {
@@ -252,7 +242,6 @@ function renderDeep() {
 }
 
 const _gp = (k, o) => (window.AtlasGuide ? AtlasGuide.pop(k, o) : '');
-const NOTES_KEY = 'atlas_stock_notes_v1';
 
 /* ---------------- V1.0 一眼看懂（第一层：趋势 / 相对大盘 / 风险 / 位置） ---------------- */
 function trendState(s) {
@@ -367,30 +356,51 @@ async function loadSimilar() {
   }
 }
 
-/* ---------------- V1.0 个股观察记录（localStorage，也出现在「我的研究」） ---------------- */
-function readNotes() {
-  try { const a = JSON.parse(localStorage.getItem(NOTES_KEY) || '[]'); return Array.isArray(a) ? a.filter(Boolean) : []; } catch (e) { return []; }
+/* ---------------- P4 · 个股研究记录（AtlasWatch.records：时间线 / 可选标签 / 编辑 / 删除） ---------------- */
+let NOTE_EDIT = null;     /* 正在编辑的记录 id；null = 新记一条 */
+let NOTE_TAGS = [];       /* 编辑器里选中的标签 */
+function fmtRecTime(iso) {
+  try { return new Date(iso).toLocaleString('zh-CN', { hour12: false }); } catch (e) { return String(iso || '').slice(0, 16).replace('T', ' '); }
 }
-function writeNotes(list) { try { localStorage.setItem(NOTES_KEY, JSON.stringify(list.slice(0, 200))); } catch (e) {} }
+function paintNoteTags() {
+  const box = $('#noteTags'); if (!box) return;
+  const A = aw(); if (!A) { box.innerHTML = ''; return; }
+  box.innerHTML = A.TAGS.map(t => `<button type="button" class="wtag${NOTE_TAGS.indexOf(t[0]) >= 0 ? ' on' : ''}" data-ntag="${t[0]}" aria-pressed="${NOTE_TAGS.indexOf(t[0]) >= 0}">${esc(t[1])}</button>`).join('');
+}
 function renderNotes() {
   const box = $('#stockNotes'); if (!box || !D) return;
-  const list = readNotes().filter(n => n.code === D.code);
-  if (!list.length) { box.innerHTML = '<div class="notes-empty">还没有记录。想到什么就记一笔（只存在本机，也出现在「我的研究」）。</div>'; return; }
-  box.innerHTML = list.map(n => `<div class="note-item"><p>${esc(n.text)}</p>
-      <small>${esc(new Date(n.at).toLocaleString('zh-CN', { hour12: false }))}</small>
-      <button type="button" class="note-del" data-id="${esc(n.id)}" aria-label="删除这条观察记录" title="删除">×</button></div>`).join('');
+  const A = aw();
+  if (!A) { box.innerHTML = '<div class="notes-empty">研究记录组件未载入。</div>'; return; }
+  const list = A.recordsOf(D.code);
+  if (!list.length) { box.innerHTML = '<div class="notes-empty">还没有记录。想到什么就记一笔（只存在本机，也出现在「我的关注」和「我的研究」）。</div>'; return; }
+  box.innerHTML = list.map(r => `<article class="note-item" data-id="${esc(r.id)}">
+      <div class="note-meta"><time>${esc(fmtRecTime(r.at))}</time>${r.upd ? `<span>修改于 ${esc(fmtRecTime(r.upd))}</span>` : ''}${(r.tags || []).map(t => `<i class="wtag">${esc(A.tagLabel(t))}</i>`).join('')}</div>
+      <p>${esc(r.text).replace(/\n/g, '<br>')}</p>
+      <div class="note-acts"><button type="button" class="wlink" data-nedit="${esc(r.id)}">编辑</button><button type="button" class="wlink note-del" data-id="${esc(r.id)}">删除</button></div>
+    </article>`).join('');
+}
+function resetNoteEditor() {
+  NOTE_EDIT = null; NOTE_TAGS = [];
+  const ta = $('#noteText'); if (ta) ta.value = '';
+  const b = $('#noteSave'); if (b) b.textContent = '记一笔';
+  const c = $('#noteCancel'); if (c) c.hidden = true;
+  paintNoteTags();
 }
 function saveNote() {
   if (!D) return;
+  const A = aw(); if (!A) return;
   const ta = $('#noteText'), btn = $('#noteSave');
   const text = (ta && ta.value || '').trim();
-  if (!text) { if (btn) { btn.textContent = '先写点什么'; setTimeout(() => { if (btn.isConnected) btn.textContent = '记一笔'; }, 1400); } return; }
-  const list = readNotes();
-  list.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), code: D.code, name: D.name, text, at: new Date().toISOString() });
-  writeNotes(list);
-  if (ta) ta.value = '';
-  renderNotes();
-  if (btn) { btn.textContent = '已记下 ✓'; setTimeout(() => { if (btn.isConnected) btn.textContent = '记一笔'; }, 1400); }
+  if (!text) { if (btn) { btn.textContent = '先写点什么'; setTimeout(() => { if (btn.isConnected) btn.textContent = NOTE_EDIT ? '保存修改' : '记一笔'; }, 1400); } return; }
+  if (NOTE_EDIT) {
+    A.updateRecord(NOTE_EDIT, { text: text, tags: NOTE_TAGS.slice() });
+    resetNoteEditor(); renderNotes();
+    if (btn) { btn.textContent = '已保存修改 ✓'; setTimeout(() => { if (btn.isConnected) btn.textContent = '记一笔'; }, 1400); }
+  } else {
+    A.addRecord(D.code, D.name, text, NOTE_TAGS.slice());
+    resetNoteEditor(); renderNotes();
+    if (btn) { btn.textContent = '已记下 ✓'; setTimeout(() => { if (btn.isConnected) btn.textContent = '记一笔'; }, 1400); }
+  }
 }
 
 function renderMeta() {
@@ -668,10 +678,12 @@ $('#stockRecent').addEventListener('click', e => { const b = e.target.closest('b
 $('#watchBtn').addEventListener('click', toggleWatch);
 $('#stockWatch').addEventListener('click', e => {
   const del = e.target.closest('[data-del]');
-  if (del) { writeWatch(readWatch().filter(x => x.code !== del.dataset.del)); return; }
+  if (del) { const A = aw(); if (A) { A.remove(del.dataset.del); renderWatch(); updateWatchBtn(); } return; }
   const pick = e.target.closest('[data-pick]');
   if (!pick) return;
-  const s = STOCKS.find(x => x.code === pick.dataset.pick) || readWatch().find(x => x.code === pick.dataset.pick);
+  const A = aw();
+  const pc = pick.dataset.pick;
+  const s = STOCKS.find(x => x.code === pc) || { code: pc, name: A ? A.nameOf(pc) : pc, market: pc.startsWith('us') ? 'us' : 'cn' };
   if (s) choose({ code: s.code, name: s.name, market: s.market });
 });
 $('#stkPeriods').addEventListener('click', e => {
@@ -730,12 +742,40 @@ setStockTab('data');
 
 (function bindNotes() {
   const b = $('#noteSave'); if (b) b.addEventListener('click', saveNote);
+  const c = $('#noteCancel'); if (c) c.addEventListener('click', () => { resetNoteEditor(); });
+  const tags = $('#noteTags');
+  if (tags) tags.addEventListener('click', e => {
+    const t = e.target.closest('[data-ntag]'); if (!t) return;
+    const id = t.getAttribute('data-ntag');
+    const i = NOTE_TAGS.indexOf(id);
+    if (i >= 0) NOTE_TAGS.splice(i, 1); else NOTE_TAGS.push(id);
+    paintNoteTags();
+  });
   const box = $('#stockNotes');
   if (box) box.addEventListener('click', e => {
-    const d = e.target.closest('.note-del'); if (!d) return;
-    writeNotes(readNotes().filter(n => String(n.id) !== d.getAttribute('data-id')));
-    renderNotes();
+    const A = aw();
+    const del = e.target.closest('.note-del');
+    if (del) {
+      if (!A) return;
+      const id = del.getAttribute('data-id');
+      if (!window.confirm('删除这条研究记录？')) return;
+      A.deleteRecord(id);
+      if (NOTE_EDIT === id) resetNoteEditor();
+      renderNotes();
+      return;
+    }
+    const ed = e.target.closest('[data-nedit]');
+    if (ed && A) {
+      const r = A.records().filter(x => x.id === ed.getAttribute('data-nedit'))[0];
+      if (!r) return;
+      NOTE_EDIT = r.id; NOTE_TAGS = (r.tags || []).slice();
+      const ta = $('#noteText'); if (ta) { ta.value = r.text; ta.focus(); }
+      paintNoteTags();
+      const b2 = $('#noteSave'); if (b2) b2.textContent = '保存修改';
+      const c2 = $('#noteCancel'); if (c2) c2.hidden = false;
+    }
   });
+  paintNoteTags();
 })();
 
 init();

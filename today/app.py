@@ -29,7 +29,7 @@ from pathlib import Path
 import importlib.util
 import sys
 
-from flask import Flask, jsonify, make_response, redirect
+from flask import Flask, jsonify, make_response, redirect, request
 from werkzeug.middleware.dispatcher import DispatcherMiddleware
 from werkzeug.serving import run_simple
 
@@ -192,6 +192,20 @@ def _vt(name: str) -> int:
         return 0
 
 
+import re as _re  # noqa: E402
+
+_ASSET_RE = _re.compile(r'((?:href|src)=")(/static/[A-Za-z0-9_.\-]+)(")')
+
+
+def _version_assets(html: str) -> str:
+    """给 /static/xxx.css|js 统一加 ?v=<mtime>（改了就即时生效，不吃旧缓存）。"""
+    def _rep(m):
+        path = m.group(2)
+        v = _vt(path.split("/static/", 1)[-1])
+        return "%s%s?v=%d%s" % (m.group(1), path, v, m.group(3))
+    return _ASSET_RE.sub(_rep, html)
+
+
 def _guide_inject(html: str) -> str:
     """把统一指标解释（glossary JSON + guide.js）注入页面：替换 <!-- ATLAS_GUIDE -->。"""
     g = json.dumps(glossary.all_dict(), ensure_ascii=False).replace("</", "<\\/")
@@ -204,8 +218,7 @@ def _guide_inject(html: str) -> str:
 def index():
     """首页：读 index.html 并给 app.css / app.js 加上 mtime 版本号（改了样式立即生效，不吃旧缓存）。"""
     html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
-    html = html.replace('href="/static/app.css"', 'href="/static/app.css?v=%d"' % _vt("app.css"))
-    html = html.replace('src="/static/app.js"', 'src="/static/app.js?v=%d"' % _vt("app.js"))
+    html = _version_assets(html)
     html = _guide_inject(html)
     r = make_response(html)
     r.headers["Content-Type"] = "text/html; charset=utf-8"
@@ -217,8 +230,19 @@ def index():
 def research():
     """我的研究：自选股 / 个股观察记录 / 历史分析记录（全部读本机 localStorage）。"""
     html = (ROOT / "static" / "research.html").read_text(encoding="utf-8")
-    html = html.replace('href="/static/app.css"', 'href="/static/app.css?v=%d"' % _vt("app.css"))
-    html = html.replace('src="/static/research.js"', 'src="/static/research.js?v=%d"' % _vt("research.js"))
+    html = _version_assets(html)
+    html = _guide_inject(html)
+    r = make_response(html)
+    r.headers["Content-Type"] = "text/html; charset=utf-8"
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+@app.get("/watch")
+def watch():
+    """我的关注（P4）：自选分组 / 自选股列表 / 个股研究记录 —— 数据全在本机 localStorage（atlas-watch.js）。"""
+    html = (ROOT / "static" / "watch.html").read_text(encoding="utf-8")
+    html = _version_assets(html)
     html = _guide_inject(html)
     r = make_response(html)
     r.headers["Content-Type"] = "text/html; charset=utf-8"
@@ -391,6 +415,63 @@ def api_share_history():
         return jsonify(load_share_payload())
     except Exception as e:  # noqa: BLE001
         return jsonify({"ok": False, "error": str(e)}), 400
+
+
+@app.get("/api/sector_stocks")
+def api_sector_stocks():
+    """行业排行展开用：某申万一级行业「今日快照」涨幅前 n 只（只读 stocks_cache + industry.json，不抓新数据）。
+
+    返回 {ok, name, n, total, snapshot:{date,time,status}, rows:[{code, code6, name, pct, price, amount_yi}]}
+    快照是今天的盘中数（不是收盘价），页面会写明「今日快照 HH:MM」。
+    """
+    name = (request.args.get("name") or "").strip()
+    try:
+        n = int(request.args.get("n") or 6)
+    except (TypeError, ValueError):
+        n = 6
+    n = max(1, min(12, n))
+    if not name:
+        return jsonify({"ok": False, "reason": "缺少行业名"}), 400
+    try:
+        sc = json.loads((DATA / "stocks_cache.json").read_text(encoding="utf-8"))
+        ind = json.loads((ROOT.parent / "data" / "industry.json").read_text(encoding="utf-8"))
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "reason": "行业数据暂缺：" + str(e)[:80]})
+    amap = (ind or {}).get("map") or {}
+    code2sw1 = {}
+    for k, v in amap.items():
+        if isinstance(v, dict) and v.get("sw1"):
+            code2sw1[str(k)[-6:]] = v["sw1"]
+    rows = []
+    for r in (sc or {}).get("rows") or []:
+        try:
+            c6 = str(r.get("code") or "")
+            if code2sw1.get(c6) != name:
+                continue
+            pct = r.get("pct")
+            if pct is None:
+                continue
+            sym = (market._sym(c6) or "")
+            if not sym:
+                continue                      # 北交所：不在看股 / 我的关注面板里，加了也打不开 → 不列
+            rows.append({
+                "code": sym, "code6": c6, "name": str(r.get("name") or ""),
+                "pct": round(float(pct), 2), "price": r.get("price"),
+                "amount_yi": round((r.get("amount") or 0.0) / 1e8, 2),
+            })
+        except Exception:  # noqa: BLE001
+            continue
+    rows.sort(key=lambda x: -x["pct"])
+    ts = (sc or {}).get("ts")
+    snap = {"date": "", "time": "", "status": str((sc or {}).get("status") or "")}
+    if ts:
+        try:
+            snap["date"] = time.strftime("%Y-%m-%d", time.localtime(float(ts)))
+            snap["time"] = time.strftime("%H:%M", time.localtime(float(ts)))
+        except Exception:  # noqa: BLE001
+            pass
+    return jsonify({"ok": True, "name": name, "n": len(rows), "total": len(rows),
+                    "snapshot": snap, "rows": rows[:n]})
 
 
 def _mount_compare():

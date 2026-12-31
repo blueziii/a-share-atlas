@@ -1,13 +1,13 @@
 'use strict';
 /* ============================================================
-   A股图鉴 · 我的研究（V1.0）
-   只读 localStorage：自选股 / 个股观察记录 / 历史分析记录
+   A股图鉴 · 我的研究（P4）
+   01 自选股摘要（→ 我的关注）· 02 全部个股研究记录 · 03 历史分析记录 · 04 备份与恢复
+   数据：atlas-watch.js（AtlasWatch：atlas_watch_v2 / atlas_records_v2 / ssim_saved_v1）
    ============================================================ */
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const K_WATCH = 'atlas_stock_watch_v1';
-const K_NOTES = 'atlas_stock_notes_v1';
 const K_SAVED = 'ssim_saved_v1';
+const AW = window.AtlasWatch || null;
 
 function readArr(key) {
   try {
@@ -19,88 +19,62 @@ function writeArr(key, arr) { try { localStorage.setItem(key, JSON.stringify(arr
 function toast(msg) {
   const t = $('#toast'); if (!t) return;
   t.textContent = msg; t.classList.add('on');
-  clearTimeout(toast._tm); toast._tm = setTimeout(() => t.classList.remove('on'), 2000);
+  clearTimeout(toast._tm); toast._tm = setTimeout(() => t.classList.remove('on'), 2400);
 }
 function fpct(x, nd = 2) { return x == null || !Number.isFinite(Number(x)) ? '—' : (Number(x) > 0 ? '+' : '') + Number(x).toFixed(nd) + '%'; }
-function fnum(x, nd = 2) { return x == null || !Number.isFinite(Number(x)) ? '—' : Number(x).toFixed(nd); }
-function cls(x) { return x == null ? '' : (x > 0 ? 'up' : x < 0 ? 'down' : ''); }
 function fmtTime(iso) {
   if (!iso) return '';
   try { return new Date(iso).toLocaleString('zh-CN', { hour12: false }); } catch (e) { return String(iso).slice(0, 16).replace('T', ' '); }
 }
 function pname(p) { return ({ d: '日线', w: '周线', m: '月线' })[p] || p || '—'; }
 
-let WQ = {};
-
+/* ---------------- 计数 ---------------- */
 function renderCounts() {
   const el = $('#rCounts'); if (!el) return;
-  const w = readArr(K_WATCH).length, n = readArr(K_NOTES).length, s = readArr(K_SAVED).length;
-  el.innerHTML = `<span><b>${w}</b> 只自选</span><span><b>${n}</b> 条观察记录</span><span><b>${s}</b> 条分析档案</span>`;
+  const w = AW ? AW.total() : 0, n = AW ? AW.records().length : 0, s = readArr(K_SAVED).length;
+  el.innerHTML = `<span><b>${w}</b> 只自选</span><span><b>${n}</b> 条研究记录</span><span><b>${s}</b> 条分析档案</span>`;
 }
 
-function renderWatch() {
+/* ---------------- 01 自选股摘要 ---------------- */
+function renderWatchSummary() {
   const box = $('#rWatch'); if (!box) return;
-  const list = readArr(K_WATCH);
-  if (!list.length) {
-    box.innerHTML = '<div class="warn">还没有自选。去 <a href="/stock/">看股</a> 打开一只股票，点名称旁的「☆ 加自选」。</div>';
+  if (!AW) { box.innerHTML = '<div class="warn">关注组件未载入（atlas-watch.js 缺失）。</div>'; return; }
+  const gs = AW.groups();
+  const total = AW.total();
+  const chips = gs.map(g => `<span class="r-wg-chip">${esc(g.name)} <b>${g.codes.length}</b></span>`).join('');
+  if (!total) {
+    box.innerHTML = `<div class="r-wg-empty">
+      <p>还没有自选股。去 <a href="/watch">我的关注</a> 搜一只股票加进来，或在 <a href="/home">A股·今日</a> 涨跌榜、<a href="/stock/">看股</a>、<a href="/compare/">形态对比</a> 的个股行点 ☆。</p>
+      <p><a class="btn btn-accent btn-sm" href="/watch">去「我的关注」添加 →</a></p></div>`;
     return;
   }
-  box.innerHTML = list.map(x => {
-    const q = WQ[x.code] || {};
-    const price = q.price != null ? q.price : x.price;
-    const chg = q.chg_pct != null ? q.chg_pct : x.chg_pct;
-    const r20 = q.ret20 != null ? q.ret20 : x.ret20;
-    const name = q.name || x.name || x.code;
-    return `<div class="r-item" data-code="${esc(x.code)}">
-      <a class="r-main" href="/stock/?code=${encodeURIComponent(x.code)}&period=d" title="去「看股」看 ${esc(name)}">
-        <span class="r-name">${esc(name)}<small>${esc(String(x.code).replace(/^us/i, ''))}</small></span>
-        <span class="r-quote"><b>${fnum(price, 2)}</b><i class="${cls(chg)}">${fpct(chg)}</i>
-          <em>20日 <span class="${cls(r20)}">${fpct(r20)}</span></em></span>
-      </a>
-      <button type="button" class="r-del" data-del="${esc(x.code)}" aria-label="从自选移除 ${esc(name)}" title="从自选移除">×</button>
-    </div>`;
-  }).join('');
+  box.innerHTML = `<div class="r-wg-chips">${chips}</div>
+    <div class="r-wg-act"><a class="btn btn-accent btn-sm" href="/watch">打开「我的关注」→</a>
+    <span class="hint">共 ${total} 只 · 行情、分组、排序、研究记录都在那一页</span></div>`;
 }
 
-async function refreshQuotes() {
-  const list = readArr(K_WATCH);
-  const note = $('#rQuoteNote');
-  if (!list.length) { if (note) note.textContent = ''; return; }
-  if (note) note.textContent = '刷新中…';
-  try {
-    const r = await fetch('/stock/api/quotes?codes=' + encodeURIComponent(list.map(x => x.code).join(',')), { cache: 'no-store' });
-    const j = await r.json();
-    if (!j || !j.ok) throw new Error('quotes');
-    (j.quotes || []).forEach(q => { WQ[q.code] = q; });
-    const next = list.map(x => Object.assign({}, x, WQ[x.code] ? {
-      name: WQ[x.code].name || x.name, price: WQ[x.code].price, chg_pct: WQ[x.code].chg_pct,
-      ret20: WQ[x.code].ret20, date: WQ[x.code].date
-    } : {}));
-    writeArr(K_WATCH, next);
-    if (note) note.textContent = '已更新 · ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
-    renderWatch();
-  } catch (e) {
-    if (note) note.textContent = '刷新失败（需要主站 /stock/ 服务在线）';
-  }
-}
-
+/* ---------------- 02 全部个股观察记录（研究记录时间线） ---------------- */
 function renderNotes() {
   const box = $('#rNotes'); if (!box) return;
-  const list = readArr(K_NOTES).slice().sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+  if (!AW) { box.innerHTML = '<div class="warn">研究记录组件未载入。</div>'; return; }
+  const list = AW.allRecords();
   if (!list.length) {
-    box.innerHTML = '<div class="warn">还没有观察记录。去 <a href="/stock/">看股</a> 打开一只股票，在「我的观察」里记一笔：当时看到了什么、为什么放进自选。</div>';
+    box.innerHTML = '<div class="warn">还没有研究记录。去 <a href="/watch">我的关注</a> 或 <a href="/stock/">看股</a> 打开一只股票，在「研究记录 / 我的观察」里记一笔：为什么关注、看到了什么、需要注意什么。</div>';
     return;
   }
-  box.innerHTML = list.map((n, i) => `<div class="r-item r-note">
+  box.innerHTML = list.map(n => `<div class="r-item r-note">
       <div class="r-note-body">
-        <div class="r-note-top"><a href="/stock/?code=${encodeURIComponent(n.code)}&period=d"><b>${esc(n.name || n.code)}</b><small>${esc(String(n.code || '').replace(/^us/i, ''))}</small></a>
-          <time>${esc(fmtTime(n.at))}</time></div>
+        <div class="r-note-top"><a href="/watch?code=${encodeURIComponent(n.code)}"><b>${esc(n.name || n.code)}</b><small>${esc(String(n.code || '').replace(/^us/i, ''))}</small></a>
+          ${(n.tags || []).map(t => `<i class="wtag">${esc(AW.tagLabel(t))}</i>`).join('')}
+          <time>${esc(fmtTime(n.at))}${n.upd ? ' · 修改于 ' + esc(fmtTime(n.upd)) : ''}</time></div>
         <p>${esc(n.text || '')}</p>
+        <div class="r-note-acts"><a href="/watch?code=${encodeURIComponent(n.code)}">去「我的关注」看这只 →</a></div>
       </div>
-      <button type="button" class="r-del" data-ndel="${esc(n.id || i)}" aria-label="删除这条观察记录" title="删除">×</button>
+      <button type="button" class="r-del" data-ndel="${esc(n.id)}" aria-label="删除这条研究记录" title="删除">×</button>
     </div>`).join('');
 }
 
+/* ---------------- 03 历史分析记录（形态对比档案） ---------------- */
 function renderSaved() {
   const box = $('#rSaved'); if (!box) return;
   const list = readArr(K_SAVED);
@@ -129,20 +103,65 @@ function renderSaved() {
   }).join('');
 }
 
+/* ---------------- 04 备份 / 恢复 ---------------- */
+function stamp() {
+  const d = new Date(), p = n => (n < 10 ? '0' + n : '' + n);
+  return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+}
+function doExport() {
+  if (!AW) return;
+  try {
+    const obj = AW.exportObject();
+    const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'atlas-backup-' + stamp() + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+    const note = $('#bkExportNote');
+    if (note) note.textContent = '已导出：' + obj.watch.groups.reduce((n, g) => n + g.codes.length, 0) + ' 只关注 · ' + obj.records.length + ' 条研究记录 · ' + (obj.saved || []).length + ' 条历史分析';
+    toast('已导出备份 JSON');
+  } catch (e) { toast('导出失败：' + e.message); }
+}
+function doImport(file) {
+  if (!AW || !file) return;
+  const note = $('#bkNote');
+  const reader = new FileReader();
+  reader.onload = function () {
+    let obj = null;
+    try { obj = JSON.parse(String(reader.result || '')); } catch (e) { if (note) note.textContent = '不是有效的 JSON 文件'; toast('不是有效的 JSON 文件'); return; }
+    const v = AW.validateBackup(obj);
+    if (!v.ok) { if (note) note.textContent = v.why; toast(v.why); return; }
+    const gs = (obj.watch.groups || []);
+    const stocks = gs.reduce((n, g) => n + ((g && g.codes) || []).length, 0);
+    const recs = (obj.records || []).length;
+    const sv = Array.isArray(obj.saved) ? obj.saved.length : 0;
+    const msg = '用这个备份覆盖当前数据？\n\n备份里：' + gs.length + ' 个分组 · ' + stocks + ' 只关注 · ' + recs + ' 条研究记录 · ' + sv + ' 条历史分析'
+      + '\n导出时间：' + (obj.exportedAt ? fmtTime(obj.exportedAt) : '—')
+      + '\n\n当前的自选分组与研究记录会被覆盖。';
+    if (!window.confirm(msg)) return;
+    const r = AW.importObject(obj);
+    if (!r.ok) { if (note) note.textContent = r.why || '导入失败'; return; }
+    if (note) note.textContent = '已恢复：' + r.groups + ' 个分组 · ' + r.stocks + ' 只关注 · ' + r.records + ' 条研究记录';
+    toast('已从备份恢复');
+    setTimeout(() => location.reload(), 500);
+  };
+  reader.onerror = function () { if (note) note.textContent = '读取文件失败'; };
+  reader.readAsText(file, 'utf-8');
+}
+
+/* ---------------- 绑定 ---------------- */
 function bind() {
   const w = $('#rWatch');
-  if (w) w.addEventListener('click', e => {
-    const b = e.target.closest('[data-del]'); if (!b) return;
-    const code = b.getAttribute('data-del');
-    writeArr(K_WATCH, readArr(K_WATCH).filter(x => x.code !== code));
-    delete WQ[code]; renderWatch(); renderCounts(); toast('已从自选移除');
-  });
+  if (w) w.addEventListener('click', e => { if (e.target.closest('a')) return; });
   const n = $('#rNotes');
   if (n) n.addEventListener('click', e => {
     const b = e.target.closest('[data-ndel]'); if (!b) return;
+    if (!AW) return;
     const id = b.getAttribute('data-ndel');
-    writeArr(K_NOTES, readArr(K_NOTES).filter((x, i) => String(x.id || i) !== id));
-    renderNotes(); renderCounts(); toast('已删除这条观察记录');
+    if (!window.confirm('删除这条研究记录？')) return;
+    AW.deleteRecord(id);
+    renderNotes(); renderCounts(); toast('已删除这条研究记录');
   });
   const s = $('#rSaved');
   if (s) s.addEventListener('click', e => {
@@ -151,8 +170,14 @@ function bind() {
     writeArr(K_SAVED, readArr(K_SAVED).filter(x => String(x.id) !== id));
     renderSaved(); renderCounts(); toast('已删除这条分析档案');
   });
-  const qb = $('#rQuoteBtn');
-  if (qb) qb.addEventListener('click', refreshQuotes);
+  const ex = $('#bkExport');
+  if (ex) ex.addEventListener('click', doExport);
+  const fi = $('#bkFile');
+  if (fi) fi.addEventListener('change', e => {
+    const f = e.target.files && e.target.files[0];
+    if (f) doImport(f);
+    e.target.value = '';
+  });
 }
 
 function initThemeToggle() {
@@ -175,9 +200,9 @@ function initThemeToggle() {
 }
 
 renderCounts();
-renderWatch();
+renderWatchSummary();
 renderNotes();
 renderSaved();
 bind();
 initThemeToggle();
-refreshQuotes();
+window.addEventListener('storage', () => { if (AW) AW.reload(); renderCounts(); renderWatchSummary(); renderNotes(); renderSaved(); });

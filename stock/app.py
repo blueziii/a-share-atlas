@@ -233,9 +233,27 @@ def api_stocks():
         return jsonify({"ok": False, "error": str(e)}), 400
 
 
+_IND_CACHE = {"map": None}
+
+
+def _industry_map() -> dict:
+    """data/industry.json 的 map（代码 → {sw1,sw2}）。只读一次；读不到就 {}（不抛错）。"""
+    if _IND_CACHE["map"] is None:
+        try:
+            with open(ROOT / "data" / "industry.json", encoding="utf-8") as fh:
+                j = json.load(fh)
+            _IND_CACHE["map"] = j.get("map") or {}
+        except Exception:  # noqa: BLE001
+            _IND_CACHE["map"] = {}
+    return _IND_CACHE["map"]
+
+
 @app.get("/api/quotes")
 def api_quotes():
-    """自选列表批量报价：最新价 / 当日涨跌 / 20日涨跌（日线口径）。"""
+    """自选列表批量报价（日线收盘口径）：最新价 / 当日 / 5日 / 20日 / 行业 / 估算成交额。
+
+    缺数据一律 null（不写 0）：ret5 需要 6 根收盘；amt_yi 只在 A 股、且有成交量时给（收盘 × 成交量，估算）。
+    """
     raw = (request.args.get("codes") or "").strip()
     codes: list[str] = []
     for c in raw.split(","):
@@ -266,11 +284,25 @@ def api_quotes():
             if len(idx) >= 21:
                 base = float(C[int(idx[-21])])
                 ret20 = round((cur / base - 1) * 100, 2) if base > 0 else None
+            ret5 = None
+            if len(idx) >= 6:
+                b5 = float(C[int(idx[-6])])
+                ret5 = round((cur / b5 - 1) * 100, 2) if b5 > 0 else None
+            amt_yi = None
+            if mk == "cn":
+                try:
+                    vv = float(p.V[t, j])
+                    if np.isfinite(vv) and vv > 0:
+                        amt_yi = round(cur * vv / 1e8, 2)
+                except Exception:  # noqa: BLE001
+                    amt_yi = None
+            ind = _industry_map().get(code) or {}
             out.append({
                 "code": code, "name": p.names[j], "market": mk,
                 "price": round(cur, 2), "prev": round(prev, 2),
                 "chg_pct": round((cur / prev - 1) * 100, 2),
-                "ret20": ret20, "date": p.dates[t],
+                "ret5": ret5, "ret20": ret20, "date": p.dates[t],
+                "industry": ind.get("sw1"), "sw2": ind.get("sw2"), "amt_yi": amt_yi,
             })
         except Exception:  # noqa: BLE001
             continue

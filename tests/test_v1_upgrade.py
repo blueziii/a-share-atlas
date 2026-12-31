@@ -141,8 +141,10 @@ def test_research_page_and_script():
     h = _read("today/static/research.html")
     assert "我的研究" in h and "自选股" in h and "个股观察记录" in h and "历史分析记录" in h
     js = _read("today/static/research.js")
-    for k in ("atlas_stock_watch_v1", "atlas_stock_notes_v1", "ssim_saved_v1"):
+    # P4 起：研究页读共享的 AtlasWatch（atlas_watch_v2 / atlas_records_v2，旧键只在 atlas-watch.js 里做迁移）+ 历史分析 ssim_saved_v1
+    for k in ("AtlasWatch", "ssim_saved_v1", "exportObject", "importObject"):
         assert k in js, k
+    assert "atlas-watch.js" in h
 
 
 # ---------------------------------------------------------------- served pages

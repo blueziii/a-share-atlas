@@ -684,7 +684,7 @@ function renderResult() {
 
   const cases = matches.map((m, i) => `
     <article class="case">
-      <div class="case-top"><span class="case-idx">${String(i + 1).padStart(2, '0')}</span><span class="case-score">相似度 <b>${Number(m.score).toFixed(2)}</b></span></div>
+      <div class="case-top"><span class="case-idx">${String(i + 1).padStart(2, '0')}</span><span class="case-score">相似度 <b>${Number(m.score).toFixed(2)}</b></span><button type="button" class="wadd" data-wadd="${esc(m.code)}" data-wname="${esc(m.name)}" aria-label="把 ${esc(m.name)} 加入我的关注" title="加入 / 移出「我的关注」">☆</button></div>
       <div class="cname">${esc(m.name)}<span>${esc(plainCode(m.code))}</span></div>
       <div class="cdate">${esc(m.start)} → ${esc(m.end)}</div>
       <div class="cfwd ${m.fwd_ret_pct >= 0 ? 'up' : 'down'}"><span>之后 ${H} ${esc(unit)}</span><b>${fmtPct(m.fwd_ret_pct)}</b></div>
@@ -700,6 +700,7 @@ function renderResult() {
         <span class="scan-sub">${esc(s2.end)} 止 · ${esc(s2.window)} ${esc(unit)} <b class="${s2.chg_pct >= 0 ? 'up' : 'down'}">${fmtPct(s2.chg_pct)}</b></span>
       </span>
       <span class="scan-score"><b>${Number(s2.score).toFixed(2)}</b><i style="--w:${Math.max(0, Math.min(100, Number(s2.score) * 100)).toFixed(0)}%"></i></span>
+      <button type="button" class="wadd" data-wadd="${esc(s2.code)}" data-wname="${esc(s2.name)}" aria-label="把 ${esc(s2.name)} 加入我的关注" title="加入 / 移出「我的关注」">☆</button>
     </li>`).join('');
 
   $('#result').innerHTML = `
@@ -707,6 +708,7 @@ function renderResult() {
       <span class="section-num" aria-hidden="true">02</span>
       <div class="head-copy"><p class="eyebrow">THE ANALOGUE</p><h2>对照结果</h2></div>
       <div class="head-actions">
+        <button type="button" id="watchbtn" class="btn btn-ghost" data-wadd="${esc(d.code)}" data-wname="${esc(d.name)}" data-wlabel="关注" title="加入 / 移出「我的关注」">☆ 关注</button>
         <button type="button" id="sharebtn" class="btn btn-ghost" title="复制当前视图链接">复制链接</button>
         <a class="btn btn-ghost" href="/stock/?code=${encodeURIComponent(d.code)}&period=${encodeURIComponent(PERIOD)}" title="去「看股」看它的 K 线、区间与回撤">看股 <span aria-hidden="true">↗</span></a>
         <button type="button" id="savebtn" class="btn btn-ghost" title="把当前窗口存入研究档案">存入档案</button>
@@ -850,6 +852,7 @@ function renderResult() {
   drawChart();
   bindResult();
   setResTab('stats');
+  if (window.AtlasWatch) AtlasWatch.syncAdd(document);
 }
 
 let resTab = 'stats';
@@ -864,7 +867,8 @@ function setResTab(name) {
 
 function bindResult() {
   $$('#result .scan-item').forEach(el => {
-    const go = () => {
+    const go = (ev) => {
+      if (ev && ev.target && ev.target.closest && ev.target.closest('[data-wadd]')) return;  /* 点 ☆ 不切换股票 */
       const s = STOCKS.find(x => x.code === el.dataset.code);
       if (!s) { toast('这只股票不在当前列表'); return; }
       PENDING_SEL = null;
@@ -1527,6 +1531,7 @@ async function loadHealth() {
 }
 
 /* ---------------- 启动 ---------------- */
+if (window.AtlasWatch) AtlasWatch.bindAdd(document, { toast: msg => toast(msg) });
 (async function init() {
   renderArchive();
   try {

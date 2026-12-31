@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f1ece0">
+<meta name="color-scheme" content="light">
+<script>(function(){try{if(localStorage.getItem('atlas-theme')==='dark'){var d=document.documentElement;d.setAttribute('data-theme','dark');var m=document.querySelector('meta[name="color-scheme"]');if(m)m.setAttribute('content','dark');var c=document.querySelector('meta[name="theme-color"]');if(c)c.setAttribute('content','#101214');}}catch(e){}})();</script>
+<!-- ATLAS_GUIDE -->
+<meta name="description" content="我的关注：自选分组、自选股列表与个股研究记录（全部保存在本机浏览器）。">
+<title>我的关注 · A股图鉴</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='4' fill='%23b23a24'/%3E%3Ctext x='32' y='46' font-size='42' font-family='serif' font-weight='700' text-anchor='middle' fill='%23fbf6e9'%3E%E9%89%B4%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="watch-body">
+<a class="skip-link" href="#wMain">跳到我的关注</a>
+
+<header class="topbar" id="topbar">
+  <div class="wrap topbar-in">
+    <div class="topbar-left">
+      <a class="brandmark" href="/home" aria-label="A股图鉴 · 首页"><span>鉴</span></a>
+      <a class="brandword" href="/home">A股图鉴</a>
+      <nav class="topnav" aria-label="站点导航">
+        <a href="/home" title="首页：A股·今日">A股·今日</a>
+        <a href="/stock/" title="看一只股票的 K 线与区间数据">看股</a>
+        <a href="/compare/" title="单只股票的历史相似行情 / 80% 区间 / 紫线">形态对比</a>
+        <a href="/watch" class="on" aria-current="page" title="我的关注：自选分组、自选股列表与个股研究记录">我的关注</a>
+        <a href="/research" title="我的研究：研究记录备份、历史分析记录">我的研究</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <button id="themeToggle" class="theme-toggle" type="button" title="切换 纸本浅色 / 夜版 主题" aria-label="切换主题">☾ 深色</button>
+      <a class="toplink" href="/research" title="我的研究：备份与恢复、历史分析记录">备份 / 我的研究 <span aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap watch-main" id="wMain">
+  <section class="watch-hero" aria-labelledby="watchTitle">
+    <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> WATCHLIST <span class="slash">/</span> MY FOCUS</p>
+    <h1 id="watchTitle">我的<em>关注</em></h1>
+    <p class="watch-lede">把想持续跟踪的股票放进分组，一只一只看数据、记下为什么关注；研究记录就绑在股票上，跟着你走。<b>全部只存在这台电脑的浏览器里</b>，不上传、不跨设备。</p>
+    <div class="watch-counts" id="watchCounts" aria-live="polite"></div>
+  </section>
+
+  <div class="watch-layout">
+    <section class="watch-primary" aria-label="自选股列表">
+      <div class="wg-bar">
+        <div class="wg-tabs" id="wgTabs" role="tablist" aria-label="自选分组"></div>
+        <button type="button" class="btn btn-ghost btn-sm" id="wgManageBtn" aria-expanded="false" aria-controls="wgManage">管理分组</button>
+      </div>
+      <div class="wg-manage" id="wgManage" hidden></div>
+
+      <div class="w-addbar">
+        <div class="search w-search">
+          <svg class="search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13 13l4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <input id="wQ" type="search" placeholder="搜代码或名称，如 300979 / 贵州茅台 / AAPL" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-controls="wSug" aria-expanded="false" aria-label="搜索股票加入关注">
+          <ul id="wSug" class="wsug" role="listbox" aria-label="股票搜索结果" hidden></ul>
+        </div>
+        <label class="w-gsel"><span>加入</span><select id="wGroupSel" aria-label="加入的分组"></select></label>
+      </div>
+
+      <div class="w-meta" id="wMeta" aria-live="polite"></div>
+      <div class="w-table" id="wTable" aria-live="polite"></div>
+    </section>
+
+    <aside class="watch-side" id="watchSide" aria-label="选中股票的摘要与研究记录">
+      <div class="w-detail" id="wDetail"></div>
+    </aside>
+  </div>
+
+  <p class="note">关注与研究记录只保存在本机浏览器（localStorage）；换浏览器 / 清缓存会丢 —— 去 <a href="/research">我的研究</a> 里「导出备份」。研究记录只是你自己的观察，不是系统给出的买卖建议。行情为日线收盘口径，缺失显示「—」，不补 0。</p>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-in">
+    <div class="footer-brand">
+      <span class="brandmark brandmark-fade" aria-hidden="true"><span>鉴</span></span>
+      <div><b>A股图鉴 · 我的关注</b><p>本地存储 · 只作研究参考</p></div>
+    </div>
+    <div class="footer-meta"><a href="#topbar" class="to-top">回到顶部 ↑</a></div>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/static/atlas-watch.js"></script>
+<script src="/static/watch.js"></script>
+</body>
+</html>

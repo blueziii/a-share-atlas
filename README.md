@@ -1,13 +1,14 @@
 # A股图鉴 · A-SHARE ATLAS
 
-一个本地 **A 股 + 美股** 研究项目：**一个 Flask 进程、四个入口（今日 / 看股 / 形态对比 / 我的研究）、一套视觉**。
+一个本地 **A 股 + 美股** 研究项目：**一个 Flask 进程、五个入口（今日 / 看股 / 形态对比 / 我的关注 / 我的研究）、一套视觉**。
 
 | 功能 | 页面 | 目录 | 做什么 |
 |---|---|---|---|
 | **A股·今日** | `/home` | `today/` | 指数全景 · 市场温度 · 申万一级行业 · 国家队 ETF 份额 · 5 年份额图 |
 | **看股** | `/stock/` | `stock/` | 搜一只 A 股 / 美股：日/周/月 K 线 + 多周期相对大盘、52周区间、波动与回撤、MA/RSI/MACD/KDJ；一键去形态对比 |
 | **形态对比** | `/compare/` | `compare/` + `ssim/` | 在 A 股 + 美股历史里找相似片段；用 80% 区间参考未来波动与回撤 |
-| **我的研究** | `/research` | `today/static/research.*` | 自选股 / 个股观察记录 / 历史分析记录（本机 localStorage） |
+| **我的关注** | `/watch` | `today/static/watch.*` + `atlas-watch.js` | 自选分组（重点关注 / 长期观察 / 短期观察 / 自建）· 排序 · 个股研究记录时间线 · JSON 备份恢复（本机 localStorage） |
+| **我的研究** | `/research` | `today/static/research.*` | 我的关注摘要 / 全部个股研究记录 / 历史分析记录 / 备份与恢复（本机 localStorage） |
 | **方法与验证** | `/compare/about` | `compare/` + `docs/` | 把方法说明和验证报告渲染成一页 |
 
 全站共用一套「纸本晨报」视觉（v3，2026-12-31）：象牙纸底、墨字、靛蓝交互强调、朱砂印「鉴」，
@@ -55,7 +56,7 @@ python scripts/build_track.py --market us     # 可选：美股误差追踪
 自检：
 
 ```bash
-python tests/run_tests.py          # 103 项回归测试（不联网，含 HTTP 接口冒烟）
+python tests/run_tests.py          # 113 项回归测试（不联网，含 HTTP 接口冒烟）
 python scripts/experiment_match_weights.py  # 匹配质量权重对照（周线 24 窗口；只比像不像）
 python scripts/validate.py         # 样本外体检（紫线 vs 平线 / 区间实际覆盖）
 python scripts/experiment_vol.py   # 波动可预测性实验（EWMA σ vs 之后实际 |涨跌|）
@@ -101,6 +102,27 @@ python scripts/fetch_one.py 300979    # 只核对这一只的最新日线（有�
 `.panel` 从「卡片」改**墨线分栏**、总览两栏之间加竖栏线、分段控件黑底反白、刊头粗-细双墨线 + 朱砂题眼、纸纹噪点底。
 **只改外观**：功能 / 数据 / API / IA v2 结构 / DOM id / 交互都没动；`test_theme.py` 按新主题改写，新增 `tests/test_visual_v3.py` 7 项 →
 全量 96 → **103** 通过。完整 token 表、逐页改动、实测见 [`docs/visual-redesign.md`](docs/visual-redesign.md)。
+
+## P4「我的关注」：自选股体系 + 个股研究记录（2026-12-31）
+
+把「自选」从扁平代码列表升级成 **我的关注**（`/watch`，顶栏第 4 个入口）：
+
+- **自选分组**：默认 3 组（重点关注 / 长期观察 / 短期观察），可新建 / 改名 / 上移下移 / 删除（删组时组内股票移到第一个分组，不丢）；
+  一只股票只属一个分组 —— 重复添加 → 提示「已在」，加到别的组 → 移过去。组内股票可 ↑↓ 调顺序；表头可按当日 / 5日 / 20日 / 名称排序；
+  **记住上次看的分组、排序与选中的股票**（存在 `atlas_watch_v2.view`）。
+- **列表**：股票名（点名字 → 看股）/ 代码 · 分组 / 现价 / 当日 / 5日 / 20日 / 申万一级行业 / 估算成交额；数据日与刷新时间写在表头上，
+  与最新日期不同的个股打「数据 12-29」小标；缺行情显示「—」**不补 0**。右侧详情：摘要 + 分组下拉 + 看股 / 形态对比入口 + 研究记录时间线。
+- **四入口 ☆ 加关注**：A股·今日 涨跌榜每行 ☆ ｜ 行业排行点一行 → 展开「今日快照涨幅前 6」（`/api/sector_stocks`）☆ ｜ 看股「☆ 加关注」｜ 形态对比 结果区「☆ 关注」+ 全市场扫描 / 相似片段 ☆。
+- **个股研究记录**：自由文本 + 6 个可选标签（为什么关注 / 当前观察 / 数据事实 / 风险 / 复检条件 / 后续跟踪）；记创建时间 + 修改时间；
+  时间线（新→旧）；**可编辑 / 删除（6 秒内可撤销）**；看股页「我的观察」与 /watch 写的是同一份记录（`atlas_records_v2`，按 code 绑定）。
+- **存储**（都在浏览器 localStorage，不上传）：`atlas_watch_v2`（分组结构 + view）、`atlas_watch_quotes_v1`（**行情缓存，与记录分开存**）、
+  `atlas_records_v2`（研究记录）、`ssim_saved_v1`（形态对比历史分析，原样）。旧 `atlas_stock_watch_v1` / `atlas_stock_notes_v1`
+  **首次加载自动迁移**（只读，之后不再写）。
+- **JSON 备份 / 恢复**：/research「04 备份与恢复」→ 导出 `atlas-backup-YYYYMMDD-HHMM.json`（{watch, records, saved}，**不含行情**）→ 选文件 → 校验 → 确认覆盖 → 恢复。
+- **接口**：`/stock/api/quotes` 加 `ret5 / industry / sw2 / amt_yi`（估算成交额 = 收盘 × 成交量，只 A 股）；新增 `GET /api/sector_stocks?name=计算机&n=6`（只读今日快照，今日盘中/收盘后快照，非复权）。
+- **不做**：买卖建议 / 上涨概率 / 目标价 / 评分排名 / 预警 / 模拟交易；不改算法与 P1/P2 口径。
+- 测试 103 → **113**（新增 `tests/test_p4_watch.py` 10 项；`test_theme.py` 的页面清单加了 `watch.html`；`test_v1_upgrade.py` 的 research 键名断言改到 v2）。
+  完整设计、数据模型、实测见 [`docs/p4-watchlist.md`](docs/p4-watchlist.md)。
 
 ## 功能一：A股·今日（`/home`）
 
@@ -217,7 +239,7 @@ URL：带 ?code=&period=&i0=&i1=&H= 可直接分享 / 复现当前画面（操�
 快速看一只 A 股 / 美股的单股档案：
 
 - **搜索**：A 股 + 美股统一清单；`/` 聚焦、↑↓ 选择、Enter 打开、Esc 关闭；附最近查看（localStorage，最多 6 只）
-- **自选**：股票名称旁「☆ 加自选 / ★ 已自选」；右侧「我的自选」侧边栏显示最新价、当日涨跌、20日涨跌，点击切换、× 移除，桌面滚动吸附；存浏览器 localStorage，最多 80 只
+- **自选**：股票名称旁「☆ 加关注 / ★ 已关注」；右侧「我的自选」侧边栏**按分组**显示（最新价、当日涨跌、20日涨跌），点击切换、× 移除，桌面滚动吸附；存 `atlas_watch_v2`（共享 `atlas-watch.js`，最多 80 只）；底部「我的关注 →」
 - **K 线**：日线 / 周线 / 月线，1 年 / 3 年 / 全部；蜡烛 + 成交量 + MA5/10/20/60 + 量均5 + MACD(12,26,9)；十字线读数（含涨跌）、右侧价格标签；滚轮缩放、拖动平移、双击/按钮复位，触屏与窄屏可用缩放按钮
 - **区间表现**：5日 / 20日 / 60日 / 120日 / 1年 / 年初至今，本股收益与相对等权全市场
 - **统计**：最新价、昨收、52周区间与位置（距高/距低）、20/60日年化波动、近1年最大回撤（峰/谷日期）、20日均量
@@ -270,7 +292,7 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
     path.py           紫线（medoid）+ 80% 区间（z 标定）
     mtf.py / replay.py / industry.py / update.py
   scripts/            抓数 / 建面板 / 标定 / 误差追踪 / 验证实验
-  tests/              run_tests.py + 103 项测试
+  tests/              run_tests.py + 113 项测试
   docs/method.md      方法说明
   docs/validation.md  验证报告（自动生成）
   docs/regime-validation.md  市场状态四维的历史有效性验证（P1，含明细 CSV）
@@ -278,6 +300,7 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
   docs/p2-audit.md  P2 历史时点可靠性审计（发现的 bug / 修复 / 未解决风险）
   docs/ia-redesign.md  信息架构 v2：页面结构清单 / 新布局 / 视觉规范 / 实测
   docs/visual-redesign.md  视觉 v3「纸本晨报」：token / 逐页改动 / 实测
+  docs/p4-watchlist.md  P4 我的关注：数据模型 / 页面 / 接口 / 实测
   docs/vol-regime-stats.json  产品卡片引用的统计表（validate_vol_regime.py 生成）
   docs/upgrade-v1.md  V1.0 产品升级实施记录（新旧结构对比 / 改动 / 测试）
   glossary.py        统一指标解释（33 个指标 × 七件套；guide.js 渲染）
@@ -292,6 +315,7 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
 |---|---|
 | `GET /api/today` | 今日全部数据（indexes / breadth / sectors / national / data_quality / regime，带 stale / building）；data_quality 给每个模块的状态、数据日、抓取时间、缺页/缺失/核心池覆盖；regime 为 P1 市场状态 |
 | `GET /api/share_history` | 近 5 年核心池 ETF 份额 × 上证指数（日 / 周 / 月） |
+| `GET /api/sector_stocks?name=计算机&n=6` | 行业排行展开用：某申万一级行业「今日快照」涨幅前 n 只（读 `stocks_cache.json` + `industry.json`；北交所不在看股面板里，跳过） |
 | `POST /api/refresh` | 后台重抓今日数据 |
 | `GET /api/health` | 首页数据与构建状态 |
 
@@ -316,7 +340,7 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
 |---|---|
 | `GET /stock/api/stocks` | A 股 + 美股股票列表（code / name / market） |
 | `GET /stock/api/stock?code=usAAPL&period=d` | 单只股票 OHLCV + 区间统计 + 技术指标；`period` 为 `d` / `w` / `m` |
-| `GET /stock/api/quotes?codes=usAAPL,sz300979` | 自选批量报价：最新价、昨收、当日涨跌、20日涨跌、日期（最多 80 只） |
+| `GET /stock/api/quotes?codes=usAAPL,sz300979` | 自选批量报价（最多 80 只）：最新价、昨收、当日涨跌、`ret5`、`ret20`、`industry`(申万一级) / `sw2`、`amt_yi`（估算成交额 = 收盘 × 成交量，只 A 股）、数据日期；缺数据一律 `null` |
 
 ## 不做什么
 

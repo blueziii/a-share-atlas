@@ -14,14 +14,17 @@ python app.py        # 在项目根运行，启动整个 A股图鉴（:8600）
 |---|---|
 | `/` | → 302 到 `/home` |
 | `/home` | **A股·今日**（本功能，首页） |
+| `/stock/` | **看股**（项目根 `stock/`，挂进来） |
 | `/compare/` | **形态对比**（项目根 `compare/`，用 `DispatcherMiddleware` 挂进来） |
+| `/watch` | **我的关注**（P4：自选分组 + 个股研究记录；`today/static/watch.*`） |
+| `/research` | **我的研究**（研究记录总览 + 历史分析 + 备份恢复） |
 | `/szzs/…` | 旧路径 → 301 到 `/compare/…`（兼容） |
 
 依赖见项目根 `requirements.txt`：`numpy`、`pandas`、`flask`、`requests`、`openpyxl`（后两个只用于解析深交所的 xlsx）。
 
 首次启动后台抓一轮（约 30~40 秒，页面会自动轮询出来）；之后 5 分钟缓存有效期，右上角「刷新数据」手动重抓。
 
-页面最上面是一条全站共用的 **顶栏**：品牌字标「鉴」+「A股图鉴」+ 四个入口「A股·今日 / 看股 / 形态对比 / 我的研究」+ 当日时间 +「专业模式」+「☾ 深色 / ☀ 白色」主题切换 +「复制摘要」+「刷新数据」+ 数据生成时间——同一端口，点一下就切。
+页面最上面是一条全站共用的 **顶栏**：品牌字标「鉴」+「A股图鉴」+ 五个入口「A股·今日 / 看股 / 形态对比 / 我的关注 / 我的研究」+ 当日时间 +「专业模式」+「☾ 深色 / ☀ 白色」主题切换 +「复制摘要」+「刷新数据」+ 数据生成时间——同一端口，点一下就切。
 懒人版：双击项目根的 `启动.bat`，起服务并打开首页。
 
 ---
@@ -174,3 +177,22 @@ build_share_history.py  回补近 5 年份额历史（SSE 按日 + SZSE 按季�
 - 周末/节假日打开 → 显示的是最近一个交易日（页头会写日期和「收盘」）。
 - 也可以只跑命令行（在项目根）：`python today/tracker.py --days 5`（会写 `today/reports/YYYY-MM-DD.md`）。
 - 历史快照都存在 `data/etf_shares_YYYYMMDD.csv`，想回看某天的份额变化可以直接翻。
+
+
+---
+
+## P4 · 我的关注（`/watch`）与个股研究记录（2026-12-31）
+
+- **入口**：顶栏「我的关注」。页面：hero → 分组标签（全部 / 重点关注 / 长期观察 / 短期观察 / 自建，`管理分组` 内联改名 · ↑↓ · 删除 · 新建）→ 搜索加股票（代码 / 名称联想，加入所选分组）→ 自选表（名称·代码 / 现价 / 当日 / 5日 / 20日 / 行业 / 成交额估 / ↑↓ ★）→ 右侧详情（摘要 + 分组下拉 + 看股 / 形态对比 + 研究记录时间线）。
+- **加自选的地方**：今日页涨跌榜每行 ☆、行业排行点一行展开「今日快照涨幅前 6」☆（`/api/sector_stocks`）、看股「☆ 加关注」、形态对比结果区「☆ 关注」与扫描 / 相似片段 ☆。所有 ☆ 走 `atlas-watch.js` 的 `[data-wadd]` 委托。
+- **localStorage 键**（`today/static/atlas-watch.js`）：
+  - `atlas_watch_v2` —— `{v:2, groups:[{id,name,codes}], meta:{code:{name,market,added}}, view:{group,sort,sel}, updated}`
+  - `atlas_watch_quotes_v1` —— 行情缓存（与用户记录分开）：`price / chg_pct / ret5 / ret20 / industry / sw2 / amt_yi / date`
+  - `atlas_records_v2` —— `[{id,code,name,text,tags,at,upd}]`，tags ⊂ `why 为什么关注 / now 当前观察 / data 数据事实 / risk 风险 / revisit 复检条件 / follow 后续跟踪`
+  - `ssim_saved_v1` —— 形态对比历史分析（原样，备份时带上）
+  - `atlas_stock_watch_v1` / `atlas_stock_notes_v1` —— 旧键，**只读迁移**：首次调用 `AtlasWatch.ensure()` 时转成 v2，之后不再写
+- **约束**：一只股票只属一个分组；最多 80 只 / 12 组 / 组名 ≤16 字；重复添加 → 「已在」；加到别组 → 移过去；删分组 → 股票并入第一个分组。
+- **备份恢复**：`/research` → 04 备份与恢复：导出 `atlas-backup-YYYYMMDD-HHMM.json`（`{app,kind:'atlas-backup',version:2,exportedAt,watch,records,saved}`，**不含行情缓存**）；导入先校验（`kind` / `watch.groups` / `records`）→ 确认 → 覆盖。
+- **接口**：`/stock/api/quotes` 增 `ret5 / industry / sw2 / amt_yi`；新增 `GET /api/sector_stocks?name=&n=`。
+- 测试：`tests/test_p4_watch.py`（10 项，含用 node 跑 `atlas-watch.js` 的存储逻辑测试）；全量 **113 / 113**。
+- 详见 [`docs/p4-watchlist.md`](../docs/p4-watchlist.md)。

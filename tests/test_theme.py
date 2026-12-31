@@ -13,7 +13,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-PAGES = ("today/static/index.html", "today/static/research.html",
+PAGES = ("today/static/index.html", "today/static/research.html", "today/static/watch.html",
          "compare/static/index.html", "stock/static/index.html")
 CSS = ("today/static/app.css", "compare/static/app.css")
 JS = ("today/static/app.js", "compare/static/app.js", "stock/static/app.js")

@@ -1936,3 +1936,27 @@ body::before {
   .doc-shell { padding: 26px 16px 50px; }
   .doc { padding: 18px 0 26px; }
 }
+
+/* ============================================================
+   P4 · ☆ 加关注按钮（看股 / 形态对比 共用；样式与今日页一致）
+   ============================================================ */
+.wadd { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; padding: 0; border: 0; background: transparent; color: var(--faint); font-size: 15px; line-height: 1; cursor: pointer; flex: none; }
+.wadd:hover { color: var(--accent); }
+.wadd.on { color: var(--seal); }
+
+
+/* P4 · 研究记录标签 / 文字链（看股页「我的观察」与 /watch 同一套观感） */
+.wtag-row { display: flex; flex-wrap: wrap; gap: 5px; margin: 7px 0 6px; }
+.wtag { display: inline-block; margin: 0; padding: 2px 7px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-family: var(--font-sans); font-size: 10.5px; font-style: normal; line-height: 1.5; white-space: nowrap; }
+button.wtag { cursor: pointer; }
+button.wtag:hover { color: var(--text); border-color: var(--line-strong); }
+.wtag.on { color: var(--accent); border-color: var(--accent); background: rgba(var(--accent-rgb), .07); font-weight: 600; }
+.wlink { padding: 0; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.wlink:hover { color: var(--accent); }
+
+/* P4 · 顶栏第 5 个入口「我的关注」：≤760 收紧一点，避免 390 宽溢出 */
+@media (max-width: 760px) {
+  .topbar-left { min-width: 0; }
+  .topnav { gap: 14px; }
+  .topnav a { font-size: 12.5px; letter-spacing: .02em; }
+}

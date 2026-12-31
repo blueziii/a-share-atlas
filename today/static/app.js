@@ -31,6 +31,8 @@ const C = {
 };
 
 let SECTORS = [];
+let SEC_OPEN = '';
+const SECX = {};   /* 行业 → 今日快照（'loading' ｜ {ok,rows,snapshot}） */
 let secSort = 'pct';
 let etfTab = 'core';
 const etfSort = { core: '', movers: '', watch: '' };
@@ -102,6 +104,9 @@ function renderIndexes(list) {
 /* ---------------- 02 市场温度 ---------------- */
 function renderBreadth(b) {
   b = b || {};
+  /* 15 秒轮询会重建这一块：涨跌榜折叠开着就保持开着（否则点 ☆ 时它会被收起来） */
+  const prevBreadth = $('#breadth');
+  const foldOpen = !!(prevBreadth && prevBreadth.querySelector('details.fold-ranks[open]'));
   const n = (b.up || 0) + (b.down || 0) + (b.flat || 0) || 1;
   const dist = b.dist || [];
   const mx = Math.max(...dist.map(d => d.n), 1);
@@ -124,23 +129,25 @@ function renderBreadth(b) {
       ${G('limit_updown', { value: `${b.limit_up ?? '—'} / ${b.limit_down ?? '—'}`, state: '', label: '涨停 / 跌停' })}
       ${G('turnover', { value: amt(b.amount_yi), state: '', label: '全市场成交额' })}
     </div>
-    <details class="fold fold-ranks">
-      <summary><span class="eyebrow">MOVERS</span><b>涨跌幅榜 · 前 10</b><span class="sum-hint">点开看涨幅榜 / 跌幅榜（点名字 →「看股」）</span></summary>
+    <details class="fold fold-ranks"${foldOpen ? ' open' : ''}>
+      <summary><span class="eyebrow">MOVERS</span><b>涨跌幅榜 · 前 10</b><span class="sum-hint">点开看涨幅榜 / 跌幅榜（点名字 →「看股」；点 ☆ 加进「我的关注」）</span></summary>
       <div class="fold-body">${ranksHtml(b)}</div>
     </details>`;
 }
 
-/* ---------------- 涨跌幅榜（点名字 → 看股） ---------------- */
+/* ---------------- 涨跌幅榜（点名字 → 看股；点 ☆ → 我的关注） ---------------- */
 function rankRow(r, i) {
   const inner = `<span class="rkidx">${String((i || 0) + 1).padStart(2, '0')}</span>`
-    + `<span class="rkn">${esc(r.name)}</span><span class="rkc">${esc(r.code)}</span>`
+    + (r.sym
+      ? `<a class="rkn" href="/stock/?code=${r.sym}&period=d" target="_blank" title="去「看股」看 ${esc(r.name)} 的 K 线">${esc(r.name)}</a>`
+      : `<span class="rkn">${esc(r.name)}</span>`)
+    + `<span class="rkc">${esc(r.code)}</span>`
     + `<span class="rkp ${cls(r.pct)}">${spct(r.pct)}</span>`
-    + `<span class="rka">${amt(r.amount_yi)}</span>`;
-  if (r.sym) {
-    return `<a class="rk" href="/stock/?code=${r.sym}&period=d" target="_blank"`
-      + ` title="去「看股」看 ${esc(r.name)} 的 K 线">${inner}</a>`;
-  }
-  return `<span class="rk">${inner}</span>`;
+    + `<span class="rka">${amt(r.amount_yi)}</span>`
+    + (r.sym
+      ? `<button type="button" class="wadd" data-wadd="${esc(r.sym)}" data-wname="${esc(r.name)}" aria-label="把 ${esc(r.name)} 加入我的关注">☆</button>`
+      : '<span class="rkstar"></span>');
+  return `<div class="rk">${inner}</div>`;
 }
 
 function ranksHtml(b) {
@@ -184,12 +191,46 @@ function paintSectors() {
     return;
   }
   box.innerHTML = `<div class="secgrid">` + rows.map(s => `
-    <div class="secrow">
+    <div class="secrow${SEC_OPEN === s.name ? ' open' : ''}" data-sec="${esc(s.name)}" role="button" tabindex="0"
+         aria-expanded="${SEC_OPEN === s.name}" title="点一下看「${esc(s.name)}」今日快照涨幅前 6 只（可 ☆ 加关注）">
       <span class="secname" title="${esc(s.name)}">${esc(s.name)}</span>
       <span class="secbar"><i style="width:${(Math.abs(s.pct || 0) / mx * 100).toFixed(1)}%;background:${(s.pct || 0) >= 0 ? 'var(--up)' : 'var(--down)'}"></i></span>
       <span class="secpct ${cls(s.pct)}">${spct(s.pct)}</span>
       <span class="secn">${s.up}/${s.n}</span>
-    </div>`).join('') + `</div>`;
+    </div>${SEC_OPEN === s.name ? secxHtml(s.name) : ''}`).join('') + `</div>`;
+}
+
+/* ---------------- 行业排行 → 展开：今日快照涨幅前 6（只读 /api/sector_stocks，可 ☆ 加关注） ---------------- */
+function secxHtml(name) {
+  const c = SECX[name];
+  if (c === 'loading') return `<div class="secx" data-secx="${esc(name)}"><span class="secx-note">载入今日快照…</span></div>`;
+  if (!c || c.ok === false) return `<div class="secx" data-secx="${esc(name)}"><span class="secx-note">${esc((c && c.reason) || '今日快照暂缺')}</span></div>`;
+  const snap = c.snapshot || {};
+  const list = c.rows || [];
+  if (!list.length) return `<div class="secx" data-secx="${esc(name)}"><span class="secx-note">今日快照里没有这个行业的股票。</span></div>`;
+  const sess = (snap.time && snap.time <= '15:00') ? '盘中快照，不是收盘价' : '收盘后快照';
+  return `<div class="secx" data-secx="${esc(name)}">
+    <div class="secx-head"><span class="eyebrow">TODAY SNAPSHOT</span><b>${esc(name)} · 今日涨幅前 ${list.length}</b>
+      <span class="secx-note">今日快照 ${esc(snap.date || '')} ${esc(snap.time || '')}（${sess}）· 点 ☆ 加进「我的关注」</span></div>
+    <div class="secx-rows">${list.map(r => `<div class="secx-row">
+      <a class="secx-nm" href="/stock/?code=${encodeURIComponent(r.code)}&period=d" target="_blank" title="去「看股」看 ${esc(r.name)}">${esc(r.name)}<small>${esc(r.code)}</small></a>
+      <b class="secx-pct ${cls(r.pct)}">${spct(r.pct)}</b>
+      <span class="secx-px">${fx(r.price)}</span>
+      <button type="button" class="wadd" data-wadd="${esc(r.code)}" data-wname="${esc(r.name)}" aria-label="把 ${esc(r.name)} 加入我的关注">☆</button>
+    </div>`).join('')}</div>
+  </div>`;
+}
+function toggleSector(name) {
+  SEC_OPEN = (SEC_OPEN === name) ? '' : name;
+  if (SEC_OPEN && !SECX[name]) {
+    SECX[name] = 'loading';
+    fetch('/api/sector_stocks?name=' + encodeURIComponent(name) + '&n=6', { cache: 'no-store' })
+      .then(r => r.json())
+      .then(j => { SECX[name] = (j && j.ok) ? j : (j || { ok: false, reason: '今日快照读取失败' }); })
+      .catch(() => { SECX[name] = { ok: false, reason: '今日快照读取失败' }; })
+      .then(() => { paintSectors(); if (window.AtlasWatch) AtlasWatch.syncAdd(document); });
+  }
+  paintSectors();
 }
 
 /* ---------------- 04 国家队（ETF 份额） ---------------- */
@@ -859,6 +900,7 @@ function render(j) {
   renderBreadth(j.breadth);
   renderSectors(j.sectors || []);
   renderNational(j.national);
+  if (window.AtlasWatch) AtlasWatch.syncAdd(document);
 }
 
 /* ---------------- 复制今日摘要 ---------------- */
@@ -1007,6 +1049,20 @@ window.addEventListener('pointercancel', endSharePan);
 
 /* 03 行业筛选 / 排序 */
 $('#secQ').addEventListener('input', paintSectors);
+$('#sectors').addEventListener('click', e => {
+  if (e.target.closest('[data-wadd]')) return;
+  const row = e.target.closest('.secrow[data-sec]');
+  if (row) toggleSector(row.getAttribute('data-sec'));
+});
+$('#sectors').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const row = e.target.closest ? e.target.closest('.secrow[data-sec]') : null;
+  if (!row) return;
+  e.preventDefault();
+  toggleSector(row.getAttribute('data-sec'));
+});
+/* P4 · 全页 ☆ 加关注（涨跌榜 / 行业快照） */
+if (window.AtlasWatch) AtlasWatch.bindAdd(document, { toast: msg => toast(msg) });
 $('#secSort').addEventListener('click', e => {
   const b = e.target.closest('button[data-sort]');
   if (!b) return;

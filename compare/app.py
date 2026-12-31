@@ -169,6 +169,7 @@ def about():
             "<nav class='topnav'><a href='/home'>A股·今日</a>"
             "<a href='/stock/'>看股</a>"
             "<a href='" + root + "/' class='on' aria-current='page'>形态对比</a>"
+            "<a href='/watch'>我的关注</a>"
             "<a href='/research'>我的研究</a></nav></div>"
             "<div class='topbar-right'><button id='proToggle' class='theme-toggle pro-toggle' type='button' "
             "title='专业模式：显示统计口径与验证'>专业模式</button>"

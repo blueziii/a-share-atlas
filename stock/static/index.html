@@ -25,7 +25,8 @@
         <a href="/home" title="A股·今日：指数 / 涨跌家数 / 行业 / 国家队 ETF 资金">A股·今日</a>
         <a href="/stock/" class="on" aria-current="page" title="看一只股票的 K 线与区间数据">看股</a>
         <a href="/compare/" title="单只股票的历史相似行情 / 80% 区间 / 紫线">形态对比</a>
-        <a href="/research" title="我的研究：自选股 / 观察记录 / 历史分析记录">我的研究</a>
+        <a href="/watch" title="我的关注：自选分组、自选股列表与个股研究记录">我的关注</a>
+        <a href="/research" title="我的研究：研究记录备份 / 历史分析记录">我的研究</a>
       </nav>
     </div>
     <div class="topbar-right">
@@ -200,12 +201,14 @@
     <section class="deep-card stk-notes-card" id="stockNotesCard" aria-labelledby="stkNotesTitle">
       <div class="deep-head">
         <h3 id="stkNotesTitle">我的观察</h3>
-        <span>只存在本机 · 也出现在「我的研究」</span>
+        <span>只存在本机 · 也出现在「我的关注」「我的研究」</span>
       </div>
       <div class="notes-form">
-        <textarea id="noteText" rows="2" maxlength="500" aria-label="观察记录" placeholder="记一笔：当时看到了什么？为什么关注它？"></textarea>
+        <textarea id="noteText" rows="3" maxlength="1200" aria-label="研究记录" placeholder="记一笔：为什么关注它？现在看到了什么？…（想到什么写什么，下面的标签可不选）"></textarea>
         <button type="button" class="btn btn-accent" id="noteSave">记一笔</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="noteCancel" hidden>取消</button>
       </div>
+      <div class="wtag-row" id="noteTags" role="group" aria-label="可选标签（不选也行）"></div>
       <div id="stockNotes" class="notes-list"></div>
     </section>
     <div class="stock-actions">
@@ -225,7 +228,7 @@
           <span class="watch-count" id="watchCount">0 只</span>
         </div>
         <div id="stockWatch" class="watch-list" aria-live="polite"></div>
-        <p class="watch-foot">自选、观察记录与历史分析都在 <a href="/research">我的研究 →</a></p>
+        <p class="watch-foot">分组、排序与研究记录都在 <a href="/watch">我的关注 →</a>　·　<a href="/research">我的研究</a></p>
       </section>
     </aside>
   </div>
@@ -241,6 +244,7 @@
   </div>
 </footer>
 
+<script src="/static/atlas-watch.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

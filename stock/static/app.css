@@ -311,3 +311,18 @@ body.is-chart-drag { user-select: none; cursor: grabbing; }
   .chart-card { padding: 12px 0 0; }
   .chart-card .stock-chart { padding: 8px 0 4px; }
 }
+
+
+/* ============================================================
+   P4 · 我的关注侧栏（分组标）· 研究记录时间线
+   ============================================================ */
+.wg-label { display: flex; align-items: baseline; justify-content: space-between; margin: 9px 0 4px; padding-bottom: 3px; border-bottom: 1px solid var(--line); color: var(--muted); font-family: var(--font-label); font-size: 10px; letter-spacing: .08em; }
+.wg-label:first-child { margin-top: 0; }
+.wg-label span { color: var(--faint); font-size: 9.5px; }
+.note-item { padding: 8px 0 7px; border-bottom: 1px solid var(--line); }
+.note-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 7px; color: var(--faint); font-family: var(--font-label); font-size: 10.5px; }
+.note-meta time { color: var(--muted); }
+.note-acts { display: flex; gap: 12px; margin-top: 3px; }
+.note-del { position: static; width: auto; height: auto; padding: 0; font-size: 11px; line-height: 1.4; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.note-del:hover { color: var(--up); }
+.note-item p { margin: 4px 0 2px; }
