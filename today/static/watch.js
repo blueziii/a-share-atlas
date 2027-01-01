@@ -240,6 +240,7 @@
       + '<div class="wrec-meta"><time datetime="' + esc(r.at) + '">' + esc(fmtDT(r.at)) + '</time>'
       + (r.upd ? '<span class="wrec-upd">修改于 ' + esc(fmtDT(r.upd)) + '</span>' : '')
       + tags + '</div>'
+      + (r.ann ? '<div class="wrec-ann">公告：<a href="' + esc(r.ann.url || '#') + '" target="_blank" rel="noopener">' + esc(r.ann.title || '') + '</a>' + (r.ann.date ? ' · ' + esc(r.ann.date) : '') + '</div>' : '')
       + '<p class="wrec-text">' + esc(r.text).replace(/\n/g, '<br>') + '</p>'
       + '<div class="wrec-acts"><button type="button" class="wlink" data-edit="' + esc(r.id) + '">编辑</button>'
       + '<button type="button" class="wlink" data-delrec="' + esc(r.id) + '">删除</button></div>'
@@ -321,6 +322,7 @@
     renderDetail();
     renderManage();
     AW.syncAdd(document);
+    loadWatchAnn();
   }
 
   /* ---------------- 行情刷新 ---------------- */
@@ -616,6 +618,102 @@
     AW.setView({ sel: list.length ? list[0].code : (AW.allCodes()[0] || '') });
   }
 
+  /* ---------------- P5 · 公告动态：自选股最近的重要公告 ---------------- */
+  var K_ANN_READ = 'atlas_ann_read_v1';
+  var WANN = { data: null, stock: '', cat: '', at: 0, loading: false, fillTimes: 0 };
+
+  function annReadMap() { try { var o = JSON.parse(localStorage.getItem(K_ANN_READ) || '{}'); return (o && typeof o === 'object') ? o : {}; } catch (e) { return {}; } }
+  function annIsRead(id) { return !!annReadMap()[id]; }
+  function annMarkRead(id) { try { var o = annReadMap(); o[id] = new Date().toISOString(); localStorage.setItem(K_ANN_READ, JSON.stringify(o)); } catch (e) {} }
+
+  function loadWatchAnn(force) {
+    var box = $('#watchAnn'); if (!box) return;
+    var codes = AW.allCodes();
+    if (!codes.length) { box.hidden = true; return; }
+    if (WANN.loading) return;
+    if (!force && WANN.data && Date.now() - WANN.at < 20000) { renderWatchAnn(); return; }
+    WANN.loading = true;
+    var fill = (force || WANN.fillTimes < 3) ? '&fill=1' : '';
+    if (fill) WANN.fillTimes += 1;
+    fetch('/stock/api/announce/digest?codes=' + encodeURIComponent(codes.join(',')) + '&limit=80&days=180' + fill, { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        WANN.loading = false; WANN.data = j || { ok: false }; WANN.at = Date.now();
+        box.hidden = false; renderWatchAnn();
+      })
+      .catch(function () { WANN.loading = false; box.hidden = false; $('#wannList').innerHTML = '<div class="warn">公告动态暂时不可用（需要主站 /stock/ 服务在线）。</div>'; });
+  }
+
+  function renderWatchAnn() {
+    var d = WANN.data, box = $('#watchAnn'); if (!box || !d) return;
+    var list = $('#wannList');
+    if (!d.ok) { list.innerHTML = '<div class="warn">公告动态读取失败。</div>'; return; }
+    var items = d.items || [];
+    var have = d.have || [];
+    if (!items.length) {
+      list.innerHTML = '<div class="wann-empty">最近 180 天，自选股里还没有抓到「重要公告」。' + (d.missing && d.missing.length ? '（还有 ' + d.missing.length + ' 只没抓过：' + d.missing.map(esc).join('、') + '，点「刷新」）' : '') + '</div>';
+      return;
+    }
+    var stocks = {};
+    AW.allCodes().forEach(function (c) { stocks[c] = AW.nameOf(c); });
+    have.forEach(function (c) { if (!stocks[c]) stocks[c] = c; });
+    items.forEach(function (it) { if (it.name) stocks[it.code] = it.name; });
+    var selS = $('#wannStock'), selC = $('#wannCat');
+    if (selS) {
+      selS.innerHTML = '<option value="">全部股票</option>' + Object.keys(stocks).map(function (c) {
+        return '<option value="' + esc(c) + '"' + (WANN.stock === c ? ' selected' : '') + '>' + esc(stocks[c]) + '</option>';
+      }).join('');
+      if (WANN.stock && !stocks[WANN.stock]) WANN.stock = '';
+      selS.value = WANN.stock;
+    }
+    if (selC) {
+      var cats = {};
+      items.forEach(function (it) { cats[it.category] = it.category_cn || it.category; });
+      if (WANN.cat && !cats[WANN.cat]) WANN.cat = '';
+      selC.innerHTML = '<option value="">全部类型</option>' + Object.keys(cats).map(function (k) {
+        return '<option value="' + esc(k) + '"' + (WANN.cat === k ? ' selected' : '') + '>' + esc(cats[k]) + '</option>';
+      }).join('');
+      selC.value = WANN.cat;
+    }
+    var rows = items.filter(function (it) {
+      return (!WANN.stock || it.code === WANN.stock) && (!WANN.cat || it.category === WANN.cat);
+    });
+    var read = annReadMap();
+    if (!rows.length) { list.innerHTML = '<div class="wann-empty">这个筛选下没有公告。</div>'; return; }
+    list.innerHTML = rows.map(function (it) {
+      var hm = (it.published_at || '').length >= 16 ? it.published_at.slice(11, 16) : '';
+      var isRead = !!read[it.id];
+      var href = '/stock/?code=' + encodeURIComponent(it.code) + '&ann=' + encodeURIComponent(it.id) + '&period=d';
+      return '<article class="wann-item' + (isRead ? ' read' : '') + '" data-id="' + esc(it.id) + '">'
+        + '<div class="wann-when"><b>' + esc((it.published_date || '').slice(5)) + '</b><span>' + esc(hm) + '</span></div>'
+        + '<div class="wann-main">'
+        + '<div class="wann-top"><span class="ann-cat c-' + esc(it.category) + '">' + esc(it.category_cn) + '</span>'
+        + '<a class="wann-stock" href="' + href + '">' + esc(it.name || it.code) + '</a>'
+        + '<span class="wann-sub">' + esc(it.subtype || '') + '</span>'
+        + (isRead ? '<span class="wann-read">已读</span>' : '<span class="wann-unread">新</span>')
+        + '</div>'
+        + '<a class="wann-title" href="' + href + '" data-wann-go="' + esc(it.id) + '">' + esc(it.title) + '</a>'
+        + '</div></article>';
+    }).join('');
+  }
+
+  function bindWatchAnn() {
+    var box = $('#watchAnn'); if (!box) return;
+    box.addEventListener('click', function (e) {
+      var a = e.target.closest ? e.target.closest('a[data-wann-go],a.wann-stock') : null;
+      if (a) {
+        var it = a.closest('.wann-item');
+        if (it) annMarkRead(it.getAttribute('data-id'));
+        setTimeout(function () { if (WANN.data) renderWatchAnn(); }, 60);
+        return;
+      }
+      var rf = e.target.closest('#wannRefresh');
+      if (rf) { WANN.at = 0; loadWatchAnn(true); }
+    });
+    var s = $('#wannStock'); if (s) s.addEventListener('change', function () { WANN.stock = s.value; renderWatchAnn(); });
+    var c = $('#wannCat'); if (c) c.addEventListener('change', function () { WANN.cat = c.value; renderWatchAnn(); });
+  }
+
   /* ---------------- 启动 ---------------- */
   function init() {
     /* 支持 /watch?code=sz300979 直接选中一只（从我的研究 / 其它页带过来） */
@@ -628,6 +726,7 @@
 
     renderAll();
     bind();
+    bindWatchAnn();
     renderAll();
     refreshQuotes();
     /* 其它标签页改了 localStorage → 同步 */

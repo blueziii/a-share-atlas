@@ -185,6 +185,7 @@ build_share_history.py  回补近 5 年份额历史（SSE 按日 + SZSE 按季�
 
 - **入口**：顶栏「我的关注」。页面：hero → 分组标签（全部 / 重点关注 / 长期观察 / 短期观察 / 自建，`管理分组` 内联改名 · ↑↓ · 删除 · 新建）→ 搜索加股票（代码 / 名称联想，加入所选分组）→ 自选表（名称·代码 / 现价 / 当日 / 5日 / 20日 / 行业 / 成交额估 / ↑↓ ★）→ 右侧详情（摘要 + 分组下拉 + 看股 / 形态对比 + 研究记录时间线）。
 - **加自选的地方**：今日页涨跌榜每行 ☆、行业排行点一行展开「今日快照涨幅前 6」☆（`/api/sector_stocks`）、看股「☆ 加关注」、形态对比结果区「☆ 关注」与扫描 / 相似片段 ☆。所有 ☆ 走 `atlas-watch.js` 的 `[data-wadd]` 委托。
+- **公告动态**（P5）：`/watch` 底部汇总自选股近 180 天的「重要公告」（`/stock/api/announce/digest`），可按股票 / 类型筛选，点标题 → `/stock/?code=…&ann=<id>`（深链到该条公告）；已读记在 `atlas_ann_read_v1`。
 - **localStorage 键**（`today/static/atlas-watch.js`）：
   - `atlas_watch_v2` —— `{v:2, groups:[{id,name,codes}], meta:{code:{name,market,added}}, view:{group,sort,sel}, updated}`
   - `atlas_watch_quotes_v1` —— 行情缓存（与用户记录分开）：`price / chg_pct / ret5 / ret20 / industry / sw2 / amt_yi / date`

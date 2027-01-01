@@ -142,12 +142,17 @@
     return out;
   }
 
+  /* P5：记录可挂一条公告引用 {id,title,date,url}（来自 /stock 公告「写研究记录」）；老记录没有 ann 也照常 */
+  function cleanAnn(a) {
+    if (!isObj(a) || !a.title) return null;
+    return { id: String(a.id || ''), title: String(a.title).slice(0, 200), date: String(a.date || '').slice(0, 10), url: String(a.url || '').slice(0, 500) };
+  }
   function cleanRecords(list) {
     if (!isArr(list)) return null;
     var out = [];
     list.forEach(function (r) {
       if (!isObj(r) || typeof r.text !== 'string' || !r.text.trim()) return;
-      out.push({
+      var rec = {
         id: String(r.id || uid('r')),
         code: String(r.code || ''),
         name: String(r.name || ''),
@@ -155,7 +160,9 @@
         tags: cleanTags(r.tags),
         at: typeof r.at === 'string' && r.at ? r.at : nowISO(),
         upd: typeof r.upd === 'string' && r.upd ? r.upd : null
-      });
+      };
+      var an = cleanAnn(r.ann); if (an) rec.ann = an;
+      out.push(rec);
     });
     return out;
   }
@@ -356,11 +363,12 @@
   }
   function recordCount(code) { return recordsOf(code).length; }
 
-  function addRecord(code, name, text, tags) {
+  function addRecord(code, name, text, tags, ann) {
     text = String(text == null ? '' : text).trim();
     if (!text) return null;
     var rec = { id: uid('r'), code: String(code || ''), name: String(name || ''), text: text,
                 tags: cleanTags(tags), at: nowISO(), upd: null };
+    var an = cleanAnn(ann); if (an) rec.ann = an;
     ensure().records.unshift(rec);
     saveRecords();
     return rec;
@@ -370,6 +378,7 @@
     if (!r) return null;
     if (patch && typeof patch.text === 'string') { var t = patch.text.trim(); if (t) r.text = t; }
     if (patch && 'tags' in patch) r.tags = cleanTags(patch.tags);
+    if (patch && 'ann' in patch) { var an = cleanAnn(patch.ann); if (an) r.ann = an; else delete r.ann; }
     r.upd = nowISO();
     saveRecords();
     return r;

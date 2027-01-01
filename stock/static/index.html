@@ -126,6 +126,7 @@
       <button type="button" role="tab" class="tab-btn" data-stab="risk" aria-selected="false">风险 · 行业</button>
       <button type="button" role="tab" class="tab-btn" data-stab="tech" aria-selected="false">技术指标</button>
       <button type="button" role="tab" class="tab-btn" data-stab="research" aria-selected="false">相似走势</button>
+      <button type="button" role="tab" class="tab-btn" data-stab="ann" aria-selected="false" id="stockAnnTab">公告 · 事件</button>
     </div>
 
     <div class="stock-pane" data-stab-pane="data">
@@ -185,6 +186,37 @@
             <li>历史验证（docs/regime-validation.md）：只有「波动率 → 未来已实现波动」通过全部样本外检验；技术指标不预测涨跌，不是买卖信号。</li>
           </ul>
         </div>
+      </section>
+    </div>
+
+    <div class="stock-pane" data-stab-pane="ann" hidden>
+      <section class="deep-card ann-card" id="annCard" aria-labelledby="annTitle">
+        <div class="deep-head">
+          <h3 id="annTitle">公告 · 事件</h3>
+          <span id="annMeta">—</span>
+        </div>
+        <div id="annOverview" class="ann-ov" aria-live="polite"></div>
+        <div class="ann-tools">
+          <div class="ann-cats" id="annCats" role="group" aria-label="公告类别筛选"></div>
+          <div class="ann-tools-r">
+            <div class="search ann-search">
+              <svg class="search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13 13l4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              <input id="annQ" type="search" placeholder="搜公告标题关键词，如 增持 / 业绩" autocomplete="off" aria-label="搜索公告标题">
+            </div>
+            <select id="annRange" aria-label="时间范围">
+              <option value="3">近 3 个月</option>
+              <option value="6">近 6 个月</option>
+              <option value="12" selected>近 1 年</option>
+              <option value="36">近 3 年</option>
+              <option value="0">全部</option>
+            </select>
+            <button type="button" class="btn btn-ghost btn-sm" id="annRefresh" title="重新抓取这只股票的公告（增量）">刷新公告</button>
+          </div>
+        </div>
+        <div class="ann-active" id="annActive" hidden></div>
+        <div id="annList" class="ann-list" aria-live="polite"><div class="warn">加载中…</div></div>
+        <div class="ann-pager" id="annPager"></div>
+        <p class="ann-foot">公告来自巨潮资讯网（主）+ 上交所 / 深交所（核对）；分类是按标题关键词的规则分组，<b>不是利好利空判断</b>；摘要为规则抽取（逐条引用原文），一切以原文为准。公告日附近股价变化 ≠ 公告导致。</p>
       </section>
     </div>
 

@@ -12,6 +12,8 @@ import json
 import math
 import os
 import sys
+import time
+from datetime import datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -360,6 +362,154 @@ def api_stock():
         "stats": st,
         "industry": _industry_brief(code),
     })
+
+
+# =====================================================================
+# P5 · 个股公告（巨潮主源 + 上交所 / 深交所辅源）  —  数据层在 stock/announce.py
+# =====================================================================
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import announce as announce_mod  # noqa: E402
+
+_ANN_FRESH_SEC = 12 * 3600   # 12 小时内不重复抓；?refresh=1 强制
+
+
+def _ann_fresh(st: dict | None) -> bool:
+    if not st or not st.get("updated"):
+        return False
+    try:
+        ts = datetime.fromisoformat(st["updated"]).timestamp()
+    except Exception:  # noqa: BLE001
+        return False
+    return (time.time() - ts) < _ANN_FRESH_SEC
+
+
+def _ann_public(it: dict) -> dict:
+    """接口只发必要字段（不发 ids / 内部字段）。"""
+    return {k: it.get(k) for k in ("id", "title", "published_at", "published_date", "category", "category_cn",
+                                   "subtype", "tier", "url", "page_url", "size_kb", "src", "event_date")}
+
+
+def _ann_sources(st: dict) -> dict:
+    out = {}
+    for k, v in (st.get("sources") or {}).items():
+        out[k] = {"ok": bool(v.get("ok")), "at": v.get("at"), "error": v.get("error") or "",
+                  "total": v.get("total"), "fetched": v.get("fetched")}
+    return out
+
+
+@app.get("/api/announce")
+def api_announce():
+    """个股公告列表（分页 / 分类 / 关键词 / 时间范围 / 日期 / 锚点）+ K 线标记。
+
+    GET /api/announce?code=sz300979&page=1&page_size=20&category=fin&q=业绩&from=2026-01-01&to=&date=&anchor=
+    GET /api/announce?code=sz300979&markers=1   → 按日期聚合的公告（K 线标记用，只要 tier=major）
+    """
+    code = announce_mod.code_key(request.args.get("code"))
+    if not code:
+        return jsonify({"ok": False, "error": "缺少 code"}), 400
+    if not (code.startswith("sh") or code.startswith("sz")):
+        return jsonify({"ok": False, "error": "公告目前只覆盖 A 股（沪深）", "code": code}), 200
+
+    st = announce_mod.load(code)
+    refresh = request.args.get("refresh") == "1"
+    if refresh or not _ann_fresh(st):
+        try:
+            announce_mod.refresh(code, name=(request.args.get("name") or "").strip(), pages=2,
+                                 also_secondary=True)
+        except Exception as e:  # noqa: BLE001
+            if st is None:
+                return jsonify({"ok": False, "error": "公告抓取失败：" + str(e)[:120], "code": code})
+        st = announce_mod.load(code) or st
+
+    if st is None:
+        return jsonify({"ok": False, "error": "暂时没有这只股票的公告（抓取失败）", "code": code})
+
+    if request.args.get("markers") == "1":
+        return jsonify({"ok": True, "code": code, "name": st.get("name") or "",
+                        "dates": announce_mod.markers(st, major_only=True),
+                        "updated": st.get("updated"), "total": len(st.get("items") or [])})
+
+    page = request.args.get("page") or 1
+    page_size = request.args.get("page_size") or 20
+    try:
+        page = int(page); page_size = int(page_size)
+    except (TypeError, ValueError):
+        page, page_size = 1, 20
+    r = announce_mod.list_items(st, page=page, page_size=page_size,
+                                category=(request.args.get("category") or "").strip(),
+                                q=(request.args.get("q") or "").strip(),
+                                date_from=(request.args.get("from") or "").strip(),
+                                date_to=(request.args.get("to") or "").strip(),
+                                date=(request.args.get("date") or "").strip(),
+                                anchor=(request.args.get("anchor") or "").strip(),
+                                tier=(request.args.get("tier") or "").strip())
+    items = st.get("items") or []
+    last30 = ""
+    try:
+        last30 = (datetime.now().date() - timedelta(days=30)).strftime("%Y-%m-%d")
+    except Exception:  # noqa: BLE001
+        pass
+    recent30 = sum(1 for x in items if (x.get("published_date") or "") >= last30) if last30 else 0
+    latest = items[0] if items else None
+    major_latest = next((x for x in items if x.get("tier") == "major"), None)
+    return jsonify({
+        "ok": True, "code": code, "name": st.get("name") or "",
+        "updated": st.get("updated"), "sources": _ann_sources(st),
+        "total": r["total"], "page": r["page"], "page_size": r["page_size"], "pages": r["pages"],
+        "counts": r["counts"], "items": [_ann_public(x) for x in r["items"]],
+        "all_total": len(items), "recent30": recent30,
+        "latest": _ann_public(latest) if latest else None,
+        "latest_major": _ann_public(major_latest) if major_latest else None,
+    })
+
+
+@app.get("/api/announce/detail")
+def api_announce_detail():
+    """某条公告的「结构化摘要」（规则抽取，逐条引用原文）。按需下载 PDF → pypdf → 摘要 → 缓存。"""
+    code = announce_mod.code_key(request.args.get("code"))
+    aid = (request.args.get("id") or "").strip()
+    if not code or not aid:
+        return jsonify({"ok": False, "error": "缺少 code 或 id"}), 400
+    try:
+        r = announce_mod.summary_for(code, aid, force=(request.args.get("force") == "1"))
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "status": "error", "reason": str(e)[:160]})
+    out = {"ok": bool(r.get("ok")), "status": r.get("status")}
+    if r.get("ok"):
+        s = r.get("summary") or {}
+        out["summary"] = {k: s.get(k) for k in ("method", "generated", "highlights", "figures", "parties", "stage",
+                                                 "stage_quote", "uncertain", "event_date", "at", "pages")}
+    else:
+        out["reason"] = r.get("reason") or (r.get("summary") or {}).get("error") or "解析失败"
+    if r.get("item"):
+        out["item"] = _ann_public(r["item"])
+    return jsonify(out)
+
+
+@app.get("/api/announce/digest")
+def api_announce_digest():
+    """自选股公告动态：读已有缓存汇总「重要」公告；没缓存的代码放 missing（fill=1 时顺手抓几只）。"""
+    raw = (request.args.get("codes") or "").strip()
+    codes = [announce_mod.code_key(c) for c in raw.split(",") if c.strip()]
+    codes = [c for c in codes if c.startswith(("sh", "sz"))][:80]
+    if not codes:
+        return jsonify({"ok": True, "n": 0, "items": [], "missing": [], "have": []})
+    try:
+        limit = int(request.args.get("limit") or 60)
+        days = int(request.args.get("days") or 120)
+    except (TypeError, ValueError):
+        limit, days = 60, 120
+    d = announce_mod.digest(codes, limit=limit, days=days)
+    if request.args.get("fill") == "1" and d.get("missing"):
+        for c in d["missing"][:4]:
+            try:
+                announce_mod.refresh(c, pages=1, also_secondary=False)
+            except Exception:  # noqa: BLE001
+                pass
+        d = announce_mod.digest(codes, limit=limit, days=days)
+    d["ok"] = True
+    return jsonify(d)
 
 
 if __name__ == "__main__":

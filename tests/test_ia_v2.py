@@ -82,11 +82,11 @@ def test_today_css_ia_components():
 def test_stock_page_tabs_and_panes():
     h = _read("stock/static/index.html")
     assert 'id="stockTabs"' in h
-    for name in ("data", "risk", "tech", "research"):
+    for name in ("data", "risk", "tech", "research", "ann"):
         assert f'data-stab="{name}"' in h, name
         assert f'data-stab-pane="{name}"' in h, name
-    assert h.count('class="stock-pane"') == 4
-    for name in ("risk", "tech", "research"):
+    assert h.count('class="stock-pane"') == 5          # P5 增加「公告 · 事件」
+    for name in ("risk", "tech", "research", "ann"):
         assert f'data-stab-pane="{name}" hidden' in h, name
     assert 'data-stab-pane="data" hidden' not in h      # 默认只开「数据 · 表现」
     # 旧卡片 id 都在，且分到对应标签

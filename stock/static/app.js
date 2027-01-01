@@ -375,12 +375,13 @@ function renderNotes() {
   if (!list.length) { box.innerHTML = '<div class="notes-empty">还没有记录。想到什么就记一笔（只存在本机，也出现在「我的关注」和「我的研究」）。</div>'; return; }
   box.innerHTML = list.map(r => `<article class="note-item" data-id="${esc(r.id)}">
       <div class="note-meta"><time>${esc(fmtRecTime(r.at))}</time>${r.upd ? `<span>修改于 ${esc(fmtRecTime(r.upd))}</span>` : ''}${(r.tags || []).map(t => `<i class="wtag">${esc(A.tagLabel(t))}</i>`).join('')}</div>
+      ${r.ann ? `<div class="note-ann">关联公告：<a href="${esc(r.ann.url || '#')}" target="_blank" rel="noopener">${esc(r.ann.title || '')}</a>${r.ann.date ? ' · ' + esc(r.ann.date) : ''}</div>` : ''}
       <p>${esc(r.text).replace(/\n/g, '<br>')}</p>
       <div class="note-acts"><button type="button" class="wlink" data-nedit="${esc(r.id)}">编辑</button><button type="button" class="wlink note-del" data-id="${esc(r.id)}">删除</button></div>
     </article>`).join('');
 }
 function resetNoteEditor() {
-  NOTE_EDIT = null; NOTE_TAGS = [];
+  NOTE_EDIT = null; NOTE_TAGS = []; PENDING_ANN = null;
   const ta = $('#noteText'); if (ta) ta.value = '';
   const b = $('#noteSave'); if (b) b.textContent = '记一笔';
   const c = $('#noteCancel'); if (c) c.hidden = true;
@@ -397,7 +398,7 @@ function saveNote() {
     resetNoteEditor(); renderNotes();
     if (btn) { btn.textContent = '已保存修改 ✓'; setTimeout(() => { if (btn.isConnected) btn.textContent = '记一笔'; }, 1400); }
   } else {
-    A.addRecord(D.code, D.name, text, NOTE_TAGS.slice());
+    A.addRecord(D.code, D.name, text, NOTE_TAGS.slice(), PENDING_ANN);
     resetNoteEditor(); renderNotes();
     if (btn) { btn.textContent = '已记下 ✓'; setTimeout(() => { if (btn.isConnected) btn.textContent = '记一笔'; }, 1400); }
   }
@@ -503,6 +504,18 @@ function drawChart() {
     const i = idx[k], x = X(k), an = ti === 0 ? 'start' : ti === ticks.length - 1 ? 'end' : 'middle';
     s += `<line x1="${x}" x2="${x}" y1="${pad.t}" y2="${mBottom}" stroke="${C.gridFaint}"/><text x="${x}" y="${HH - 7}" font-size="10.5" fill="${C.axis}" text-anchor="${an}">${esc(dateLabel(D.dates[i], state.period))}</text>`;
   });
+  // P5 · 公告标记（重要公告按日期聚合；画在价格区底部，点一下看对应公告）
+  if (ANN_DATES && ANN_DATES.length) {
+    const d0 = D.dates[idx[0]], d1 = D.dates[idx[idx.length - 1]];
+    ANN_DATES.forEach(a => {
+      if (a.date < d0 || a.date > d1) return;
+      let lo = 0, hi = idx.length - 1, pos = -1;
+      while (lo <= hi) { const mid = (lo + hi) >> 1; if (D.dates[idx[mid]] <= a.date) { pos = mid; lo = mid + 1; } else hi = mid - 1; }
+      if (pos < 0) return;
+      const mx = X(pos), my = priceBottom - 2;
+      s += `<path class="ann-mark" data-anndate="${a.date}" d="M ${mx.toFixed(1)} ${(my - 7).toFixed(1)} L ${(mx + 4.5).toFixed(1)} ${my.toFixed(1)} L ${(mx - 4.5).toFixed(1)} ${my.toFixed(1)} Z" fill="${C.accent}"><title>${a.date} · ${a.n} 条重要公告（点一下看）</title></path>`;
+    });
+  }
   // 成交量 pane
   s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${vTop}" y2="${vTop}" stroke="${C.gridSoft}"/>`;
   s += `<text x="${pad.l + 2}" y="${vTop + 11}" font-size="9.5" fill="${C.axis}" opacity=".8">成交量</text>`;
@@ -614,6 +627,25 @@ function drawChart() {
     hideCross();
     document.body.classList.add('is-chart-drag');
   });
+  /* P5 · 点 K 线上的公告标记（#stockHit 透明层盖住了 path，所以按 x 找最近的标记） */
+  svg.addEventListener('click', ev => {
+    if (!ANN_DATES || !ANN_DATES.length) return;
+    const r = svg.getBoundingClientRect();
+    const x = (ev.clientX - r.left) / r.width * W;
+    const y = (ev.clientY - r.top) / r.height * HH;
+    if (y < priceBottom - 26) return;                    /* 只认价格区底部那一条 */
+    const k = Math.max(0, Math.min(idx.length - 1, Math.floor((x - pad.l) / step)));
+    let best = null, bd = 99;
+    ANN_DATES.forEach(a => {
+      if (a.date < D.dates[idx[0]] || a.date > D.dates[idx[idx.length - 1]]) return;
+      let lo2 = 0, hi2 = idx.length - 1, pos = -1;
+      while (lo2 <= hi2) { const mid = (lo2 + hi2) >> 1; if (D.dates[idx[mid]] <= a.date) { pos = mid; lo2 = mid + 1; } else hi2 = mid - 1; }
+      if (pos < 0) return;
+      const dd = Math.abs(pos - k);
+      if (dd < bd) { bd = dd; best = a; }
+    });
+    if (best && bd <= 1) annOpenDate(best.date);
+  });
 }
 
 async function loadStock() {
@@ -630,6 +662,7 @@ async function loadStock() {
     renderMeta(); drawChart();
     addRecent(d.code, d.name, d.market);
     syncWatchQuote();
+    annOnStock();
   } catch (e) {
     if (seq !== SEQ) return;
     $('#stockEmpty').hidden = false; $('#stockEmpty').textContent = '读取失败：' + e.message;
@@ -650,7 +683,11 @@ async function init() {
     CUR = (code && STOCKS.find(s => s.code === code)) || STOCKS.find(s => s.code === 'sz300979') || STOCKS[0];
     if (!CUR) throw new Error('股票列表为空');
     $('#q').value = CUR.name + ' ' + CUR.code.replace(/^us/i, '');
-    if (code) { try { history.replaceState(null, '', '?code=' + encodeURIComponent(CUR.code) + '&period=' + state.period); } catch (e) {} }
+    if (code) { try {
+      let annq = ''; const _an = new URLSearchParams(location.search).get('ann');
+      if (_an) annq = '&ann=' + encodeURIComponent(_an);          /* P5：从公告动态点进来的锚点不能丢 */
+      history.replaceState(null, '', '?code=' + encodeURIComponent(CUR.code) + '&period=' + state.period + annq);
+    } catch (e) {} }
     await loadStock();
   } catch (e) {
     $('#stockEmpty').textContent = '加载失败：' + e.message;
@@ -777,6 +814,238 @@ setStockTab('data');
   });
   paintNoteTags();
 })();
+
+/* ============================================================
+   P5 · 公告 · 事件（数据：/api/announce|detail|digest ← stock/announce.py）
+   只做「按披露时间摆出原始公告 + 规则分类 + 抽取式摘要 + 原文链接」；
+   不判断利好利空，不把公告日附近股价变化说成因果。
+   ============================================================ */
+const ANN = { code: '', page: 1, size: 20, cat: 'all', q: '', range: '12', date: '', anchor: '', data: null, seq: 0, busy: false };
+let ANN_DATES = null;            /* K 线标记：[{date,n,ids,titles}] */
+let PENDING_ANN = null;          /* 「写研究记录」时挂上的公告引用 */
+const ANN_SEQ = { cur: 0 };
+
+function annRangeFrom() {
+  const m = Number(ANN.range || 0);
+  if (!m) return '';
+  const d = new Date(Date.now() - m * 30.4 * 86400000);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function annSrcName(s) { return ({ cninfo: '巨潮', sse: '上交所', szse: '深交所' })[s] || s || ''; }
+function annApiNoSrc() { return '<span class="ann-src-off">—</span>'; }
+
+function annQuery(extra) {
+  const p = new URLSearchParams();
+  p.set('code', D.code);
+  p.set('page', String(ANN.page)); p.set('page_size', String(ANN.size));
+  if (ANN.cat && ANN.cat !== 'all') p.set('category', ANN.cat);
+  if (ANN.q) p.set('q', ANN.q);
+  const from = annRangeFrom(); if (from) p.set('from', from);
+  if (ANN.date) p.set('date', ANN.date);
+  if (ANN.anchor) p.set('anchor', ANN.anchor);
+  if (extra) for (const k in extra) p.set(k, extra[k]);
+  return p.toString();
+}
+
+function annOnStock() {
+  ANN.code = D ? D.code : '';
+  ANN.page = 1; ANN.cat = 'all'; ANN.q = ''; ANN.date = ''; ANN.data = null; ANN_DATES = null;
+  let anchor = '';
+  try { anchor = new URLSearchParams(location.search).get('ann') || ''; } catch (e) {}
+  ANN.anchor = anchor;
+  if (anchor) setStockTab('ann');
+  loadAnnounce();
+  loadAnnMarkers();
+}
+
+function loadAnnounce(extra) {
+  if (!D) return;
+  const my = ++ANN_SEQ.cur;
+  const wantAnchor = ANN.anchor || '';
+  $('#annList').innerHTML = '<div class="warn">正在读取公告…</div>';
+  fetch('api/announce?' + annQuery(extra), { cache: 'no-store' })
+    .then(r => r.json())
+    .then(j => {
+      if (my !== ANN_SEQ.cur) return;
+      ANN.data = j;
+      if (j && j.ok) {
+        ANN.page = j.page;
+        if (ANN.anchor) {  /* 锚点只用一次 */
+          ANN.anchor = '';
+          try { history.replaceState(null, '', '?code=' + encodeURIComponent(D.code) + '&period=' + state.period + '&tab=ann'); } catch (e) {}
+        }
+      }
+      renderAnn();
+      if (wantAnchor) {   /* 从 /watch 公告动态点进来：定位到这条公告 */
+        let el = null;
+        try { el = document.querySelector('#annList .ann-item[data-id="' + (window.CSS && CSS.escape ? CSS.escape(wantAnchor) : wantAnchor) + '"]'); } catch (e) {}
+        if (el) { el.classList.add('hit'); try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} }
+      }
+    })
+    .catch(() => { if (my === ANN_SEQ.cur) { ANN.data = { ok: false, error: '公告接口暂时不可用' }; renderAnn(); } });
+}
+
+function loadAnnMarkers() {
+  if (!D) return;
+  const code = D.code;
+  fetch('api/announce?code=' + encodeURIComponent(code) + '&markers=1', { cache: 'no-store' })
+    .then(r => r.json())
+    .then(j => { if (!D || D.code !== code) return; ANN_DATES = (j && j.ok) ? (j.dates || []) : null; drawChart(); })
+    .catch(() => { ANN_DATES = null; });
+}
+
+function annCatsHtml(j) {
+  const c = (j && j.counts) || {};
+  const order = [['all', '全部'], ['fin', '财务与业绩'], ['biz', '重大经营'], ['equity', '股权与资本运作'], ['dividend', '分红与股本'], ['gov', '公司治理'], ['risk', '风险事项'], ['other', '其他重要事项']];
+  return order.map(([k, lab]) => {
+    const n = k === 'all' ? (c.all || 0) : (c[k] || 0);
+    if (k !== 'all' && !n) return '';
+    return `<button type="button" role="button" class="ann-catbtn${ANN.cat === k ? ' on' : ''}" data-ancat="${k}" aria-pressed="${ANN.cat === k}">${lab}<span>${n}</span></button>`;
+  }).join('');
+}
+
+function annOverviewHtml(j) {
+  const latest = j.latest || null, lm = j.latest_major || null;
+  const src = j.sources || {};
+  const srcBits = Object.keys(src).map(k => `<span class="ann-srcst ${src[k].ok ? 'ok' : 'bad'}" title="${esc(src[k].error || ('抓取 ' + (src[k].fetched || 0) + ' 条 / 共 ' + (src[k].total == null ? '—' : src[k].total)))}">${annSrcName(k)} ${src[k].ok ? '✓' : '✗'}</span>`).join('');
+  return `<div class="ann-ov-grid">
+      <div><span class="ann-ov-k">最近公告日期</span><b>${latest ? esc(latest.published_date) : '—'}</b>${latest ? `<small>${esc(latest.title)}</small>` : ''}</div>
+      <div><span class="ann-ov-k">最近一次重要事件</span><b class="ann-ov-t">${lm ? esc(lm.title) : '—'}</b>${lm ? `<small>${esc(lm.published_date)} · ${esc(lm.category_cn)}</small>` : ''}</div>
+      <div><span class="ann-ov-k">近期公告数量</span><b>${j.recent30}<small> 条 · 近 30 天</small></b><small>已抓取 ${j.all_total} 条（巨潮总计见右）</small></div>
+      <div><span class="ann-ov-k">数据更新</span><b class="ann-ov-t">${esc((j.updated || '').replace('T', ' ').slice(0, 16))}</b><small>${srcBits || '—'}</small></div>
+    </div>`;
+}
+
+function annItemHtml(it) {
+  const dt = (it.published_at || '');
+  const hm = dt.length >= 16 ? dt.slice(11, 16) : '';
+  const tier = it.tier === 'major' ? ' major' : '';
+  const links = [];
+  if (it.url) links.push(`<a href="${esc(it.url)}" target="_blank" rel="noopener">原文 PDF ↗</a>`);
+  if (it.page_url) links.push(`<a href="${esc(it.page_url)}" target="_blank" rel="noopener">披露页 ↗</a>`);
+  links.push(`<button type="button" class="wlink" data-ann-sum="${esc(it.id)}">看摘要</button>`);
+  links.push(`<button type="button" class="wlink" data-ann-note="${esc(it.id)}">写研究记录</button>`);
+  if (it.event_date) links.push(`<span class="ann-ev">事件日期 ${esc(it.event_date)}</span>`);
+  return `<article class="ann-item${tier}" data-id="${esc(it.id)}">
+      <div class="ann-date"><b>${esc((it.published_date || '').slice(5))}</b><span>${esc((it.published_date || '').slice(0, 4))}${hm ? ' ' + esc(hm) : ''}</span></div>
+      <div class="ann-body">
+        <div class="ann-tags"><span class="ann-cat c-${esc(it.category)}">${esc(it.category_cn)}</span><span class="ann-sub">${esc(it.subtype || '')}</span>${it.tier === 'major' ? '<span class="ann-major">重大</span>' : ''}<span class="ann-src">${esc(annSrcName(it.src))}</span></div>
+        <h4 class="ann-t"><a href="${esc(it.page_url || it.url || '#')}" target="_blank" rel="noopener">${esc(it.title)}</a></h4>
+        <div class="ann-links">${links.join('')}</div>
+        <div class="ann-sum" data-ann-sum-box="${esc(it.id)}" hidden></div>
+      </div>
+    </article>`;
+}
+
+function renderAnn() {
+  const j = ANN.data;
+  const ov = $('#annOverview'), cats = $('#annCats'), list = $('#annList'), pg = $('#annPager'), act = $('#annActive'), meta = $('#annMeta');
+  if (!j) return;
+  if (meta) meta.textContent = j.ok ? ((j.updated || '').slice(0, 16).replace('T', ' ')) : '—';
+  if (!j.ok) {
+    if (ov) ov.innerHTML = '';
+    if (cats) cats.innerHTML = '';
+    if (pg) pg.innerHTML = '';
+    if (act) act.hidden = true;
+    list.innerHTML = `<div class="warn">${esc(j.error || '公告暂时不可用')}　${D && D.code ? `<a href="/stock/api/announce?code=${encodeURIComponent(D.code)}&refresh=1" target="_blank">重试</a>` : ''}</div>`;
+    return;
+  }
+  if (ov) ov.innerHTML = annOverviewHtml(j);
+  if (cats) cats.innerHTML = annCatsHtml(j);
+  if (act) {
+    const bits = [];
+    if (ANN.date) bits.push(`<span class="ann-chip">日期 ${esc(ANN.date)} <button type="button" class="wlink" data-ann-clear="date">✕</button></span>`);
+    if (ANN.q) bits.push(`<span class="ann-chip">关键词「${esc(ANN.q)}」 <button type="button" class="wlink" data-ann-clear="q">✕</button></span>`);
+    act.innerHTML = bits.join('');
+    act.hidden = !bits.length;
+  }
+  if (!j.total) {
+    list.innerHTML = '<div class="warn">没有符合条件的公告。' + (ANN.q || ANN.cat !== 'all' || ANN.date ? ' 换个筛选试试。' : '') + '</div>';
+  } else {
+    list.innerHTML = j.items.map(annItemHtml).join('');
+  }
+  if (pg) pg.innerHTML = j.pages > 1 ? `<button type="button" class="btn btn-ghost btn-sm" data-annpage="${j.page - 1}"${j.page <= 1 ? ' disabled' : ''}>← 上一页</button><span>第 ${j.page} / ${j.pages} 页 · 共 ${j.total} 条</span><button type="button" class="btn btn-ghost btn-sm" data-annpage="${j.page + 1}"${j.page >= j.pages ? ' disabled' : ''}>下一页 →</button>` : `<span>共 ${j.total} 条</span>`;
+}
+
+function annFindItem(id) {
+  const j = ANN.data; if (!j || !j.items) return null;
+  for (const it of j.items) if (it.id === id) return it;
+  return null;
+}
+
+function annToggleSummary(id, btn) {
+  const box = document.querySelector('[data-ann-sum-box="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+  if (!box) return;
+  if (!box.hidden) { box.hidden = true; btn.textContent = '看摘要'; return; }
+  box.hidden = false; btn.textContent = '收起摘要';
+  if (box.getAttribute('data-load') === '1') return;
+  box.innerHTML = '<div class="ann-sum-note">正在读取原文 PDF 并抽取…（第一次要下载 PDF）</div>';
+  fetch('api/announce/detail?code=' + encodeURIComponent(D.code) + '&id=' + encodeURIComponent(id), { cache: 'no-store' })
+    .then(r => r.json())
+    .then(j => { box.setAttribute('data-load', '1'); box.innerHTML = annSumHtml(j, id); })
+    .catch(() => { box.innerHTML = '<div class="ann-sum-fail">摘要接口暂时不可用；请看原文。</div>'; });
+}
+
+function annSumHtml(j, id) {
+  const srcBtn = `<a href="${esc(((annFindItem(id) || {}).url) || '#')}" target="_blank" rel="noopener">看原文 PDF ↗</a>`;
+  if (!j || !j.ok) {
+    return `<div class="ann-sum-fail"><b>无法自动解析这份公告的 PDF：</b>${esc((j && j.reason) || '解析失败')}。<br>没有生成摘要 —— 请直接看原文：${srcBtn}</div>`;
+  }
+  const s = j.summary || {};
+  const hl = (s.highlights || []).map(x => `<li>${esc(x)}</li>`).join('');
+  const figs = (s.figures || []).length ? '<div class="ann-sum-row"><span class="ann-sum-k">关键数字</span><span class="ann-figs">' + s.figures.map(f => `<span class="ann-fig"><i>${esc(f.kind)}</i>${esc(f.value)}</span>`).join('') + '</span></div>' : '';
+  const parties = (s.parties || []).length ? `<div class="ann-sum-row"><span class="ann-sum-k">涉及主体</span><span>${s.parties.map(esc).join(' · ')}</span></div>` : '';
+  const stage = s.stage ? `<div class="ann-sum-row"><span class="ann-sum-k">进展阶段</span><span><b>${esc(s.stage)}</b>${s.stage_quote ? `　<i class="ann-q">「${esc(s.stage_quote)}」</i>` : ''}</span></div>` : '';
+  const unc = (s.uncertain || []).length ? '<div class="ann-sum-row"><span class="ann-sum-k">尚未确定</span><span><ul class="ann-unc">' + s.uncertain.map(x => `<li>${esc(x)}</li>`).join('') + '</ul></span></div>' : '';
+  return `<div class="ann-sum-note">机器抽取 · 规则 ${esc(s.method || 'extract-v1')} · 每句都是原文片段 · <b>一切以原文为准</b>${s.pages ? ' · 原文 ' + s.pages + ' 页' : ''}</div>
+    ${hl ? `<div class="ann-sum-row"><span class="ann-sum-k">要点</span><span><ul class="ann-hl">${hl}</ul></span></div>` : ''}
+    ${stage}${figs}${parties}${unc}
+    <div class="ann-sum-row"><span class="ann-sum-k">原文</span><span>${srcBtn}</span></div>`;
+}
+
+function annToNote(id) {
+  const it = annFindItem(id); if (!it) return;
+  NOTE_EDIT = null; NOTE_TAGS = ['data'];
+  PENDING_ANN = { id: it.id, title: it.title, date: it.published_date || '', url: it.page_url || it.url || '' };
+  paintNoteTags();
+  const ta = $('#noteText');
+  if (ta) { ta.value = '【公告】' + it.title + '（' + (it.published_date || '') + '）\n'; ta.focus(); }
+  const b = $('#noteSave'); if (b) b.textContent = '记一笔';
+  const c = $('#noteCancel'); if (c) c.hidden = false;
+  const card = $('#stockNotesCard');
+  if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function annOpenDate(date) {
+  setStockTab('ann');
+  ANN.date = date; ANN.cat = 'all'; ANN.q = ''; ANN.page = 1; ANN.anchor = '';
+  loadAnnounce();
+  const list = $('#annList'); if (list) list.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+(function bindAnn() {
+  const box = $('#annCard'); if (!box) return;
+  box.addEventListener('click', e => {
+    const t = e.target;
+    const cat = t.closest('[data-ancat]');
+    if (cat) { ANN.cat = cat.getAttribute('data-ancat'); ANN.page = 1; loadAnnounce(); return; }
+    const pg = t.closest('[data-annpage]');
+    if (pg && !pg.disabled) { const n = Number(pg.getAttribute('data-annpage')); if (n >= 1) { ANN.page = n; loadAnnounce(); } return; }
+    const sum = t.closest('[data-ann-sum]');
+    if (sum) { annToggleSummary(sum.getAttribute('data-ann-sum'), sum); return; }
+    const nt = t.closest('[data-ann-note]');
+    if (nt) { annToNote(nt.getAttribute('data-ann-note')); return; }
+    const cl = t.closest('[data-ann-clear]');
+    if (cl) { const k = cl.getAttribute('data-ann-clear'); if (k === 'date') ANN.date = ''; if (k === 'q') { ANN.q = ''; const q = $('#annQ'); if (q) q.value = ''; } ANN.page = 1; loadAnnounce(); return; }
+    if (t.id === 'annRefresh') { ANN.page = 1; loadAnnounce({ refresh: '1' }); return; }
+  });
+  let tmr = null;
+  const qEl = $('#annQ');
+  if (qEl) qEl.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(() => { ANN.q = qEl.value.trim(); ANN.page = 1; loadAnnounce(); }, 320); });
+  const rEl = $('#annRange');
+  if (rEl) rEl.addEventListener('change', () => { ANN.range = rEl.value; ANN.page = 1; loadAnnounce(); });
+})();
+
 
 init();
 

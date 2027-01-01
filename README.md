@@ -56,7 +56,7 @@ python scripts/build_track.py --market us     # 可选：美股误差追踪
 自检：
 
 ```bash
-python tests/run_tests.py          # 113 项回归测试（不联网，含 HTTP 接口冒烟）
+python tests/run_tests.py          # 126 项回归测试（不联网，含 HTTP 接口冒烟）
 python scripts/experiment_match_weights.py  # 匹配质量权重对照（周线 24 窗口；只比像不像）
 python scripts/validate.py         # 样本外体检（紫线 vs 平线 / 区间实际覆盖）
 python scripts/experiment_vol.py   # 波动可预测性实验（EWMA σ vs 之后实际 |涨跌|）
@@ -123,6 +123,24 @@ python scripts/fetch_one.py 300979    # 只核对这一只的最新日线（有�
 - **不做**：买卖建议 / 上涨概率 / 目标价 / 评分排名 / 预警 / 模拟交易；不改算法与 P1/P2 口径。
 - 测试 103 → **113**（新增 `tests/test_p4_watch.py` 10 项；`test_theme.py` 的页面清单加了 `watch.html`；`test_v1_upgrade.py` 的 research 键名断言改到 v2）。
   完整设计、数据模型、实测见 [`docs/p4-watchlist.md`](docs/p4-watchlist.md)。
+
+## P5 个股公告与重大事件时间线（2027-01-01）
+
+看股页新增第 5 个标签 **「公告 · 事件」**（数据层 `stock/announce.py`，缓存 `data/announce/`）：
+
+- **数据源**（官方，实测见 docs/p5-announce.md §0）：巨潮资讯网为主（`hisAnnouncement/query` + `topSearch/query` 拿 orgId，深/沪/北全覆盖、带 PDF 链接、~0.1s/页）；
+  上交所 `queryCompanyBulletin.do`（沪市）与深交所 `annList`（深市）为**辅源**做跨来源去重 / 补漏；北交所官网接口参数复杂不接（用巨潮 `gfbj…` 覆盖）。
+- **数据模型**：`data/announce/<code>.json` → `items[{id,ids,title,published_at,published_date,category,subtype,tier,type_codes,event_date,url,page_url,src,size_kb}]`
+  + `sources{cninfo,szse,sse:{ok,at,error,…}}` + `summaries{}`；**披露时间 `published_at` 与事件日期 `event_date` 分开**；跨来源按 id / 标题+日期去重；增量（巨潮 2 页 + 辅源 400 天窗）。
+- **分类**（标题关键词规则，7 类）：财务与业绩 / 重大经营 / 股权与资本运作 / 分红与股本 / 公司治理 / 风险事项 / 其他重要事项；
+  `tier = major|routine` 只是**按类型分组**（不是利好利空）。
+- **摘要**（`method: extract-v1`，规则抽取不是 AI）：要点（原文逐字句）+ 关键数字（金额/比例/期限/日期，带原句）+ 涉及主体 + 进展阶段（带原句）+ 尚未确定 + 原文链接；
+  PDF 用 `pypdf` 抽文本；解析失败 → 明确显示「无法自动解析，请看原文」，**不生成摘要**。
+- **页面**：看股「公告 · 事件」= 顶部概况（最近公告日 / 最近重要事件 / 近 30 天数量 / 数据更新+来源状态）+ 类别筛选 + 关键词搜索 + 时间范围 + 时间线（20/页）+ 展开摘要 + 原文/披露页链接 + 「写研究记录」（记录挂 `ann` 引用）；
+  **K 线底部公告标记**（major，按日期聚合，点击 → 当日公告）；深链 `/stock/?code=…&ann=<id>` 高亮该条。
+  `/watch` **「公告动态」**：自选股近 180 天 major 公告，可按股票 / 类型筛选，点标题深链到个股公告，**本地已读** `atlas_ann_read_v1`；`/research` 显示记录关联公告。
+- **接口**：`GET /stock/api/announce`（列表 / `markers=1`）、`/stock/api/announce/detail`（摘要）、`/stock/api/announce/digest`（自选股汇总）。
+- 测试 113 → **126**（新增 `tests/test_p5_announce.py` 13 项；不联网，接口测试用临时 store）；详见 [`docs/p5-announce.md`](docs/p5-announce.md)。
 
 ## 功能一：A股·今日（`/home`）
 
@@ -292,7 +310,7 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
     path.py           紫线（medoid）+ 80% 区间（z 标定）
     mtf.py / replay.py / industry.py / update.py
   scripts/            抓数 / 建面板 / 标定 / 误差追踪 / 验证实验
-  tests/              run_tests.py + 113 项测试
+  tests/              run_tests.py + 126 项测试
   docs/method.md      方法说明
   docs/validation.md  验证报告（自动生成）
   docs/regime-validation.md  市场状态四维的历史有效性验证（P1，含明细 CSV）
@@ -301,6 +319,7 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
   docs/ia-redesign.md  信息架构 v2：页面结构清单 / 新布局 / 视觉规范 / 实测
   docs/visual-redesign.md  视觉 v3「纸本晨报」：token / 逐页改动 / 实测
   docs/p4-watchlist.md  P4 我的关注：数据模型 / 页面 / 接口 / 实测
+  docs/p5-announce.md  P5 个股公告：数据源可行性 / 分类 / 摘要规则 / 实测
   docs/vol-regime-stats.json  产品卡片引用的统计表（validate_vol_regime.py 生成）
   docs/upgrade-v1.md  V1.0 产品升级实施记录（新旧结构对比 / 改动 / 测试）
   glossary.py        统一指标解释（33 个指标 × 七件套；guide.js 渲染）
@@ -341,6 +360,9 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
 | `GET /stock/api/stocks` | A 股 + 美股股票列表（code / name / market） |
 | `GET /stock/api/stock?code=usAAPL&period=d` | 单只股票 OHLCV + 区间统计 + 技术指标；`period` 为 `d` / `w` / `m` |
 | `GET /stock/api/quotes?codes=usAAPL,sz300979` | 自选批量报价（最多 80 只）：最新价、昨收、当日涨跌、`ret5`、`ret20`、`industry`(申万一级) / `sw2`、`amt_yi`（估算成交额 = 收盘 × 成交量，只 A 股）、数据日期；缺数据一律 `null` |
+| `GET /stock/api/announce?code=sz300979&page=1&page_size=20&category=&q=&from=&to=&date=&anchor=` | 个股公告（P5）：分页列表 + 计数 + 概况（latest / latest_major / recent30 / sources / updated）；`markers=1` 返回 K 线日期聚合；12h 内走缓存，`refresh=1` 强制增量抓 |
+| `GET /stock/api/announce/detail?code=&id=` | 某条公告的规则抽取式摘要（按需下载 PDF → pypdf）；失败 `{ok:false,status:'pdf_failed',reason}` |
+| `GET /stock/api/announce/digest?codes=a,b,c&limit=&days=&fill=1` | 自选股公告动态：读缓存汇总 major 公告；没缓存的进 `missing`（`fill=1` 顺手抓 ≤4 只） |
 
 ## 不做什么
 

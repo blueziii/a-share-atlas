@@ -67,6 +67,7 @@ function renderNotes() {
         <div class="r-note-top"><a href="/watch?code=${encodeURIComponent(n.code)}"><b>${esc(n.name || n.code)}</b><small>${esc(String(n.code || '').replace(/^us/i, ''))}</small></a>
           ${(n.tags || []).map(t => `<i class="wtag">${esc(AW.tagLabel(t))}</i>`).join('')}
           <time>${esc(fmtTime(n.at))}${n.upd ? ' · 修改于 ' + esc(fmtTime(n.upd)) : ''}</time></div>
+        ${n.ann ? `<div class="r-note-ann">关联公告：<a href="${esc(n.ann.url || '#')}" target="_blank" rel="noopener">${esc(n.ann.title || '')}</a>${n.ann.date ? ' · ' + esc(n.ann.date) : ''}</div>` : ''}
         <p>${esc(n.text || '')}</p>
         <div class="r-note-acts"><a href="/watch?code=${encodeURIComponent(n.code)}">去「我的关注」看这只 →</a></div>
       </div>

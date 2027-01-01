@@ -69,6 +69,22 @@
     </aside>
   </div>
 
+  <section class="watch-ann" id="watchAnn" aria-labelledby="wAnnTitle" hidden>
+    <div class="wann-head">
+      <div>
+        <p class="eyebrow">ANNOUNCEMENTS <span class="slash">/</span> WATCHLIST FEED</p>
+        <h2 id="wAnnTitle">公告动态 <span class="wann-h2sub">自选股最近的重要公告</span></h2>
+      </div>
+      <div class="wann-filters">
+        <select id="wannStock" aria-label="按股票筛选"></select>
+        <select id="wannCat" aria-label="按公告类型筛选"></select>
+        <button type="button" class="btn btn-ghost btn-sm" id="wannRefresh" title="重新读取自选股公告缓存（缺缓存的会顺手抓）">刷新</button>
+      </div>
+    </div>
+    <div id="wannList" class="wann-list" aria-live="polite"></div>
+    <p class="wann-foot">公告来自巨潮资讯网（主）与上交所 / 深交所（核对）等官方披露；分类是按标题关键词的<b>规则分组，不是利好利空判断</b>。点标题 → 「看股 · 公告 · 事件」看原文、PDF 与摘要；看过的标「已读」（只存在本机）。</p>
+  </section>
+
   <p class="note">关注与研究记录只保存在本机浏览器（localStorage）；换浏览器 / 清缓存会丢 —— 去 <a href="/research">我的研究</a> 里「导出备份」。研究记录只是你自己的观察，不是系统给出的买卖建议。行情为日线收盘口径，缺失显示「—」，不补 0。</p>
 </main>
 
