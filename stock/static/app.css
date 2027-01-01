@@ -418,3 +418,55 @@ body.is-chart-drag { user-select: none; cursor: grabbing; }
 
 /* P5 · 从公告动态点进来的那条：高亮 */
 .ann-item.hit { background: rgba(var(--accent-rgb), .07); box-shadow: inset 3px 0 0 var(--accent); }
+
+/* ============================================================
+   P6 · 基本面（看股页 · 基本面标签）
+   ============================================================ */
+.fin-head { margin: 2px 0 10px; }
+.fin-ov4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.fin-ov4 > div { min-width: 0; padding: 9px 11px 8px; border: 1px solid var(--line); border-top: 2px solid var(--text); }
+.fin-ov4 span { display: block; color: var(--faint); font-family: var(--font-label); font-size: 10px; letter-spacing: .05em; }
+.fin-ov4 b { display: block; margin-top: 3px; font-family: var(--font-num); font-size: 20px; font-weight: 400; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fin-ov4 small { display: block; margin-top: 2px; color: var(--muted); font-size: 10.5px; line-height: 1.45; }
+.fin-subtabs { display: flex; flex-wrap: wrap; gap: 0 2px; border-bottom: 2px solid var(--text); margin: 4px 0 10px; }
+.fin-tab { padding: 7px 12px 8px; border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px; background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; line-height: 1.2; cursor: pointer; white-space: nowrap; }
+.fin-tab:hover { color: var(--text); }
+.fin-tab.on { color: var(--text); border-bottom-color: var(--accent); font-weight: 700; }
+.fin-pane[hidden] { display: none !important; }
+.fin-block { margin: 0 0 14px; }
+.fin-block h4 { margin: 0 0 6px; font-family: var(--font-serif); font-size: 16px; font-weight: 700; letter-spacing: .02em; }
+.fin-block h4 small { margin-left: 6px; color: var(--faint); font-family: var(--font-sans); font-size: 10.5px; font-weight: 400; letter-spacing: 0; }
+.fin-h5 { margin: 8px 0 3px; color: var(--muted); font-family: var(--font-label); font-size: 10.5px; font-weight: 500; letter-spacing: .06em; }
+.fin-kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 22px; margin: 0; }
+.fin-kv > div { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 8px; padding: 3px 0; border-bottom: 1px dotted var(--line); font-size: 12px; }
+.fin-kv dt { color: var(--faint); }
+.fin-kv dd { margin: 0; color: var(--text-soft); }
+.fin-flags { margin: 0; padding-left: 17px; }
+.fin-flags li { margin: 3px 0; font-size: 12px; line-height: 1.65; color: var(--text-soft); }
+.fin-flags li b { margin-right: 6px; color: var(--faint); font-family: var(--font-label); font-weight: 400; font-size: 10.5px; }
+.fin-flags li.warn { color: var(--text); }
+.fin-flags li.warn::marker { color: var(--gold); }
+.fin-tw { max-width: 100%; overflow-x: auto; }
+.fin-tbl { width: 100%; border-collapse: collapse; font-size: 12px; margin: 2px 0 4px; }
+.fin-tbl th { padding: 5px 8px; border-bottom: 1px solid var(--text); color: var(--text-soft); font-family: var(--font-label); font-size: 10.5px; font-weight: 500; letter-spacing: .02em; text-align: left; white-space: nowrap; }
+.fin-tbl td { padding: 5px 8px; border-bottom: 1px solid var(--line); color: var(--text-soft); white-space: nowrap; }
+.fin-tbl td small { color: var(--faint); font-size: 10px; }
+.fin-tbl-num td + td, .fin-tbl-num th + th { text-align: right; font-family: var(--font-label); font-variant-numeric: tabular-nums; }
+.fin-tbl td b { color: var(--text); font-weight: 600; }
+.fin-tbl a { color: var(--accent); text-decoration: none; }
+.fin-tbl a:hover { text-decoration: underline; }
+.fin-tbl tbody tr:hover { background: rgba(var(--hl-rgb), .025); }
+.fin-note { margin: 4px 0 0; color: var(--faint); font-size: 10.5px; line-height: 1.7; }
+.fin-src { margin: 0; padding-left: 17px; color: var(--muted); font-size: 11.5px; line-height: 1.8; }
+.fin-src b { color: var(--text-soft); font-weight: 500; }
+.fin-foot { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--line); color: var(--faint); font-size: 10.5px; line-height: 1.7; }
+.fin-foot b { color: var(--muted); font-weight: 500; }
+@media (max-width: 900px) {
+  .fin-ov4 { grid-template-columns: 1fr 1fr; }
+  .fin-kv { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .fin-ov4 b { font-size: 17px; }
+  .fin-subtabs { flex-wrap: nowrap; overflow-x: auto; }
+  .fin-tab { flex: none; }
+}

@@ -663,6 +663,7 @@ async function loadStock() {
     addRecent(d.code, d.name, d.market);
     syncWatchQuote();
     annOnStock();
+    finOnStock();
   } catch (e) {
     if (seq !== SEQ) return;
     $('#stockEmpty').hidden = false; $('#stockEmpty').textContent = '读取失败：' + e.message;
@@ -1046,6 +1047,243 @@ function annOpenDate(date) {
   if (rEl) rEl.addEventListener('change', () => { ANN.range = rEl.value; ANN.page = 1; loadAnnounce(); });
 })();
 
+
+
+/* ============================================================
+   P6 · 基本面（/api/finance + /api/finance/peer ← stock/finance.py）
+   只摆事实：合并报表 / 年初至今累计 / 单季=累计差 / 缺失 — / 不评级不预测
+   ============================================================ */
+const FIN = { code: '', data: null, pane: 'overview', peer: null, peerErr: '', peerLoading: false, seq: 0 };
+
+function finY(v) { return v == null || !isFinite(v) ? '—' : (Math.abs(v) >= 1e8 ? (v / 1e8).toFixed(2) + ' 亿' : (Math.abs(v) >= 1e4 ? (v / 1e4).toFixed(1) + ' 万' : Number(v).toFixed(2))); }
+function finN(v, n) { return v == null || !isFinite(v) ? '—' : Number(v).toFixed(n == null ? 2 : n); }
+function finP(v, n) { return v == null || !isFinite(v) ? '—' : (v > 0 ? '+' : '') + Number(v).toFixed(n == null ? 1 : n) + '%'; }
+function finC(v) { return v == null ? '' : (v > 0 ? 'up' : v < 0 ? 'down' : 'flat'); }
+function finFlagCls(k) { return k === 'warn' ? 'warn' : 'info'; }
+
+function finOnStock() {
+  FIN.code = D ? D.code : ''; FIN.data = null; FIN.peer = null; FIN.pane = 'overview'; FIN.peerErr = ''; FIN.peerLoading = false;
+  if (!D) return;
+  if (!(D.code.indexOf('sh') === 0 || D.code.indexOf('sz') === 0)) {
+    $('#finMeta').textContent = '—';
+    $('#finHead').innerHTML = '';
+    $('#finOverview').innerHTML = '<div class="warn">基本面目前只覆盖 A 股（沪深）。美股暂不支持。</div>';
+    return;
+  }
+  $('#finOverview').innerHTML = '<div class="warn">正在读取财务数据…（首次约 1~3 秒）</div>';
+  loadFinance();
+}
+
+function loadFinance(force) {
+  if (!D) return;
+  const my = ++FIN.seq;
+  fetch('api/finance?code=' + encodeURIComponent(D.code) + (force ? '&refresh=1' : ''), { cache: 'no-store' })
+    .then(r => r.json())
+    .then(j => { if (my !== FIN.seq) return; FIN.data = j; renderFinance(); })
+    .catch(() => { if (my !== FIN.seq) return; FIN.data = { ok: false, error: '基本面接口暂时不可用' }; renderFinance(); });
+}
+
+function finTbl(head, rows, cls) {
+  return '<div class="fin-tw"><table class="fin-tbl ' + (cls || '') + '"><thead><tr>' + head.map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>'
+    + rows.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+}
+
+function renderFinance() {
+  const j = FIN.data;
+  if (!j) return;
+  const meta = $('#finMeta');
+  if (!j.ok) {
+    if (meta) meta.textContent = '—';
+    if ($('#finHead')) $('#finHead').innerHTML = '';
+    $('#finOverview').innerHTML = '<div class="warn">' + esc(j.error || '财务数据暂缺') + '</div>';
+    return;
+  }
+  const L = j.latest || {};
+  const ind = j.industry || {};
+  if (meta) meta.textContent = (j.updated || '').slice(0, 16).replace('T', ' ') + ' 更新 · 共 ' + j.periods_n + ' 期（' + String(j.first_period || '').slice(0, 4) + ' 年起）';
+  // ---- 头部 4 格：最新一期
+  $('#finHead').innerHTML = '<div class="fin-ov4">'
+    + '<div><span>最新报告期</span><b>' + esc(L.d || '') + ' ' + esc(L.type || '') + '</b><small>披露 ' + esc(L.notice || '—') + '</small></div>'
+    + '<div><span>营业总收入（年初至今）</span><b>' + finY(L.rev) + '</b><small class="' + finC(L.rev_yoy) + '">同比 ' + finP(L.rev_yoy) + '</small></div>'
+    + '<div><span>归母净利润（年初至今）</span><b>' + finY(L.np) + '</b><small class="' + finC(L.np_yoy) + '">同比 ' + finP(L.np_yoy) + '</small></div>'
+    + '<div><span>ROE（加权）· 毛利率</span><b>' + finN(L.roe, 1) + '% · ' + finN(L.gross, 1) + '%</b><small>净利率 ' + finN(L.net_margin, 1) + '% · 资产负债率 ' + finN(L.debt_ratio, 1) + '%</small></div>'
+    + '</div>';
+
+  // ---- 概览
+  const A = j.annual || [], Q = j.quarters || [], S = j.single_q || [];
+  let h = '<div class="fin-block"><h4>公司概况</h4><dl class="fin-kv">'
+    + '<div><dt>公司</dt><dd>' + esc(j.name || '') + '（' + esc(j.code) + '）</dd></div>'
+    + '<div><dt>申万行业</dt><dd>' + esc(ind.sw1 || '—') + (ind.sw2 ? ' / ' + esc(ind.sw2) : '') + '</dd></div>'
+    + '<div><dt>报表口径</dt><dd>合并报表 · 币种 ' + esc(L.cur || 'CNY') + ' · 金额单位 元</dd></div>'
+    + '<div><dt>数据覆盖</dt><dd>' + j.periods_n + ' 个报告期（' + esc(j.first_period || '—') + ' 起）· 来源：东方财富 F10 财务数据</dd></div>'
+    + '</dl></div>';
+  // 异常提示
+  if ((j.flags || []).length) {
+    h += '<div class="fin-block"><h4>规则提示 <small>只看数字变化，不是结论</small></h4><ul class="fin-flags">'
+      + j.flags.map(f => '<li class="' + finFlagCls(f.level) + '"><b>' + esc(f.d || '') + '</b>' + esc(f.text) + '</li>').join('') + '</ul></div>';
+  } else {
+    h += '<div class="fin-block"><h4>规则提示</h4><p class="fin-note">按固定阈值扫描（同比 ±20~50%、毛利率 ±5pct、净利同比 ±30~100%、经营现金流为负、净现比 <0.5 或 >3、资产负债率 ≥70%、商誉/权益 ≥20%、应收增速比营收快 20pct）—— 没有命中，不等于没有问题。</p></div>';
+  }
+  // 5 年趋势（年报）
+  if (A.length) {
+    h += '<div class="fin-block"><h4>近 ' + A.length + ' 年年度趋势 <small>年报 · 新→旧</small></h4>'
+      + finTbl(['年度', '披露日', '营业总收入', '营收同比', '归母净利润', '净利同比', 'ROE', '毛利率'],
+        A.map(r => [esc(r.d.slice(0, 4)), esc(r.notice || '—'), finY(r.rev), '<span class="' + finC(r.rev_yoy) + '">' + finP(r.rev_yoy) + '</span>',
+          finY(r.np), '<span class="' + finC(r.np_yoy) + '">' + finP(r.np_yoy) + '</span>', finN(r.roe, 1) + '%', finN(r.gross, 1) + '%']), 'fin-tbl-num')
+      + (j.cagr_rev != null ? '<p class="fin-note">营业总收入 ' + esc(A[A.length - 1].d.slice(0, 4)) + '→' + esc(A[0].d.slice(0, 4)) + ' 年复合增速 ' + finP(j.cagr_rev) + '（按首尾两期算，仅作长期变化的参照）。</p>' : '')
+      + '</div>';
+  }
+  // 主营构成
+  const mo = j.mainop;
+  if (mo && mo.by) {
+    const labs = { '1': '按行业', '2': '按产品', '3': '按地区' };
+    h += '<div class="fin-block"><h4>经营结构 · 主营构成 <small>最近一期 ' + esc(mo.d || '') + '（原样披露）</small></h4>';
+    Object.keys(mo.by).sort().forEach(k => {
+      const rows = mo.by[k] || [];
+      if (!rows.length) return;
+      h += '<h5 class="fin-h5">' + (labs[k] || ('类型' + k)) + '</h5>'
+        + finTbl(['项目', '主营收入', '占比', '毛利率'],
+          rows.map(r => [esc(r.name || ''), finY(r.inc), r.ratio == null ? '—' : (Number(r.ratio) * 100).toFixed(1) + '%', r.gm == null ? '—' : (Number(r.gm) * 100).toFixed(1) + '%'])
+            .sort((a, b) => 0), 'fin-tbl-num');
+    });
+    h += '</div>';
+  } else {
+    h += '<div class="fin-block"><h4>经营结构 · 主营构成</h4><p class="fin-note">数据源没有这只股票的主营构成（按产品 / 地区）披露数据 —— 不展示、不推测。</p></div>';
+  }
+  $('#finOverview').innerHTML = h;
+
+  // ---- 盈利 · 成长
+  let p = '';
+  if (A.length) {
+    p += '<div class="fin-block"><h4>年报 · 盈利与成长（近 ' + A.length + ' 年）</h4>'
+      + finTbl(['年度', '披露日', '营收', '营收同比', '归母净利', '净利同比', '扣非净利', '扣非同比', '毛利率', '净利率', 'ROE'],
+        A.map(r => [esc(r.d.slice(0, 4)), esc(r.notice || '—'), finY(r.rev), '<span class="' + finC(r.rev_yoy) + '">' + finP(r.rev_yoy) + '</span>',
+          finY(r.np), '<span class="' + finC(r.np_yoy) + '">' + finP(r.np_yoy) + '</span>', finY(r.kcf),
+          '<span class="' + finC(r.kcf_yoy) + '">' + finP(r.kcf_yoy) + '</span>', finN(r.gross, 1) + '%', finN(r.net_margin, 1) + '%', finN(r.roe, 1) + '%']), 'fin-tbl-num')
+      + '<p class="fin-note">同比为披露口径（归母 / 扣非 / 营收的同比增长率）。扣非净利 = 扣除非经常性损益后的归母净利润 —— 看「扣非 / 归母」差多少，能大致判断利润里有多少来自非经常项。</p></div>';
+  }
+  if (Q.length) {
+    p += '<div class="fin-block"><h4>近 ' + Q.length + ' 个季度 · 累计值 <small>一季报=Q1，中报=H1，三季报=前三个季度，年报=全年</small></h4>'
+      + finTbl(['报告期', '披露日', '营收(累计)', '营收同比', '归母净利(累计)', '净利同比', '毛利率', 'ROE'],
+        Q.map(r => [esc(r.d) + ' <small>' + esc(r.tcn) + '</small>', esc(r.notice || '—'), finY(r.rev), '<span class="' + finC(r.rev_yoy) + '">' + finP(r.rev_yoy) + '</span>',
+          finY(r.np), '<span class="' + finC(r.np_yoy) + '">' + finP(r.np_yoy) + '</span>', finN(r.gross, 1) + '%', finN(r.roe, 1) + '%']), 'fin-tbl-num')
+      + '</div>';
+  }
+  if (S.length) {
+    p += '<div class="fin-block"><h4>近 ' + S.length + ' 个季度 · 单季度 <small>单季 = 本期累计 − 上期累计（Q1 即累计）；单季同比 = 与去年同季单季比；环比 = 与上一季单季比</small></h4>'
+      + finTbl(['单季', '报告期', '单季营收', '单季营收同比', '单季营收环比', '单季归母净利', '单季净利同比', '单季净利环比'],
+        S.map(r => [esc(r.label), esc(r.d), finY(r.rev), '<span class="' + finC(r.rev_yoy) + '">' + finP(r.rev_yoy) + '</span>', '<span class="' + finC(r.rev_qoq) + '">' + finP(r.rev_qoq) + '</span>',
+          finY(r.np), '<span class="' + finC(r.np_yoy) + '">' + finP(r.np_yoy) + '</span>', '<span class="' + finC(r.np_qoq) + '">' + finP(r.np_qoq) + '</span>']), 'fin-tbl-num')
+      + '<p class="fin-note">⚠ 累计值不能和单季值直接比较：比如「中报营收」是半年累计，要和「去年同期半年累计」比；单季只和去年同季单季、或上一季单季比。Q4 单季 = 年报 − 三季报（含年末计提，波动通常最大）。</p></div>';
+  }
+  $('#finProfit').innerHTML = p || '<div class="warn">没有可用的盈利数据。</div>';
+
+  // ---- 现金流 · 健康
+  let c = '';
+  if (A.length) {
+    c += '<div class="fin-block"><h4>现金流质量（年报）</h4>'
+      + finTbl(['年度', '经营现金流净额', '归母净利润', '净现比(经营现金流÷归母)', '购建长期资产', '自由现金流(经营现金流 − 购建长期资产)'],
+        A.map(r => {
+          const ratio = (r.ocf != null && r.np != null && r.np > 0) ? (r.ocf / r.np) : null;
+          return [esc(r.d.slice(0, 4)), finY(r.ocf), finY(r.np), ratio == null ? '—' : ratio.toFixed(2), finY(r.capex), finY(r.fcf)];
+        }), 'fin-tbl-num')
+      + '<p class="fin-note">净现比 = 经营活动现金流净额 ÷ 归母净利润（>1 说明利润收到了现金，<1 说明有利润没收到现金；为负要具体看原因 —— 只作线索，不下结论）。自由现金流 = 经营现金流净额 − 购建固定资产、无形资产和其他长期资产支付的现金。</p></div>';
+  }
+  if (A.length) {
+    const y = A[0], q = L;
+    c += '<div class="fin-block"><h4>偿债与资产质量 <small>最新年报 + 最新一期</small></h4>'
+      + finTbl(['项目', '最新年报（' + esc(y.d) + '）', '最新一期（' + esc(q.d || '—') + '）'],
+        [['资产负债率', finN(y.debt_ratio, 1) + '%', finN(q.debt_ratio, 1) + '%'],
+         ['流动比率', finN(y.cr, 2), finN(q.cr, 2)],
+         ['速动比率', finN(y.qr, 2), finN(q.qr, 2)],
+         ['应收账款', finY(y.ar), finY(q.ar)],
+         ['存货', finY(y.inv), finY(q.inv)],
+         ['商誉', finY(y.goodwill), finY(q.goodwill)],
+         ['短期借款', finY(y.short_loan), finY(q.short_loan)],
+         ['货币资金', finY(y.cash), finY(q.cash)],
+         ['总资产', finY(y.assets), finY(q.assets)]], 'fin-tbl-num')
+      + '<p class="fin-note">资产负债率 = 总负债 ÷ 总资产；流动比率 = 流动资产 ÷ 流动负债；速动比率 = (流动资产 − 存货) ÷ 流动负债。商誉、应收账款、存货来自资产负债表原值。</p></div>';
+  }
+  $('#finCash').innerHTML = c || '<div class="warn">没有可用的现金流 / 资产负债数据。</div>';
+
+  // ---- 报告 · 出处
+  const P = (j.periods || []);
+  let s = '<div class="fin-block"><h4>最近报告期与披露日 <small>报告期结束日 ≠ 披露日</small></h4>'
+    + finTbl(['报告期', '类型', '披露日', '数据更新日', '定期报告公告'], P.map(r => [esc(r.d), esc(r.type || '—'), esc(r.notice || '—'), esc(r.update || '—'),
+      r.ann_url ? '<a href="' + esc(r.ann_url) + '" target="_blank" rel="noopener">' + esc((r.ann_title || '公告').slice(0, 26)) + ' ↗</a>' : '—']), 'fin-tbl-num')
+    + '<p class="fin-note">披露日 = 数据源的 NOTICE_DATE；原始公告链接来自「巨潮资讯网」定期报告公告（按披露日 ±6 天 + 标题匹配，匹配不上就显示 —）。</p></div>';
+  s += '<div class="fin-block"><h4>口径与出处</h4><ul class="fin-src">'
+    + '<li>数据来源：东方财富 F10 财务数据（主要指标 / 利润表 / 现金流量表 / 资产负债表 / 主营构成），按报告期原始披露值。</li>'
+    + '<li>报表口径：<b>合并报表</b>；币种 CNY；金额单位 <b>元</b>（表格里折成 亿 / 万显示）。</li>'
+    + '<li>利润表、现金流量表为<b>年初至今累计</b>；单季度由「本期累计 − 上期累计」得到，不是数据源直接给的。</li>'
+    + '<li>是否追溯调整：数据源没有明确标记。若某期「数据更新日」晚于「披露日」，可能被修订过 —— 请点上面的公告回原文核对。</li>'
+    + '<li>报告期结束日 ≠ 市场知道它的日子：按时间回看，请用每张表的「披露日」。</li>'
+    + '<li>缺失值显示「—」，不补 0；不把累计当单季；不把不同口径混在一起。</li></ul></div>';
+  $('#finSource').innerHTML = s;
+
+  // 子标签显示
+  finShowPane(FIN.pane);
+}
+
+function finShowPane(name) {
+  FIN.pane = name;
+  $$('#finTabs .fin-tab').forEach(b => { const on = b.getAttribute('data-fin') === name; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+  $$('.fin-pane').forEach(p => { p.hidden = p.getAttribute('data-fin-pane') !== name; });
+  if (name === 'peer') loadPeer();
+}
+
+function loadPeer() {
+  if (!FIN.data || !FIN.data.ok) return;
+  if (FIN.peer || FIN.peerLoading) { if (FIN.peer) renderPeer(); return; }
+  FIN.peerLoading = true; FIN.peerErr = '';
+  $('#finPeer').innerHTML = '<div class="warn">正在比较同行业（申万一级）公司…首次需要几秒</div>';
+  fetch('api/finance/peer?code=' + encodeURIComponent(FIN.code), { cache: 'no-store' })
+    .then(r => r.json()).then(j => { FIN.peerLoading = false; if (j && j.ok) FIN.peer = j; else FIN.peerErr = (j && j.error) || '同行比较暂缺'; renderPeer(); })
+    .catch(() => { FIN.peerLoading = false; FIN.peerErr = '同行比较接口暂时不可用'; renderPeer(); });
+}
+
+function renderPeer() {
+  const box = $('#finPeer');
+  if (FIN.peerErr) { box.innerHTML = '<div class="warn">' + esc(FIN.peerErr) + '</div>'; return; }
+  const p = FIN.peer; if (!p) return;
+  const M = p.metrics || {};
+  const rows = Object.keys(M).map(k => {
+    const m = M[k];
+    return m;
+  });
+  let h = '<div class="fin-block"><h4>同行比较 · ' + esc(p.sw1 || '') + ' <small>同一申万一级行业 · 报告期 ' + esc(p.report_date || '—') + ' · 行业共 ' + p.n_total + ' 家，样本 ' + p.sample_n + ' 家' + (p.sample_n < p.n_total ? '（行业过大，等距抽样）' : '') + '</small></h4>'
+    + '<div class="fin-tw"><table class="fin-tbl fin-tbl-num"><thead><tr><th>指标</th><th>本股</th><th>行业中位</th><th>中间 50% 区间（P25–P75）</th><th>全样本范围</th><th>本股位置</th><th>样本</th></tr></thead><tbody>';
+  [['rev_yoy', '营收同比'], ['np_yoy', '归母净利润同比'], ['gross', '毛利率'], ['net_margin', '净利率'], ['roe', 'ROE（加权）'], ['ocf_ps', '每股经营现金流'], ['debt_ratio', '资产负债率']].forEach(([k, lab]) => {
+    const m = M[k]; if (!m) return;
+    const u = m.unit === '%' ? '%' : '';
+    const f = v => v == null ? '—' : (Number(v).toFixed(m.unit === '元' ? 2 : 1) + u);
+    const pos = m.below_pct == null ? '—' : ('高于 ' + m.below_pct + '% 的样本');
+    h += '<tr><td>' + lab + '</td><td><b>' + f(m.me) + '</b></td><td>' + f(m.median) + '</td><td>' + f(m.p25) + ' ~ ' + f(m.p75) + '</td><td>' + f(m.min) + ' ~ ' + f(m.max) + '</td><td>' + pos + '</td><td>' + m.n + '</td></tr>';
+  });
+  h += '</tbody></table></div>';
+  h += '<p class="fin-note">位置 = 样本里「低于本股」的比例（分布对照，不是排名，更不是选股建议）。不同行业的盈利指标不能直接比；ROE / 净利率会被杠杆、会计政策影响。每股经营现金流为「经营活动现金流净额 ÷ 总股本」口径（数据源 MGJYXJJE）。</p></div>';
+
+  // 样本公司表
+  const peers = p.peers || [];
+  if (peers.length) {
+    h += '<div class="fin-block"><h4>样本公司 <small>按名称排（不按任何指标排）</small></h4>'
+      + finTbl(['公司', '营收同比', '净利同比', '毛利率', '净利率', 'ROE', '每股经营现金流', '资产负债率'],
+        peers.map(x => {
+          const me = x.code === p.code;
+          return [me ? '<b>' + esc(x.name) + '（本股）</b>' : esc(x.name),
+            finP(x.rev_yoy), finP(x.np_yoy), finN(x.gross, 1) + '%', finN(x.net_margin, 1) + '%', finN(x.roe, 1) + '%', finN(x.ocf_ps, 2), finN(x.debt_ratio, 1) + '%'];
+        }), 'fin-tbl-num') + '</div>';
+  }
+  box.innerHTML = h;
+}
+
+(function bindFin() {
+  const tabs = $('#finTabs');
+  if (tabs) tabs.addEventListener('click', e => {
+    const b = e.target.closest('[data-fin]'); if (!b) return;
+    finShowPane(b.getAttribute('data-fin'));
+  });
+})();
 
 init();
 

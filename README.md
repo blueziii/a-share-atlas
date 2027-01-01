@@ -56,7 +56,7 @@ python scripts/build_track.py --market us     # 可选：美股误差追踪
 自检：
 
 ```bash
-python tests/run_tests.py          # 126 项回归测试（不联网，含 HTTP 接口冒烟）
+python tests/run_tests.py          # 137 项回归测试（不联网，含 HTTP 接口冒烟）
 python scripts/experiment_match_weights.py  # 匹配质量权重对照（周线 24 窗口；只比像不像）
 python scripts/validate.py         # 样本外体检（紫线 vs 平线 / 区间实际覆盖）
 python scripts/experiment_vol.py   # 波动可预测性实验（EWMA σ vs 之后实际 |涨跌|）
@@ -141,6 +141,21 @@ python scripts/fetch_one.py 300979    # 只核对这一只的最新日线（有�
   `/watch` **「公告动态」**：自选股近 180 天 major 公告，可按股票 / 类型筛选，点标题深链到个股公告，**本地已读** `atlas_ann_read_v1`；`/research` 显示记录关联公告。
 - **接口**：`GET /stock/api/announce`（列表 / `markers=1`）、`/stock/api/announce/detail`（摘要）、`/stock/api/announce/digest`（自选股汇总）。
 - 测试 113 → **126**（新增 `tests/test_p5_announce.py` 13 项；不联网，接口测试用临时 store）；详见 [`docs/p5-announce.md`](docs/p5-announce.md)。
+
+## P6 公司基本面（2027-01-01）
+
+看股页第 6 个标签 **「基本面」**（数据层 `stock/finance.py`，缓存 `data/finance/`，只覆盖 A 股）：
+
+- **数据源**：东方财富 F10 财务数据（主要指标 / 利润表 / 现金流量表 / 资产负债表 / 主营构成，每只股票一次 104 个报告期、最早到 1998 年；带 `REPORT_DATE / NOTICE_DATE / UPDATE_DATE`）；
+  「定期报告公告」用 P5 的巨潮公告按 披露日 ±6 天 + 标题匹配（→ 原始公告链接）。官方交易所 / 巨潮没有免 key 的结构化三表接口（实测结论见 docs）。
+- **口径**：合并报表；利润表 / 现金流量表 = **年初至今累计**；**单季 = 本期累计 − 上期累计**（Q1 即累计，Q4 = 年报 − 三季报）；
+  **报告期 ≠ 披露日**（每张表带「披露日」）；缺失 `null` → 「—」不补 0；追溯调整只能看 UPDATE_DATE 是否晚于披露日。
+- **5 个子标签**：公司概况（最新一期 4 格 + 规则提示 + 5 年年报趋势 + 主营构成）｜盈利·成长（年报 / 8 季度累计 / 8 个单季 + 同比环比）｜
+  现金流·健康（经营现金流 / 净现比 / 自由现金流 / 资产负债率 / 流动比率 / 应收 / 存货 / 商誉 / 短期借款）｜
+  **同行比较**（同一申万一级行业，>30 家等距抽样 30 家；7 个指标的 本股 / 中位 / P25–P75 / 范围 / 高于 x% 样本；不排名）｜报告·出处（最近 12 期 + 披露日 + 公告链接 + 口径）。
+- **规则提示**（阈值固定，不是结论）：同比异常、归母−扣非差大、毛利率 ±5pct、经营现金流为负、净现比 <0.5/>3、资产负债率 ≥70%、商誉/权益 ≥20%、应收快于营收 20pct。
+- **接口**：`GET /stock/api/finance?code=`、`GET /stock/api/finance/peer?code=`。
+- 测试 126 → **137**（新增 `tests/test_p6_finance.py` 11 项，不联网）。详见 [`docs/p6-fundamental.md`](docs/p6-fundamental.md)。
 
 ## 功能一：A股·今日（`/home`）
 
@@ -310,7 +325,7 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
     path.py           紫线（medoid）+ 80% 区间（z 标定）
     mtf.py / replay.py / industry.py / update.py
   scripts/            抓数 / 建面板 / 标定 / 误差追踪 / 验证实验
-  tests/              run_tests.py + 126 项测试
+  tests/              run_tests.py + 137 项测试
   docs/method.md      方法说明
   docs/validation.md  验证报告（自动生成）
   docs/regime-validation.md  市场状态四维的历史有效性验证（P1，含明细 CSV）
@@ -320,6 +335,7 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
   docs/visual-redesign.md  视觉 v3「纸本晨报」：token / 逐页改动 / 实测
   docs/p4-watchlist.md  P4 我的关注：数据模型 / 页面 / 接口 / 实测
   docs/p5-announce.md  P5 个股公告：数据源可行性 / 分类 / 摘要规则 / 实测
+  docs/p6-fundamental.md  P6 公司基本面：数据源 / 口径 / 五模块 / 同行比较 / 限制
   docs/vol-regime-stats.json  产品卡片引用的统计表（validate_vol_regime.py 生成）
   docs/upgrade-v1.md  V1.0 产品升级实施记录（新旧结构对比 / 改动 / 测试）
   glossary.py        统一指标解释（33 个指标 × 七件套；guide.js 渲染）
@@ -361,6 +377,8 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
 | `GET /stock/api/stock?code=usAAPL&period=d` | 单只股票 OHLCV + 区间统计 + 技术指标；`period` 为 `d` / `w` / `m` |
 | `GET /stock/api/quotes?codes=usAAPL,sz300979` | 自选批量报价（最多 80 只）：最新价、昨收、当日涨跌、`ret5`、`ret20`、`industry`(申万一级) / `sw2`、`amt_yi`（估算成交额 = 收盘 × 成交量，只 A 股）、数据日期；缺数据一律 `null` |
 | `GET /stock/api/announce?code=sz300979&page=1&page_size=20&category=&q=&from=&to=&date=&anchor=` | 个股公告（P5）：分页列表 + 计数 + 概况（latest / latest_major / recent30 / sources / updated）；`markers=1` 返回 K 线日期聚合；12h 内走缓存，`refresh=1` 强制增量抓 |
+| `GET /stock/api/finance?code=sh600519[&refresh=1]` | 基本面（P6）：最新一期 + 5 年年报 + 8 个季度累计 + 8 个单季 + 规则提示 + 主营构成 + 12 期报告表（含披露日 / 公告链接）；只 A 股 |
+| `GET /stock/api/finance/peer?code=sh600519` | 同行比较：同申万一级行业（抽样 ≤30 家）最新年报 7 个指标的分布 + 本股位置 |
 | `GET /stock/api/announce/detail?code=&id=` | 某条公告的规则抽取式摘要（按需下载 PDF → pypdf）；失败 `{ok:false,status:'pdf_failed',reason}` |
 | `GET /stock/api/announce/digest?codes=a,b,c&limit=&days=&fill=1` | 自选股公告动态：读缓存汇总 major 公告；没缓存的进 `missing`（`fill=1` 顺手抓 ≤4 只） |
 

@@ -127,6 +127,7 @@
       <button type="button" role="tab" class="tab-btn" data-stab="tech" aria-selected="false">技术指标</button>
       <button type="button" role="tab" class="tab-btn" data-stab="research" aria-selected="false">相似走势</button>
       <button type="button" role="tab" class="tab-btn" data-stab="ann" aria-selected="false" id="stockAnnTab">公告 · 事件</button>
+      <button type="button" role="tab" class="tab-btn" data-stab="fin" aria-selected="false" id="stockFinTab">基本面</button>
     </div>
 
     <div class="stock-pane" data-stab-pane="data">
@@ -186,6 +187,29 @@
             <li>历史验证（docs/regime-validation.md）：只有「波动率 → 未来已实现波动」通过全部样本外检验；技术指标不预测涨跌，不是买卖信号。</li>
           </ul>
         </div>
+      </section>
+    </div>
+
+    <div class="stock-pane" data-stab-pane="fin" hidden>
+      <section class="deep-card fin-card" id="finCard" aria-labelledby="finTitle">
+        <div class="deep-head">
+          <h3 id="finTitle">公司基本面</h3>
+          <span id="finMeta">—</span>
+        </div>
+        <div id="finHead" class="fin-head"></div>
+        <div class="fin-subtabs" id="finTabs" role="tablist" aria-label="基本面分区">
+          <button type="button" role="tab" class="fin-tab on" data-fin="overview" aria-selected="true">公司概况</button>
+          <button type="button" role="tab" class="fin-tab" data-fin="profit" aria-selected="false">盈利 · 成长</button>
+          <button type="button" role="tab" class="fin-tab" data-fin="cash" aria-selected="false">现金流 · 健康</button>
+          <button type="button" role="tab" class="fin-tab" data-fin="peer" aria-selected="false">同行比较</button>
+          <button type="button" role="tab" class="fin-tab" data-fin="source" aria-selected="false">报告 · 出处</button>
+        </div>
+        <div class="fin-pane" data-fin-pane="overview" id="finOverview"><div class="warn">加载中…</div></div>
+        <div class="fin-pane" data-fin-pane="profit" id="finProfit" hidden></div>
+        <div class="fin-pane" data-fin-pane="cash" id="finCash" hidden></div>
+        <div class="fin-pane" data-fin-pane="peer" id="finPeer" hidden></div>
+        <div class="fin-pane" data-fin-pane="source" id="finSource" hidden></div>
+        <p class="fin-foot">数据：东方财富 F10 财务数据（合并报表口径，利润表 / 现金流量表为<b>年初至今累计</b>）＋ 巨潮公告（对定期报告公告）。金额单位：人民币元（另注明除外）。<b>报告期结束日 ≠ 披露日</b>：每张表都带「披露日」，按时间回看请以披露日为准。缺失显示「—」，不补 0。这里只摆事实与规则提示，<b>不预测股价、不给评级</b>。</p>
       </section>
     </div>
 

@@ -370,6 +370,7 @@ def api_stock():
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import announce as announce_mod  # noqa: E402
+import finance as finance_mod  # noqa: E402
 
 _ANN_FRESH_SEC = 12 * 3600   # 12 小时内不重复抓；?refresh=1 强制
 
@@ -510,6 +511,46 @@ def api_announce_digest():
         d = announce_mod.digest(codes, limit=limit, days=days)
     d["ok"] = True
     return jsonify(d)
+
+
+# =====================================================================
+# P6 · 公司基本面（财务三表 + 主要指标 + 同行比较） — 数据层 stock/finance.py
+# =====================================================================
+@app.get("/api/finance")
+def api_finance():
+    """一只 A 股的基本面：5 年年度 + 8 个季度（累计）+ 8 个单季 + 异常提示 + 主营构成 + 公告匹配。
+
+    GET /api/finance?code=sh600519[&refresh=1]
+    口径：合并报表；利润表/现金流量表为年初至今累计；单季度 = 本期累计 − 上期累计；金额单位 元；缺失 null 不补 0。
+    """
+    code = announce_mod.code_key(request.args.get("code"))
+    if not code:
+        return jsonify({"ok": False, "error": "缺少 code"}), 400
+    if not (code.startswith("sh") or code.startswith("sz")):
+        return jsonify({"ok": False, "error": "基本面目前只覆盖 A 股（沪深）", "code": code})
+    if request.args.get("refresh") == "1":
+        try:
+            finance_mod.refresh(code, force=True)
+        except Exception:  # noqa: BLE001
+            pass
+    try:
+        return jsonify(finance_mod.payload(code))
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": "财务数据读取失败：" + str(e)[:160]})
+
+
+@app.get("/api/finance/peer")
+def api_finance_peer():
+    """同行比较：同一申万一级行业内（抽样 ≤30 家）最新年报的 7 个指标分布 + 本股位置。"""
+    code = announce_mod.code_key(request.args.get("code"))
+    if not code:
+        return jsonify({"ok": False, "error": "缺少 code"}), 400
+    if not (code.startswith("sh") or code.startswith("sz")):
+        return jsonify({"ok": False, "error": "基本面目前只覆盖 A 股（沪深）"})
+    try:
+        return jsonify(finance_mod.peer_payload(code))
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": "同行比较失败：" + str(e)[:160]})
 
 
 if __name__ == "__main__":
