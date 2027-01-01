@@ -1107,3 +1107,155 @@ poll();
     location.reload();
   });
 })();
+
+
+/* ============================================================
+   P7 · 市场风格估值（申万大盘/中盘/小盘/新股 的 PE 历史）
+   数据：/api/style_pe ← today/style_pe.py（申万宏源研究 指数分析日报 字段 pe）
+   四条线同一个字段、同一天；纵轴对数刻度；缺失就是空缺（不补 0）
+   ============================================================ */
+const SP = { data: null, range: '5y', hidden: {}, err: '', hover: -1 };
+const SP_COLOR = { '801811': 'var(--accent)', '801812': 'var(--seal)', '801813': 'var(--gold)', '801863': 'var(--violet)' };
+const SP_RANGE_CN = { '1y': '近 1 年', '3y': '近 3 年', '5y': '近 5 年', 'all': '全部历史' };
+function spPad(n) { return n < 10 ? '0' + n : '' + n; }
+function spCut(last, days) {
+  const d = new Date(+last.slice(0, 4), +last.slice(5, 7) - 1, +last.slice(8, 10));
+  d.setDate(d.getDate() - days);
+  return d.getFullYear() + '-' + spPad(d.getMonth() + 1) + '-' + spPad(d.getDate());
+}
+function spSlice(dates) {
+  const days = { '1y': 365, '3y': 1095, '5y': 1826, 'all': 0 }[SP.range] || 0;
+  if (!days || !dates.length) return { a: 0, b: dates.length };
+  const cut = spCut(dates[dates.length - 1], days);
+  let a = 0; while (a < dates.length && dates[a] < cut) a++;
+  return { a: a, b: dates.length };
+}
+function spFmt(v) { return v == null ? '—' : (Math.round(v * 100) / 100).toFixed(2); }
+
+function loadStylePe() {
+  fetch('/api/style_pe', { cache: 'no-store' })
+    .then(r => r.json())
+    .then(j => { SP.data = j; renderStylePe(); })
+    .catch(() => { SP.err = '1'; const c = $('#stylePeCards'); if (c) c.innerHTML = '<div class="warn">风格估值接口暂时不可用</div>'; });
+}
+
+function renderStylePe() {
+  const j = SP.data;
+  const cards = $('#stylePeCards'), lg = $('#stylePeLegend'), ch = $('#stylePeChart');
+  if (!j || !j.ok) {
+    if (cards) cards.innerHTML = '<div class="warn">' + esc((j && j.error) || '风格估值数据暂缺') + '</div>';
+    if (lg) lg.innerHTML = ''; if (ch) ch.innerHTML = '';
+    return;
+  }
+  const dates = j.dates, S = j.series, meta = j.indices, st = (j.stats || {})[SP.range] || {};
+  const win = spSlice(dates), ds = dates.slice(win.a, win.b);
+  const rc = SP_RANGE_CN[SP.range] || '';
+  // ---- 图表上方的四张卡
+  cards.innerHTML = meta.map((m, i) => {
+    const s = st[m.code] || {};
+    const col = SP_COLOR[m.code];
+    return '<div class="sp-card' + (SP.hidden[m.code] ? ' off' : '') + '" data-code="' + esc(m.code) + '">'
+      + '<div class="sp-ct"><i class="sp-dot" style="background:' + col + '"></i><b>申万' + esc(m.name.replace(/^申万/, '')) + '</b><small>' + esc(m.code) + ' · ' + esc(m.short) + '</small></div>'
+      + '<div class="sp-cv">' + spFmt(s.latest) + '<small>倍</small><span class="sp-cl">当前 PE</span></div>'
+      + '<div class="sp-cr"><span>' + esc(rc) + '分位</span><b>' + (s.pctl == null ? '—' : s.pctl.toFixed(1) + '%') + '</b></div>'
+      + '<div class="sp-cr"><span>区间最高 / 最低</span><b>' + spFmt(s.high) + ' / ' + spFmt(s.low) + '</b></div>'
+      + '<div class="sp-cr"><span>数据日期</span><b>' + esc(s.date || '—') + '</b></div>'
+      + '</div>';
+  }).join('');
+  // ---- 图例（点一下隐藏/显示）
+  lg.innerHTML = meta.map(m => {
+    const on = !SP.hidden[m.code];
+    return '<button type="button" class="sp-lg' + (on ? '' : ' off') + '" data-spcode="' + esc(m.code) + '" aria-pressed="' + on + '" title="点一下' + (on ? '隐藏' : '显示') + '这条线">'
+      + '<i class="sp-dot" style="background:' + SP_COLOR[m.code] + '"></i>' + esc(m.short) + ' <small>' + esc(m.code) + '</small></button>';
+  }).join('');
+  // ---- 折线图（对数纵轴）
+  const vis = meta.filter(m => !SP.hidden[m.code]);
+  let vmin = Infinity, vmax = -Infinity;
+  vis.forEach(m => { const s = S[m.code]; for (let i = win.a; i < win.b; i++) { const v = s[i]; if (v != null && v > 0) { if (v < vmin) vmin = v; if (v > vmax) vmax = v; } } });
+  if (!isFinite(vmin)) { ch.innerHTML = '<div class="warn">这个时间范围内没有可画的数据。</div>'; return; }
+  const W = 1280, H = 440, PL = 56, PR = 18, PT = 14, PB = 30;
+  const lo = Math.log10(vmin * 0.94), hi = Math.log10(vmax * 1.06);
+  const n = ds.length;
+  const X = k => PL + (k + 0.5) / n * (W - PL - PR);
+  const Y = v => PT + (1 - (Math.log10(v) - lo) / (hi - lo)) * (H - PT - PB);
+  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="申万大盘、中盘、小盘、新股风格指数历史市盈率折线图（对数纵轴）">';
+  [3, 5, 8, 10, 15, 20, 30, 50, 75, 100, 150, 200, 300, 500, 800, 1200].forEach(tk => {
+    const ly = Math.log10(tk);
+    if (ly < lo || ly > hi) return;
+    const y = Y(tk).toFixed(1);
+    s += '<line x1="' + PL + '" x2="' + (W - PR) + '" y1="' + y + '" y2="' + y + '" stroke="rgba(var(--ink-rgb), .08)"/>'
+      + '<text x="' + (PL - 7) + '" y="' + (+y + 4) + '" text-anchor="end" font-size="10.5" fill="var(--muted)">' + tk + '</text>';
+  });
+  s += '<text x="' + (PL - 44) + '" y="' + (PT + 10) + '" font-size="10" fill="var(--faint)">PE(倍)·对数</text>';
+  const nx = Math.min(6, Math.max(2, n - 1));
+  for (let q = 0; q <= nx; q++) {
+    const k = Math.round((n - 1) * q / nx), d = ds[k], x = X(k).toFixed(1);
+    const lbl = SP.range === '1y' ? d.slice(2, 7) : d.slice(0, 7);
+    s += '<line x1="' + x + '" x2="' + x + '" y1="' + PT + '" y2="' + (H - PB) + '" stroke="rgba(var(--ink-rgb), .05)"/>'
+      + '<text x="' + x + '" y="' + (H - 9) + '" font-size="10" fill="var(--muted)" text-anchor="' + (q === 0 ? 'start' : q === nx ? 'end' : 'middle') + '">' + esc(lbl) + '</text>';
+  }
+  vis.forEach(m => {
+    const arr = S[m.code]; let d = '', on = false, lastK = -1;
+    for (let k = 0; k < n; k++) {
+      const v = arr[win.a + k];
+      if (v == null || !(v > 0)) { on = false; continue; }
+      d += (on ? ' L ' : 'M ') + X(k).toFixed(1) + ' ' + Y(v).toFixed(1); on = true; lastK = k;
+    }
+    if (d) s += '<path d="' + d + '" fill="none" stroke="' + SP_COLOR[m.code] + '" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" opacity=".92"/>';
+    if (lastK >= 0) s += '<circle cx="' + X(lastK).toFixed(1) + '" cy="' + Y(arr[win.a + lastK]).toFixed(1) + '" r="3" fill="' + SP_COLOR[m.code] + '"/>';
+  });
+  s += '<line id="spCross" x1="0" x2="0" y1="' + PT + '" y2="' + (H - PB) + '" stroke="var(--text)" stroke-dasharray="3 3" opacity="0"/>';
+  s += '<rect id="spHit" x="' + PL + '" y="' + PT + '" width="' + (W - PL - PR) + '" height="' + (H - PT - PB) + '" fill="transparent"/>';
+  s += '</svg>';
+  ch.innerHTML = s;
+  const svg = ch.querySelector('svg'), hit = ch.querySelector('#spHit'), cross = ch.querySelector('#spCross'), read = $('#stylePeRead');
+  const hint = '把鼠标放到图上：看那一天的四个 PE';
+  function show(k) {
+    SP.hover = k;
+    const d = ds[k];
+    if (cross) { cross.setAttribute('x1', X(k).toFixed(1)); cross.setAttribute('x2', X(k).toFixed(1)); cross.setAttribute('opacity', '.5'); }
+    if (read) read.innerHTML = '<b>' + esc(d) + '</b>' + meta.map(m => '<span class="' + (SP.hidden[m.code] ? 'off' : '') + '"><i class="sp-dot" style="background:' + SP_COLOR[m.code] + '"></i>' + esc(m.short) + ' <b>' + spFmt(S[m.code][win.a + k]) + '</b></span>').join('');
+  }
+  function hide() { if (cross) cross.setAttribute('opacity', '0'); if (read) read.textContent = hint; }
+  if (hit) {
+    hit.addEventListener('pointermove', ev => {
+      const r = svg.getBoundingClientRect();
+      const x = (ev.clientX - r.left) / r.width * W;
+      let k = Math.floor((x - PL) / (W - PL - PR) * n); k = Math.max(0, Math.min(n - 1, k));
+      show(k);
+    });
+    hit.addEventListener('pointerleave', hide);
+    hit.addEventListener('pointerdown', ev => {
+      const r = svg.getBoundingClientRect(); const x = (ev.clientX - r.left) / r.width * W;
+      let k = Math.floor((x - PL) / (W - PL - PR) * n); k = Math.max(0, Math.min(n - 1, k)); show(k);
+    });
+  }
+  if (read) read.textContent = hint;
+}
+
+(function bindStylePe() {
+  const rg = $('#stylePeRange');
+  if (!rg) return;
+  rg.addEventListener('click', e => {
+    const b = e.target.closest('button[data-v]'); if (!b) return;
+    SP.range = b.getAttribute('data-v');
+    Array.prototype.forEach.call(rg.children, x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    renderStylePe();
+  });
+  const lg = $('#stylePeLegend');
+  if (lg) lg.addEventListener('click', e => {
+    const b = e.target.closest('[data-spcode]'); if (!b) return;
+    const c = b.getAttribute('data-spcode');
+    SP.hidden[c] = !SP.hidden[c];
+    renderStylePe();
+  });
+  const cards = $('#stylePeCards');
+  if (cards) cards.addEventListener('click', e => {
+    const c = e.target.closest('.sp-card'); if (!c) return;
+    const code = c.getAttribute('data-code');
+    SP.hidden[code] = !SP.hidden[code];
+    renderStylePe();
+  });
+})();
+
+if (document.getElementById('stylePePanel')) loadStylePe();

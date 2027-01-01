@@ -207,6 +207,50 @@
       </div>
     </div>
 
+    <section class="panel stylepe-panel reveal" id="stylePePanel" aria-labelledby="stylePeTitle">
+      <div class="section-head">
+        <span class="section-num" aria-hidden="true">08</span>
+        <div class="head-copy"><p class="eyebrow">STYLE VALUATION · SW STYLE INDICES</p><h2 id="stylePeTitle">市场风格估值</h2></div>
+        <span class="hint" id="stylePeHint">申万风格指数 · 市盈率（PE）历史 · 数据：申万宏源研究 指数分析</span>
+      </div>
+      <div id="stylePeCards" class="sp-cards"><div class="warn">正在读取风格估值…</div></div>
+      <div class="sp-bar">
+        <div class="seg sp-seg" id="stylePeRange" role="group" aria-label="时间范围">
+          <button type="button" data-v="1y" aria-pressed="false">近 1 年</button>
+          <button type="button" data-v="3y" aria-pressed="false">近 3 年</button>
+          <button type="button" data-v="5y" class="on" aria-pressed="true">近 5 年</button>
+          <button type="button" data-v="all" aria-pressed="false">全部历史</button>
+        </div>
+        <div class="sp-legend" id="stylePeLegend" role="group" aria-label="图例：点一下隐藏 / 显示这条线"></div>
+        <span class="sp-read" id="stylePeRead">把鼠标放到图上：看那一天的四个 PE</span>
+      </div>
+      <div class="sp-chart" id="stylePeChart" role="img" aria-label="申万大盘、中盘、小盘、新股四个风格指数的历史市盈率（PE）折线图"></div>
+      <div class="sp-notes">
+        <div class="sp-note"><b>四条线是什么</b>
+          <ul>
+            <li><i class="sp-dot d1"></i><b>大盘</b>（申万大盘指数 801811）：观察大市值股票的估值变化。</li>
+            <li><i class="sp-dot d2"></i><b>中盘</b>（申万中盘指数 801812）：观察中等市值股票的估值变化。</li>
+            <li><i class="sp-dot d3"></i><b>小盘</b>（申万小盘指数 801813）：观察小市值股票的估值变化。</li>
+            <li><i class="sp-dot d4"></i><b>新股</b>（申万新股指数 801863）：观察新上市股票群体的估值变化。</li>
+          </ul>
+        </div>
+        <div class="sp-note"><b>PE 是什么口径</b>
+          <p>PE（市盈率）= 总市值 ÷ 归母净利润。<b>本页四条线都取申万宏源研究「指数分析」日报里的同一个字段「市盈率(倍)」</b>（整体法：成份股总市值 ÷ 成份股归母净利润合计，滚动口径）；四条线同一天、同一来源、同一算法。
+             纵轴是<b>对数刻度</b>：新股指数 PE 可以到几百倍，线性刻度会把另外三条线压成一条。</p>
+        </div>
+        <div class="sp-note"><b>历史分位</b>
+          <p>分位 = <b>所选时间窗口内，PE 低于当前值的交易日占比（%）</b>。比如「近 5 年 45% 分位」= 过去 5 年里 45% 的交易日 PE 比现在低。每条线只和<b>它自己</b>的历史比。</p>
+        </div>
+        <div class="sp-note"><b>为什么不能只看 PE 绝对值</b>
+          <p>四种风格的盈利结构不同（银行、周期、成长、新股的利润波动和资产轻重都不一样），绝对 PE 高低不能直接比谁更便宜 —— <b>先看各自处在自己历史的什么位置</b>。</p>
+        </div>
+        <div class="sp-note"><b>亏损和盈利波动</b>
+          <p>公司亏损时 PE 为负、没有意义（本图把 PE ≤ 0 当作缺失，不补 0）；盈利骤降时 PE 会被动抬高（新股指数 PE 数百倍往往就是这种）。所以 PE 的极端值要结合盈利去看。</p>
+        </div>
+        <p class="sp-disc"><b>提示：</b>历史估值位置不代表未来涨跌，也不是买卖信号。数据来自申万宏源研究指数分析日报，本地缓存；缺失显示为空缺、不补数。</p>
+      </div>
+    </section>
+
     <section class="panel method-panel reveal">
       <details class="method">
         <summary><span class="eyebrow">METHOD</span><b>这一页的数字怎么来的（口径 / 坑）</b></summary>

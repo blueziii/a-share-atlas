@@ -35,6 +35,7 @@ from werkzeug.serving import run_simple
 
 import etf_flow
 import insight
+import style_pe
 import market
 import quality
 import regime
@@ -407,6 +408,22 @@ def load_share_payload() -> dict:
     _SHARE["payload"] = out
     _SHARE["sig"] = sig if _share_files_sig() == sig else None
     return out
+
+
+@app.get("/api/style_pe")
+def api_style_pe():
+    """市场风格估值（P7）：申万大盘/中盘/小盘/新股 四条的 PE 历史（2000-01-04 起）+ 各窗口分位统计。
+
+    数据源：申万宏源研究 指数分析日报（字段 pe）；本地缓存 today/data/style_pe.json；8h 内不重复抓，?refresh=1 强制。
+    """
+    try:
+        style_pe.refresh(force=(request.args.get("refresh") == "1"))
+    except Exception:  # noqa: BLE001
+        pass
+    p = style_pe.payload()
+    r = make_response(jsonify(p))
+    r.headers["Cache-Control"] = "no-store"
+    return r
 
 
 @app.get("/api/share_history")

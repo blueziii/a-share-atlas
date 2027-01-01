@@ -1933,3 +1933,57 @@ button.wtag:hover { color: var(--text); border-color: var(--line-strong); }
   .wann-item { grid-template-columns: 46px minmax(0, 1fr); gap: 0 8px; }
   .wann-head h2 { font-size: 21px; }
 }
+
+/* ============================================================
+   P7 · 市场风格估值（申万风格指数 PE 历史四线图）
+   ============================================================ */
+.stylepe-panel { scroll-margin-top: 10px; }
+.sp-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 2px 0 12px; }
+.sp-card { min-width: 0; padding: 10px 12px 9px; border: 1px solid var(--line); border-top: 3px solid var(--line-strong); cursor: pointer; transition: opacity .15s, border-color .15s; }
+.sp-card:hover { border-color: var(--line-strong); }
+.sp-card.off { opacity: .38; }
+.sp-ct { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; font-size: 12px; }
+.sp-ct b { font-weight: 600; }
+.sp-ct small { color: var(--faint); font-family: var(--font-label); font-size: 10px; }
+.sp-dot { display: inline-block; width: 9px; height: 9px; margin-right: 4px; border-radius: 50%; vertical-align: baseline; }
+.sp-cv { margin: 5px 0 4px; font-family: var(--font-num); font-size: 30px; font-weight: 400; line-height: 1.1; white-space: nowrap; }
+.sp-cv small { margin-left: 3px; font-family: var(--font-label); font-size: 11px; color: var(--muted); }
+.sp-cl { margin-left: 8px; color: var(--faint); font-family: var(--font-label); font-size: 10px; letter-spacing: .04em; }
+.sp-cr { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; border-top: 1px dotted var(--line); color: var(--muted); font-size: 11px; }
+.sp-cr b { color: var(--text-soft); font-family: var(--font-label); font-weight: 500; white-space: nowrap; }
+.sp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 6px; }
+.sp-legend { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.sp-lg { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border: 1px solid var(--line-strong); background: transparent; color: var(--text-soft); font: inherit; font-size: 11.5px; line-height: 1.2; cursor: pointer; white-space: nowrap; }
+.sp-lg small { color: var(--faint); font-family: var(--font-label); font-size: 9.5px; }
+.sp-lg.off { opacity: .4; text-decoration: line-through; border-style: dashed; }
+.sp-read { margin-left: auto; color: var(--muted); font-family: var(--font-label); font-size: 10.5px; letter-spacing: .02em; min-height: 18px; text-align: right; }
+.sp-read b { color: var(--text); font-weight: 500; }
+.sp-read span { margin-left: 8px; white-space: nowrap; }
+.sp-read span.off { opacity: .35; }
+.sp-read span b { font-family: var(--font-num); font-size: 12px; }
+.sp-chart { margin-top: 2px; border-top: 1px solid var(--line-strong); }
+.sp-chart svg { display: block; width: 100%; height: auto; }
+.sp-notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 26px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.sp-note { min-width: 0; }
+.sp-note > b { display: block; margin-bottom: 2px; font-size: 12px; font-weight: 600; color: var(--text); }
+.sp-note p { margin: 0; color: var(--muted); font-size: 11.5px; line-height: 1.75; }
+.sp-note p b { color: var(--text-soft); font-weight: 500; }
+.sp-note ul { margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: 11.5px; line-height: 1.8; }
+.sp-note li b { color: var(--text-soft); font-weight: 600; }
+.sp-note .sp-dot.d1 { background: var(--accent); }
+.sp-note .sp-dot.d2 { background: var(--seal); }
+.sp-note .sp-dot.d3 { background: var(--gold); }
+.sp-note .sp-dot.d4 { background: var(--violet); }
+.sp-disc { grid-column: 1 / -1; margin: 4px 0 0; color: var(--faint); font-size: 10.5px; line-height: 1.7; }
+.sp-disc b { color: var(--muted); font-weight: 500; }
+@media (max-width: 1060px) {
+  .sp-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .sp-notes { grid-template-columns: 1fr; }
+  .sp-read { flex: 1 1 100%; margin-left: 0; text-align: left; }
+  .sp-cv { font-size: 24px; }
+  .sp-chart { overflow-x: auto; }
+  .sp-chart svg { min-width: 620px; }
+  .sp-legend { font-size: 11px; }
+}

@@ -56,7 +56,7 @@ python scripts/build_track.py --market us     # 可选：美股误差追踪
 自检：
 
 ```bash
-python tests/run_tests.py          # 137 项回归测试（不联网，含 HTTP 接口冒烟）
+python tests/run_tests.py          # 145 项回归测试（不联网，含 HTTP 接口冒烟）
 python scripts/experiment_match_weights.py  # 匹配质量权重对照（周线 24 窗口；只比像不像）
 python scripts/validate.py         # 样本外体检（紫线 vs 平线 / 区间实际覆盖）
 python scripts/experiment_vol.py   # 波动可预测性实验（EWMA σ vs 之后实际 |涨跌|）
@@ -156,6 +156,15 @@ python scripts/fetch_one.py 300979    # 只核对这一只的最新日线（有�
 - **规则提示**（阈值固定，不是结论）：同比异常、归母−扣非差大、毛利率 ±5pct、经营现金流为负、净现比 <0.5/>3、资产负债率 ≥70%、商誉/权益 ≥20%、应收快于营收 20pct。
 - **接口**：`GET /stock/api/finance?code=`、`GET /stock/api/finance/peer?code=`。
 - 测试 126 → **137**（新增 `tests/test_p6_finance.py` 11 项，不联网）。详见 [`docs/p6-fundamental.md`](docs/p6-fundamental.md)。
+
+## P7 市场风格估值（2027-01-01）
+
+A股·今日 第 08 个板块 **「市场风格估值」**：一张四线图看 **申万大盘 801811 / 中盘 801812 / 小盘 801813 / 新股 801863** 的历史市盈率（PE）。
+
+- **数据源**：申万宏源研究「指数分析 · 日报表」接口（`index_analysis_report`，index_type=风格指数，字段 **`pe`**，免 key）→ 本地 `today/data/style_pe.json`（2000-01-04 → 今；增量 8h / 修订窗口 10 天；PE ≤ 0 当缺失）。
+- **四线同口径**（同一个 `pe` 字段、同一天、同一来源）；**对数纵轴**（新股 PE 可到几百倍）；范围 近1年 / 近3年 / 近5年（默认）/ 全部；
+  图例可隐藏/显示单线；悬停显示日期 + 四个 PE；上方 4 张卡：当前 PE · 窗口历史分位（= 窗口内低于当前值的交易日占比，各自算）· 区间最高最低 · 数据日期；下方 6 段说明（含「不代表未来涨跌、不是买卖信号」）。
+- **接口**：`GET /api/style_pe`（`?refresh=1`）；代码 `today/style_pe.py`；测试 `tests/test_p7_style_pe.py` 8 项 → 全量 **145**。详见 [`docs/p7-style-valuation.md`](docs/p7-style-valuation.md)。
 
 ## 功能一：A股·今日（`/home`）
 
@@ -325,7 +334,7 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
     path.py           紫线（medoid）+ 80% 区间（z 标定）
     mtf.py / replay.py / industry.py / update.py
   scripts/            抓数 / 建面板 / 标定 / 误差追踪 / 验证实验
-  tests/              run_tests.py + 137 项测试
+  tests/              run_tests.py + 145 项测试
   docs/method.md      方法说明
   docs/validation.md  验证报告（自动生成）
   docs/regime-validation.md  市场状态四维的历史有效性验证（P1，含明细 CSV）
@@ -336,6 +345,7 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
   docs/p4-watchlist.md  P4 我的关注：数据模型 / 页面 / 接口 / 实测
   docs/p5-announce.md  P5 个股公告：数据源可行性 / 分类 / 摘要规则 / 实测
   docs/p6-fundamental.md  P6 公司基本面：数据源 / 口径 / 五模块 / 同行比较 / 限制
+  docs/p7-style-valuation.md  P7 市场风格估值：数据源 / 口径 / 分位 / 限制
   docs/vol-regime-stats.json  产品卡片引用的统计表（validate_vol_regime.py 生成）
   docs/upgrade-v1.md  V1.0 产品升级实施记录（新旧结构对比 / 改动 / 测试）
   glossary.py        统一指标解释（33 个指标 × 七件套；guide.js 渲染）
@@ -350,6 +360,7 @@ build_share_history.py  回补近 5 年份额历史；每次抓取后自动增�
 |---|---|
 | `GET /api/today` | 今日全部数据（indexes / breadth / sectors / national / data_quality / regime，带 stale / building）；data_quality 给每个模块的状态、数据日、抓取时间、缺页/缺失/核心池覆盖；regime 为 P1 市场状态 |
 | `GET /api/share_history` | 近 5 年核心池 ETF 份额 × 上证指数（日 / 周 / 月） |
+| `GET /api/style_pe[?refresh=1]` | 市场风格估值（P7）：申万大盘/中盘/小盘/新股 的 PE 历史（dates + series + 各窗口 stats），缓存 `today/data/style_pe.json` |
 | `GET /api/sector_stocks?name=计算机&n=6` | 行业排行展开用：某申万一级行业「今日快照」涨幅前 n 只（读 `stocks_cache.json` + `industry.json`；北交所不在看股面板里，跳过） |
 | `POST /api/refresh` | 后台重抓今日数据 |
 | `GET /api/health` | 首页数据与构建状态 |
