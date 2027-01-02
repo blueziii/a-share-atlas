@@ -1,0 +1,58 @@
+{% extends "layout.html" %}
+{% block title %}组件陈列室 · v4 前端地基{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="eyebrow">Step 2A / 2B · Component Kit</div>
+  <h1>一套设计系统，<em>一套图表组件</em></h1>
+  <p class="lede">这一页不是市场首页。它是 <b>v4 前端地基的验收台</b>：6 种图型全部走同一个 <code>AtlasChart.mount(host, spec)</code> 声明式入口，页面只写配置、不写坐标轴；时间切换 / 悬停 / 缩放 / 图例 / 缺失值由组件统一提供。</p>
+  <div class="head-meta">
+    <span>设计系统 <b>web/assets/atlas.css</b></span>
+    <span>组件 <b>web/assets/atlas-charts.js</b></span>
+    <span>壳 <b>web/templates/layout.html</b></span>
+    <span>旧 CSS 引用 <b>0</b></span>
+  </div>
+</header>
+
+<div class="ui-kpis" id="kitKpis"></div>
+
+<section class="sec">
+  <div class="sec-head">
+    <span class="sec-no">01</span>
+    <div class="sec-title"><h2>交互验收台</h2><p>下面每张图都能直接操作；操作结果会写进 <code>data-*</code> 属性供浏览器断言</p></div>
+    <div class="sec-actions"><span class="ui-badge ok" id="kitStatus">组件已就绪</span></div>
+  </div>
+  <div class="ui-card" style="margin-bottom:16px">
+    <h3>怎么手动验这五件事</h3>
+    <p>
+      ① <b>时间切换</b>：点图上方「近3月 / 近6月 / 近1年 / 近3年 / 全部」→ <code>data-range</code> 与 <code>data-visible</code> 变化。<br>
+      ② <b>悬停</b>：鼠标移到图上 → 十字线 + tooltip 读数（缺失处显示「—」）。<br>
+      ③ <b>缩放</b>：在图上按住拖出一段 → 只改可视窗口；滚轮继续缩放；双击或点「复位」还原。<br>
+      ④ <b>图例</b>：点彩色 chip 关掉一条线 → 该系列消失且 <b>y 轴刻度重算</b>（至少保留一条）。<br>
+      ⑤ <b>缺失值</b>：主折线含人为缺口（断段不补零），「全空序列」显示空态，「短历史」档位显示「历史不足」。
+    </p>
+  </div>
+
+  <div class="ui-grid" style="grid-template-columns:1fr">
+    <div id="c-line"></div>
+  </div>
+  <div class="ui-grid" style="margin-top:14px">
+    <div id="c-bars"></div>
+    <div id="c-spark"></div>
+    <div id="c-treemap"></div>
+    <div id="c-bump"></div>
+    <div id="c-kline"></div>
+    <div id="c-missing"></div>
+    <div id="c-short"></div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="sec-head">
+    <span class="sec-no">02</span>
+    <div class="sec-title"><h2>复用矩阵</h2><p>后续三页要用的图型，本轮全部由同一套组件覆盖（不是各自写一套坐标轴）</p></div>
+  </div>
+  <div class="ui-card" id="reuseMatrix"></div>
+  <p class="note">「组件覆盖」一列指的是 <code>AtlasChart.mount</code> 的 <code>type</code>。页面脚本只负责把 API 数据整理成 <code>spec</code>，缩放 / 图例 / 范围 / tooltip / 缺失 / 主题重绘全部由组件层处理。</p>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ asset('page-kit.js') }}"></script>{% endblock %}

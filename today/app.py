@@ -599,10 +599,20 @@ def _mount_stock():
     return mod.app
 
 
+def _mount_web():
+    """P5 Step 2A/2B：把 v4 新前端挂到 /v4（旁路验证，不动任何旧路由 / API / 口径）。"""
+    web_dir = ROOT.parent / "web"
+    spec = importlib.util.spec_from_file_location("atlas_web_app", str(web_dir / "app.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.app
+
+
 def make_wsgi():
     mounts = {}
     for prefix, fn, label in (("/compare", _mount_compare, "形态对比"),
-                              ("/stock", _mount_stock, "看股")):
+                              ("/stock", _mount_stock, "看股"),
+                              ("/v4", _mount_web, "新前端 v4")):
         try:
             ss = fn()
         except Exception as e:  # noqa: BLE001

@@ -1,0 +1,381 @@
+{
+  "base": "http://127.0.0.1:8600/v4",
+  "checks": 62,
+  "passed": 62,
+  "failed": 0,
+  "seconds": 18.7,
+  "results": [
+    {
+      "group": "1 架构独立",
+      "name": "新壳标记 data-shell=atlas-v4",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "1 架构独立",
+      "name": "html[data-atlas=v4]",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "1 架构独立",
+      "name": "页面不加载任何旧 CSS/JS",
+      "status": "PASS",
+      "detail": "resources=['/v4/a/atlas.css', '/v4/a/atlas-charts.js', '/v4/a/ui.js', '/v4/a/app.js', '/v4/a/page-kit.js'] old=[]"
+    },
+    {
+      "group": "1 架构独立",
+      "name": "唯一样式表是 /v4/a/atlas.css",
+      "status": "PASS",
+      "detail": "['/v4/a/atlas.css', '/v4/a/atlas-charts.js', '/v4/a/ui.js', '/v4/a/app.js', '/v4/a/page-kit.js']"
+    },
+    {
+      "group": "1 架构独立",
+      "name": "网络请求里没有旧 /static/ 资源",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "1 架构独立",
+      "name": "设计 token --accent 有值",
+      "status": "PASS",
+      "detail": "#1b4dff"
+    },
+    {
+      "group": "1 架构独立",
+      "name": "atlas.css 自带 :root 与 [data-theme=dark]",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "1 架构独立",
+      "name": "atlas.css 自带组件层（.ui-grid / .atlas-chart / .seg / .lg）",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "1 架构独立",
+      "name": "ui.js 提供 seg/tabs/table/kpis/toast",
+      "status": "PASS",
+      "detail": "['$', '$$', 'el', 'esc', 'seg', 'tabs', 'table', 'kpis', 'toast', 'initGloss', 'GLOSS']"
+    },
+    {
+      "group": "1 架构独立",
+      "name": "atlas-charts.js 冻结 6 图型 + mount/refreshAll/registry",
+      "status": "PASS",
+      "detail": "['line', 'bars', 'spark', 'treemap', 'bump', 'kline', 'mount', 'create', 'registry', 'version', 'colors', 'palette', 'showTip', 'hideTip', 'refreshAll', 'fmt']"
+    },
+    {
+      "group": "1 架构独立",
+      "name": "旧页面 DOM id 未出现",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "1 架构独立",
+      "name": "新壳有 rail/topline/tabbar/toast 容器",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "1 架构独立",
+      "name": "page-kit.js 不写坐标轴 / SVG 元素",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "1 架构独立",
+      "name": "page-lab.js 不写坐标轴 / SVG 元素",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "1 架构独立",
+      "name": "切深色主题后不 reload",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "1 架构独立",
+      "name": "data-theme=dark 生效",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "1 架构独立",
+      "name": "refreshAll 后实例保留且 SVG 真的重建",
+      "status": "PASS",
+      "detail": "registry=8 svg=6 redrawn=True"
+    },
+    {
+      "group": "通用",
+      "name": "kit 1440 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "通用",
+      "name": "kit 1440 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "group": "通用",
+      "name": "kit 390 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "通用",
+      "name": "kit 390 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "group": "1 架构独立",
+      "name": "旧 /home 仍可访问（旁路挂载未破坏旧页）",
+      "status": "PASS",
+      "detail": "status=200"
+    },
+    {
+      "group": "2 图表可用",
+      "name": "时间切换：data-range=3m",
+      "status": "PASS",
+      "detail": "3m"
+    },
+    {
+      "group": "2 图表可用",
+      "name": "时间切换：可视窗口重算",
+      "status": "PASS",
+      "detail": "950-1200 -> 1140-1200, points=60"
+    },
+    {
+      "group": "2 图表可用",
+      "name": "时间切换：SVG 曲线实际重绘",
+      "status": "PASS",
+      "detail": "points=1200"
+    },
+    {
+      "group": "2 图表可用",
+      "name": "悬停：tooltip 出现且给读数",
+      "status": "PASS",
+      "detail": "on=True text=2025-02-28序列 A（含缺口）169.09 点序列 B116.78 点序列 C114.32 点"
+    },
+    {
+      "group": "2 图表可用",
+      "name": "悬停：十字线可见",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "2 图表可用",
+      "name": "缩放：拖拽框选生效",
+      "status": "PASS",
+      "detail": "zoom=1004-1117 visible=1004-1117"
+    },
+    {
+      "group": "2 图表可用",
+      "name": "缩放：滚轮继续缩放",
+      "status": "PASS",
+      "detail": "1004-1117 -> 1015-1105"
+    },
+    {
+      "group": "2 图表可用",
+      "name": "缩放：双击复位",
+      "status": "PASS",
+      "detail": "none"
+    },
+    {
+      "group": "2 图表可用",
+      "name": "缩放：复位按钮还原",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "2 图表可用",
+      "name": "图例：关闭后 data-hidden 记录",
+      "status": "PASS",
+      "detail": "序列 B"
+    },
+    {
+      "group": "2 图表可用",
+      "name": "图例：可见系列数 3 → 2",
+      "status": "PASS",
+      "detail": "2"
+    },
+    {
+      "group": "2 图表可用",
+      "name": "图例：SVG 少画一条线",
+      "status": "PASS",
+      "detail": "3 -> 2"
+    },
+    {
+      "group": "2 图表可用",
+      "name": "图例：至少保留一条（连点 3 次仍剩 1 条）",
+      "status": "PASS",
+      "detail": "1"
+    },
+    {
+      "group": "2 图表可用",
+      "name": "缺失：主折线图脚写明缺失点数",
+      "status": "PASS",
+      "detail": "missing=1"
+    },
+    {
+      "group": "2 图表可用",
+      "name": "缺失：path 断段（多个 M，不连线）",
+      "status": "PASS",
+      "detail": "M 次数=4"
+    },
+    {
+      "group": "2 图表可用",
+      "name": "缺失：图脚写「未补零 / 未连线」",
+      "status": "PASS",
+      "detail": "◈ 来源 合成数据（组件陈列室，可复现） · 数据日期 2025-08-08 · 口径 同一序列同一口径 · 单位 点 · 缺失 20 点（未补零 / 未连线）"
+    },
+    {
+      "group": "2 图表可用",
+      "name": "缺失：全空序列显示空态而非空坐标系",
+      "status": "PASS",
+      "detail": "暂无数据：该序列 120 点全部缺失（不补零、不连线）"
+    },
+    {
+      "group": "2 图表可用",
+      "name": "缺失：全空序列 data-missing=120",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "2 图表可用",
+      "name": "缺失：短历史档位标「历史不足」并禁用",
+      "status": "PASS",
+      "detail": "na=2"
+    },
+    {
+      "group": "2 图表可用",
+      "name": "性能：一次范围切换重绘 < 100ms",
+      "status": "PASS",
+      "detail": "0.9ms"
+    },
+    {
+      "group": "2 图表可用",
+      "name": "主题切换后交互仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "通用",
+      "name": "交互全过程 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "通用",
+      "name": "交互全过程 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "group": "3 扩展性",
+      "name": "陈列室覆盖全部 6 种图型",
+      "status": "PASS",
+      "detail": "['bars', 'bump', 'kline', 'line', 'spark', 'treemap']"
+    },
+    {
+      "group": "3 扩展性",
+      "name": "复用矩阵表列出后续三页",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "3 扩展性",
+      "name": "lab 页加载的是同一份 atlas-charts.js",
+      "status": "PASS",
+      "detail": "/v4/a/atlas-charts.js / /v4/a/atlas-charts.js"
+    },
+    {
+      "group": "3 扩展性",
+      "name": "两页都用 mount 注册实例（8 / 7）",
+      "status": "PASS",
+      "detail": "kit=8 lab=7"
+    },
+    {
+      "group": "3 扩展性",
+      "name": "真实数据页覆盖 line/bars/treemap",
+      "status": "PASS",
+      "detail": "['bars', 'line', 'treemap']"
+    },
+    {
+      "group": "3 扩展性",
+      "name": "5 个 Step 1 API 全部 ok",
+      "status": "PASS",
+      "detail": "/api/market_history · ok · 2026-12-31 | /api/index_history · ok · 2026-12-31 | /api/index_valuation · ok · 2026-12-31 | /api/industry_history · ok · 2026-12-31 | /api/style_pe · ok"
+    },
+    {
+      "group": "3 扩展性",
+      "name": "指数归一化图的组件实例已注册",
+      "status": "PASS",
+      "detail": "{\"chartType\":\"line\",\"chartId\":\"c2\",\"range\":\"1y\",\"zoom\":\"none\",\"visible\":\"1250-1500\",\"hidden\":\"\",\"missing\":\"0\",\"points\":\""
+    },
+    {
+      "group": "3 扩展性",
+      "name": "归一化由 spec.normalize 提供",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "3 扩展性",
+      "name": "估值切指数：标题变化",
+      "status": "PASS",
+      "detail": "上证50 · PE 历史（月度） -> 科创50 · PE 历史（月度）"
+    },
+    {
+      "group": "3 扩展性",
+      "name": "估值切指数：实例数不变（setData 复用）",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "3 扩展性",
+      "name": "估值切指数：range 控件重建且可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "3 扩展性",
+      "name": "科创50 的 10 年档禁用并写明历史不足",
+      "status": "PASS",
+      "detail": "{'disabled': True, 'title': '历史不足：可用 78 点，该窗口需要 120 点'}"
+    },
+    {
+      "group": "3 扩展性",
+      "name": "估值切换后时间切换仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "通用",
+      "name": "lab 1440 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "通用",
+      "name": "lab 1440 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "group": "通用",
+      "name": "lab 390 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "通用",
+      "name": "lab 390 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=390 innerWidth=390"
+    }
+  ]
+}

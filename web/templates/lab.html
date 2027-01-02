@@ -1,0 +1,47 @@
+{% extends "layout.html" %}
+{% block title %}真实数据复用 · v4 前端地基{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="eyebrow">Step 2A / 2B · Real-data Lab</div>
+  <h1>同一套组件，<em>接真实数据</em></h1>
+  <p class="lede">这一页调用 <b>Step 1 已交付的 5 个新 API</b>，用与上一页<b>完全相同</b>的 <code>AtlasChart.mount(host, spec)</code> 渲染。目的不是做市场首页，而是验证后续市场首页 / 估值页 / 个股页能直接复用这套组件。</p>
+  <div class="head-meta">
+    <span>数据源 <b>Step 1 新数据层</b></span>
+    <span>页面脚本 <b>只整理 spec</b></span>
+    <span>组件 <b>atlas-charts.js（同一份）</b></span>
+  </div>
+</header>
+
+<div class="ui-card" style="margin-top:18px">
+  <h3>API 状态</h3>
+  <div class="ui-row" id="labStatus" style="margin-top:8px"><span class="ui-badge">加载中…</span></div>
+</div>
+
+<section class="sec">
+  <div class="sec-head">
+    <span class="sec-no">01</span>
+    <div class="sec-title"><h2>市场首页会用到的图</h2><p>数据来自 /api/market_history、/api/index_history、/api/industry_history、/api/style_pe</p></div>
+  </div>
+  <div class="ui-grid" style="grid-template-columns:1fr">
+    <div id="lab-temp"></div>
+    <div id="lab-index"></div>
+  </div>
+  <div class="ui-grid" style="margin-top:14px">
+    <div id="lab-vol"></div>
+    <div id="lab-heat"></div>
+    <div id="lab-limit"></div>
+    <div id="lab-style"></div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="sec-head">
+    <span class="sec-no">02</span>
+    <div class="sec-title"><h2>估值页会用到的图</h2><p>数据来自 /api/index_valuation（月频）；点指数切换走 inst.setData()，不重建组件</p></div>
+    <div class="sec-actions"><div class="seg" id="valPick" role="group" aria-label="选择指数"></div></div>
+  </div>
+  <div class="ui-grid" style="grid-template-columns:1fr"><div id="lab-val"></div></div>
+  <p class="note">月度 PE 与分位带；「历史不足」由组件按可用点数判断，不给假分位。切换指数只换 <code>spec</code>，组件实例与交互状态保留。</p>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ asset('page-lab.js') }}"></script>{% endblock %}
