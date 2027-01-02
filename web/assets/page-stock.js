@@ -247,7 +247,11 @@
   /* ---------------- 05 行业位置 ---------------- */
   function industry(S0) {
     var items = (S0.industry || {}).items || [], ind = S0.industry || {};
-    if (!items.length) { fail('#indGrid', '暂无同行业样本'); return; }
+    // 行业不可用 / 样本不足时照实降级为空态，不渲染 undefined
+    if (!ind.available || !items.length || !items[0] || !finite(items[0].n)) {
+      fail('#indGrid', '暂无同行业样本'); $('#indSub').textContent = '申万一级「' + (ind.sw1 || '—') + '」· 样本不足，照实不排名';
+      return;
+    }
     $('#indSub').textContent = '申万一级「' + (ind.sw1 || '—') + '」' + (items[0].n || '—') + ' 只样本 · 近 20 / 60 日涨跌排名';
     $('#indGrid').innerHTML = '<div class="divbar">' + items.map(function (x) {
       var max = Math.max(20, Math.abs(x.ret_pct || 0), Math.abs(x.ind_avg_pct || 0));

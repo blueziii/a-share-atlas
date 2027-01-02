@@ -23,7 +23,11 @@
   }
   function initTheme() {
     var t = 'light';
-    try { t = localStorage.getItem('atlas3-theme') || 'light'; } catch (e) {}
+    // 旧键 atlas-theme 幂等迁移到 atlas3-theme（不删旧键）
+    try {
+      t = localStorage.getItem('atlas3-theme') || localStorage.getItem('atlas-theme') || 'light';
+      if (!localStorage.getItem('atlas3-theme') && localStorage.getItem('atlas-theme')) localStorage.setItem('atlas3-theme', t);
+    } catch (e) {}
     applyTheme(t, false);
     var btn = $('#themeBtn');
     if (btn) btn.addEventListener('click', function () {
@@ -34,8 +38,10 @@
   /* ---- 导航当前项 ---- */
   function initNav() {
     var page = document.body.dataset.page || '';
-    $$('.nav a').forEach(function (a) {
-      if (a.dataset.nav === page) { a.classList.add('on'); a.setAttribute('aria-current', 'page'); }
+    // 研究子页（估值/行业/资金/形态/阶段）共用侧栏「研究」入口
+    var navKey = ['valuation', 'industry', 'flow', 'patterns', 'regimes'].indexOf(page) >= 0 ? 'research' : page;
+    $$('.nav a, .tabbar a').forEach(function (a) {
+      if (a.dataset.nav === navKey) { a.classList.add('on'); a.setAttribute('aria-current', 'page'); }
     });
     $$('[data-soon]').forEach(function (a) {
       a.addEventListener('click', function (ev) {

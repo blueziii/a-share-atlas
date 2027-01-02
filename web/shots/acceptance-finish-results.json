@@ -1,0 +1,478 @@
+{
+  "base": "http://127.0.0.1:8600",
+  "stage": "p5-finish",
+  "checks": 78,
+  "passed": 78,
+  "failed": 0,
+  "seconds": 52.0,
+  "results": [
+    {
+      "group": "A 路由301",
+      "name": "/watch/ 200",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由301",
+      "name": "/data/ 200",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由301",
+      "name": "/research/regimes 200",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由301",
+      "name": "/research/patterns 200",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由301",
+      "name": "/research/valuation 200",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由301",
+      "name": "/research/industry 200",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由301",
+      "name": "/research/flow 200",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由301",
+      "name": "/stock/ 200",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由301",
+      "name": "/ 200",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由301",
+      "name": "/compare/ 301 → /research/patterns",
+      "status": "PASS",
+      "detail": "301 /research/patterns"
+    },
+    {
+      "group": "A 路由301",
+      "name": "/compare 301 → /research/patterns",
+      "status": "PASS",
+      "detail": "301 /research/patterns"
+    },
+    {
+      "group": "A 路由301",
+      "name": "/compare/about 301 → /data",
+      "status": "PASS",
+      "detail": "301 /data"
+    },
+    {
+      "group": "A 路由301",
+      "name": "/szzs 301 → /research/patterns",
+      "status": "PASS",
+      "detail": "301 /research/patterns"
+    },
+    {
+      "group": "A 路由301",
+      "name": "/szzs/abc 301 → /research/patterns",
+      "status": "PASS",
+      "detail": "301 /research/patterns"
+    },
+    {
+      "group": "A 路由301",
+      "name": "/home 301 → /",
+      "status": "PASS",
+      "detail": "301 /"
+    },
+    {
+      "group": "A 路由301",
+      "name": "旧 /compare/api/stocks?period=w 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由301",
+      "name": "旧 /compare/api/overview?period=w&code=sh600519 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由301",
+      "name": "旧 /compare/api/analog?period=w&code=sh600519&i0=200&i1=219&H=20 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由301",
+      "name": "旧 /compare/api/replay?period=w&code=sh600519&i1=219&back=10&H=20&L=20 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由301",
+      "name": "旧 /compare/api/update/status 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由301",
+      "name": "旧 /stock/api/quotes?codes=sh600519 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由301",
+      "name": "旧 /stock/api/announce/digest?codes=sh600519&limit=5&days=180 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由301",
+      "name": "旧 /api/today 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由301",
+      "name": "侧栏自选/数据为真实链接",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由301",
+      "name": "glossary 全量注入 shell（33 词条）",
+      "status": "PASS",
+      "detail": "33"
+    },
+    {
+      "group": "A 路由301",
+      "name": "首页 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "A 路由301",
+      "name": "首页 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "group": "B 自选",
+      "name": "旧扁平自选迁移到 atlas3_watch",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 自选",
+      "name": "旧观察记录迁移到 atlas3_records",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 自选",
+      "name": "旧键保留不删",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 自选",
+      "name": "迁移说明可见",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 自选",
+      "name": "默认 3 分组",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 自选",
+      "name": "迁移后列表有行情行",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 自选",
+      "name": "记录时间线显示旧记录",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 自选",
+      "name": "搜索加自选生效",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 自选",
+      "name": "新建分组生效",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 自选",
+      "name": "写记录保存含标签",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 自选",
+      "name": "公告 digest 渲染",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 自选",
+      "name": "标记已读写入 atlas3_ann_read",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 自选",
+      "name": "备份 JSON 结构正确",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 自选",
+      "name": "导入备份恢复分组与记录",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 自选",
+      "name": "自选页 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "B 自选",
+      "name": "自选页 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "group": "F 响应式",
+      "name": "自选页 390 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "F 响应式",
+      "name": "自选页 390 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "group": "C 数据说明",
+      "name": "来源表 9 行且带锚点",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 数据说明",
+      "name": "质量表 3 模块",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 数据说明",
+      "name": "快照/面板分列说明",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 数据说明",
+      "name": "口径字典 6 组",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 数据说明",
+      "name": "glossary 全量 33 条含不能做",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 数据说明",
+      "name": "验证结果含 288 项与仅波动通过",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 数据说明",
+      "name": "缺口清单含待核实与覆盖不足",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 数据说明",
+      "name": "变更记录含 v4 重建",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 数据说明",
+      "name": "数据页 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "C 数据说明",
+      "name": "数据页 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "group": "F 响应式",
+      "name": "数据页 390 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "F 响应式",
+      "name": "数据页 390 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "group": "D 阶段对比",
+      "name": "3 个组件实例",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "D 阶段对比",
+      "name": "同阶段样本 > 0",
+      "status": "PASS",
+      "detail": "同阶段 64 日"
+    },
+    {
+      "group": "D 阶段对比",
+      "name": "回放只给已实现波动/广度不给概率",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "D 阶段对比",
+      "name": "广度图含 65/35 阈值线",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "D 阶段对比",
+      "name": "阶段页 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "D 阶段对比",
+      "name": "阶段页 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "group": "F 响应式",
+      "name": "阶段页 390 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "F 响应式",
+      "name": "阶段页 390 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "group": "E 形态剩余",
+      "name": "回放图渲染 + 覆盖率统计",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "E 形态剩余",
+      "name": "回放说明强调非预测准确率",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "E 形态剩余",
+      "name": "回看切换重算回放",
+      "status": "PASS",
+      "detail": "覆盖 95.0% · 可用 20"
+    },
+    {
+      "group": "E 形态剩余",
+      "name": "存档案 badge=1",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "E 形态剩余",
+      "name": "抽屉打开列出存档",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "E 形态剩余",
+      "name": "删除存档 badge=0",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "E 形态剩余",
+      "name": "CSV 含相似片段与区间表头",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "E 形态剩余",
+      "name": "专业模式显示跟踪汇总节",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "E 形态剩余",
+      "name": "专业模式持久化 atlas3-pro",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "E 形态剩余",
+      "name": "关闭专业模式隐藏跟踪节",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "E 形态剩余",
+      "name": "更新进度面板出现",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "E 形态剩余",
+      "name": "形态剩余能力 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "E 形态剩余",
+      "name": "形态剩余能力 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    }
+  ]
+}

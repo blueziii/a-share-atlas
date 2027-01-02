@@ -35,8 +35,21 @@
       period: (Q.period === 'd' || Q.period === 'm') ? Q.period : 'w',
       code: Q.code || 'sh600519', name: '', H: 0, L: 0,
       sel: { i0: 0, i1: 0 }, T: 0, panel: null, stocks: [], charts: {},
-      bandView: 'merge', trend: null
+      bandView: 'merge', trend: null, lastAnalog: null,
+      pro: false, back: 10
     };
+    try { state.pro = localStorage.getItem('atlas3-pro') === '1'; } catch (e) {}
+    $('#pPro').addEventListener('click', function () { setPro(!state.pro); });
+    $('#pCsv').addEventListener('click', exportCsv);
+    $('#pSave').addEventListener('click', saveStudy);
+    $('#pArchive').addEventListener('click', openDrawer);
+    $('#pDrawerClose').addEventListener('click', closeDrawer);
+    $('#pScrim').addEventListener('click', closeDrawer);
+    $('#pUpdOne').addEventListener('click', function () { startUpdate(false); });
+    $('#pUpdAll').addEventListener('click', function () { startUpdate(true); });
+    $('#pBack').addEventListener('change', function () { state.back = parseInt(this.value, 10) || 10; loadReplay(); });
+    renderArchive();
+    setPro(state.pro);
     UI.seg('#pBandView', [{ key: 'merge', label: '合并走势 + 区间' }, { key: 'rel', label: '仅未来相对%' }],
       function (k) { state.bandView = k; drawBand(); }, 'merge');
 
@@ -183,6 +196,9 @@
       });
     }
     function renderStudy(A, T) {
+      state.lastAnalog = A;
+      loadReplay();
+      if (state.pro) loadTrack();
       if (!A || A.error || !(A.matches || []).length) {
         fail('#pMatches', (A && A.error) || '相似片段暂不可用');
         $('#pMatchMeta').textContent = '暂不可用';
@@ -383,6 +399,197 @@
       $('#pIndNote').textContent = ind.available ? '申万行业映射 · 同窗口收益对比' : '行业映射暂缺';
     }
 
+    /* ---------- 06 回放 ---------- */
+    function loadReplay() {
+      var backs = [5, 10, 20, 40];
+      $('#pBack').innerHTML = backs.map(function (b) {
+        return '<option value="' + b + '"' + (b === state.back ? ' selected' : '') + '>回看 ' + b + ' ' + UNIT[state.period] + '</option>';
+      }).join('');
+      get(API + '/replay?period=' + state.period + '&code=' + encodeURIComponent(state.code) +
+          '&i1=' + state.sel.i1 + '&back=' + state.back + '&H=' + state.H + '&L=' + state.L).then(function (R) {
+        if (!R || R.error || !R.available) {
+          fail('#p-replay', (R && R.reason) || '该时点回放暂不可用');
+          $('#pReplayBadge').textContent = '暂不可用'; $('#pReplayStats').innerHTML = '';
+          return;
+        }
+        var n = (R.actual || []).length;
+        var xs = [], xl = [];
+        for (var k = 1; k <= n; k++) { xs.push(k); xl.push('+' + k); }
+        if (state.charts.replay) state.charts.replay.destroy();
+        state.charts.replay = CH.mount('#p-replay', {
+          type: 'line', title: '回放 · ' + R.as_of + ' 时点给出的区间 vs 随后实际（%）',
+          subtitle: '阴影 = 当时 80% 区间 · 实线 = 后来实际走势 · 对照检验覆盖率',
+          height: 300, x: xs, xLabels: xl, xTicks: 8,
+          series: [{ name: '实际走势', color: mk(0), width: 2, values: R.actual || [] }],
+          bands: [{ hi: R.band_hi || [], lo: R.band_lo || [], color: 'var(--violet)', opacity: .12 }],
+          hlines: [{ value: 0, label: '时点 0%' }],
+          yLeft: { fmt: function (v) { return num(v, 0) + '%'; }, ticks: 5 },
+          legend: true, zoom: true, endLabels: true,
+          tip: function (j, vx, a) {
+            var k = a + j;
+            return '<div class="th">+' + xs[k] + ' ' + UNIT[state.period] + '</div>' +
+              '<div class="tr"><span class="lbl">实际</span><b>' + pct((R.actual || [])[k]) + '</b></div>' +
+              '<div class="tr"><span class="lbl">当时区间上界</span><b>' + pct((R.band_hi || [])[k]) + '</b></div>' +
+              '<div class="tr"><span class="lbl">当时区间下界</span><b>' + pct((R.band_lo || [])[k]) + '</b></div>';
+          },
+          source: '历史面板回放', asof: R.as_of,
+          scope: '回看 ' + R.back + ' · 看未来 ' + R.horizon + ' · 覆盖 ' + num(R.cover_pct, 1) + '%',
+          note: '回放检验「当时区间盖住后来多少实际」，不是预测准确率。'
+        });
+        $('#pReplayBadge').textContent = '覆盖 ' + num(R.cover_pct, 1) + '% · 可用 ' + (R.avail || 0);
+        $('#pReplayStats').innerHTML =
+          '<div><span>区间覆盖率</span><b>' + num(R.cover_pct, 1) + '%</b></div>' +
+          '<div><span>实际终点</span><b class="' + cls(R.act_end_pct) + '">' + pct(R.act_end_pct) + '</b></div>' +
+          '<div><span>MAE（区间中值）</span><b>' + num(R.mae_pred_pt, 2) + ' pt</b></div>' +
+          '<div><span>MAE（持平假设）</span><b>' + num(R.mae_flat_pt, 2) + ' pt</b></div>' +
+          '<div><span>优于持平假设</span><b>' + (R.better_than_flat ? '是' : '否') + '</b></div>' +
+          '<div><span>可用样本</span><b>' + (R.avail || 0) + '</b></div>';
+        $('#pReplayNote').innerHTML = '<b>怎么读</b>：' + R.as_of + ' 时点用相似片段给出的 80% 区间，盖住了随后 ' + n +
+          ' ' + UNIT[state.period] + '实际走势的 ' + num(R.cover_pct, 1) + '%。' +
+          (R.better_than_flat ? '区间中值比「持平假设」误差更小。' : '区间中值并不比「持平假设」更准。') +
+          ' <b>这只是覆盖率检验，不是预测准确率，也不给涨跌概率。</b>';
+        document.body.dataset.patReplay = '1';
+      });
+    }
+
+    /* ---------- 07 跟踪汇总（专业） ---------- */
+    function loadTrack() {
+      get(API + '/track?period=' + state.period + '&H=' + state.H + '&details=1&market=' +
+          (state.code.indexOf('us') === 0 ? 'us' : 'cn')).then(function (K) {
+        if (!K || !K.available) {
+          $('#pTrack').innerHTML = '<div class="ui-empty">' + esc((K && K.reason) || '这个档位还没汇总') + '</div>';
+          $('#pTrackBadge').textContent = '还没汇总';
+          return;
+        }
+        var rows = K.rows || K.items || [];
+        $('#pTrackBadge').textContent = '样本 ' + (K.n || rows.length);
+        UI.table('#pTrack', [
+          { key: 'label', label: '档位 / 项' }, { key: 'n', label: '样本' },
+          { key: 'cover', label: '覆盖率', fmt: function (v) { return finite(v) ? num(v, 1) + '%' : '—'; } },
+          { key: 'mae', label: 'MAE', fmt: function (v) { return finite(v) ? num(v, 2) : '—'; } }
+        ], rows.map(function (r) {
+          return { label: esc(r.label || r.name || r.horizon || '—'), n: r.n, cover: r.cover_pct, mae: r.mae_pred_pt };
+        }), '跟踪汇总 · 专业口径 · 只描述已实现覆盖与误差');
+      });
+    }
+
+    /* ---------- 研究档案（localStorage atlas3_patterns） ---------- */
+    var K_PAT = 'atlas3_patterns';
+    function readArchive() {
+      try { var v = JSON.parse(localStorage.getItem(K_PAT) || '[]'); return Array.isArray(v) ? v : []; }
+      catch (e) { return []; }
+    }
+    function writeArchive(list) {
+      try { localStorage.setItem(K_PAT, JSON.stringify(list)); } catch (e) {}
+      renderArchive();
+    }
+    function renderArchive() {
+      var list = readArchive();
+      $('#pArchiveBadge').textContent = list.length;
+      $('#pDrawerCount').textContent = list.length;
+      $('#pArchiveList').innerHTML = list.length ? list.map(function (r, i) {
+        return '<div style="border:1px solid var(--line);border-radius:6px;padding:10px;margin-bottom:8px">' +
+          '<b style="font-size:13px">' + esc(r.name || r.code) + '</b> <span style="color:var(--ink-4);font-size:11px">' + esc(r.code) + ' · ' + esc(r.periodCN || '') + '</span>' +
+          '<div style="color:var(--ink-4);font-size:11px;margin:4px 0">选窗 ' + esc(r.sel || '') + ' · L=' + r.L + ' H=' + r.H + ' · ' + esc(r.at || '') + '</div>' +
+          '<div style="display:flex;gap:6px"><button type="button" class="btn ghost" data-open="' + i + '" style="padding:2px 8px;font-size:11px">打开</button>' +
+          '<button type="button" class="btn ghost" data-del="' + i + '" style="padding:2px 8px;font-size:11px">删除</button></div></div>';
+      }).join('') : '<div class="ui-empty">还没有存档 · 点「存档案」保存当前研究</div>';
+      $$('#pArchiveList [data-open]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var r = readArchive()[parseInt(b.dataset.open, 10)]; if (!r) return;
+          state.code = r.code; state.period = r.period || 'w';
+          Q.i1 = String(r.i1); Q.L = String(r.L); Q.H = String(r.H);
+          closeDrawer(); loadOverview();
+        });
+      });
+      $$('#pArchiveList [data-del]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var list = readArchive(); list.splice(parseInt(b.dataset.del, 10), 1); writeArchive(list);
+        });
+      });
+    }
+    function openDrawer() { $('#pDrawer').hidden = false; $('#pScrim').hidden = false; $('#pArchive').setAttribute('aria-expanded', 'true'); renderArchive(); }
+    function closeDrawer() { $('#pDrawer').hidden = true; $('#pScrim').hidden = true; $('#pArchive').setAttribute('aria-expanded', 'false'); }
+    function saveStudy() {
+      var list = readArchive();
+      list.unshift({
+        code: state.code, name: state.name, period: state.period, periodCN: PCN[state.period],
+        i0: state.sel.i0, i1: state.sel.i1, L: state.L, H: state.H,
+        sel: (state.sel.i0 + 1) + '–' + (state.sel.i1 + 1), at: new Date().toISOString().slice(0, 16).replace('T', ' ')
+      });
+      writeArchive(list.slice(0, 60));
+      UI.toast('已存入研究档案（本机）');
+    }
+
+    /* ---------- CSV 导出 ---------- */
+    function exportCsv() {
+      var A = state.lastAnalog, T = state.trend;
+      if (!A || !(A.matches || []).length) { UI.toast('暂无可导出的相似片段'); return; }
+      var lines = ['code,name,market,end,as_of,score,fwd_ret_pct,fwd_peak_pct,fwd_mdd_pct'];
+      A.matches.forEach(function (m) {
+        lines.push([m.code, '"' + String(m.name || '').replace(/"/g, '""') + '"', m.market, m.end, m.as_of,
+                    m.score, m.fwd_ret_pct, m.fwd_peak_pct, m.fwd_mdd_pct].join(','));
+      });
+      if (T && T.band) {
+        lines.push(''); lines.push('step,band_lo,band_hi,medoid');
+        var med = (T.path || {}).main || [];
+        T.band.points.forEach(function (p, i) {
+          lines.push([p.step, p.lo, p.hi, (med[i] || {}).price].join(','));
+        });
+      }
+      var blob = new Blob(['' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'patterns_' + state.code + '_' + state.period + '.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+      UI.toast('已导出 CSV');
+    }
+
+    /* ---------- 数据更新（单只 / 全市场 + 进度） ---------- */
+    var updTimer = null;
+    function updShow(on, title) {
+      $('#pUpdPanel').hidden = !on;
+      if (title) $('#pUpdTitle').textContent = title;
+    }
+    function pollStatus() {
+      get(API + '/update/status').then(function (S) {
+        if (!S || S.error) return;
+        var pctv = S.pct || S.percent || 0;
+        $('#pUpdPct').textContent = num(pctv, 0) + '%';
+        $('#pUpdFill').style.width = Math.max(0, Math.min(100, pctv)) + '%';
+        $('#pUpdMsg').textContent = S.msg || S.message || S.stage || '进行中…';
+        if (S.done || S.running === false) {
+          clearInterval(updTimer); updTimer = null;
+          $('#pUpdMsg').textContent = (S.msg || '完成') + ' · 重新加载面板';
+          setTimeout(function () { updShow(false); loadOverview(); }, 800);
+        }
+      });
+    }
+    function startUpdate(all) {
+      updShow(true, all ? '更新全市场' : '核对最新');
+      $('#pUpdPct').textContent = '0%'; $('#pUpdFill').style.width = '0%'; $('#pUpdMsg').textContent = '提交中…';
+      var url = all ? (API + '/update_all?market=' + (state.code.indexOf('us') === 0 ? 'us' : 'cn'))
+                    : (API + '/update?code=' + encodeURIComponent(state.code));
+      fetch(url, { method: 'POST', credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (J) {
+        if (J && J.error) { $('#pUpdMsg').textContent = J.error; return; }
+        $('#pUpdMsg').textContent = (J && (J.msg || J.message)) || '已开始…';
+        if (updTimer) clearInterval(updTimer);
+        updTimer = setInterval(pollStatus, 1500);
+        pollStatus();
+      }).catch(function (e) { $('#pUpdMsg').textContent = String(e); });
+    }
+
+    /* ---------- 专业模式 ---------- */
+    function setPro(on) {
+      state.pro = on;
+      document.body.dataset.pro = on ? '1' : '0';
+      $('#pPro').setAttribute('aria-pressed', on ? 'true' : 'false');
+      $('#pPro').classList.toggle('on', on);
+      $$('.pro-only').forEach(function (el) { el.hidden = !on; });
+      try { localStorage.setItem('atlas3-pro', on ? '1' : '0'); } catch (e) {}
+      if (on) loadTrack();
+    }
+
     /* ---------- 启动 ---------- */
     get(API + '/stocks?period=' + state.period).then(function (S) {
       state.stocks = (S && (S.stocks || S.rows || S)) || [];
@@ -391,7 +598,7 @@
         '<span class="chip accent">A 股 + 美股 · ' + state.stocks.length + ' 只</span>' +
         '<span class="chip">六维相似 · 80% 参考区间</span>' +
         '<span class="chip amber">不预测方向 · 不给涨跌概率</span>' +
-        '<span class="chip">回放/档案/更新在旧版 /compare/</span>';
+        '<span class="chip">回放/档案/更新/CSV 已在本页</span>';
       loadOverview();
     });
     UI.initGloss();

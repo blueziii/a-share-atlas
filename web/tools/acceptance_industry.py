@@ -144,9 +144,9 @@ def test_entry_routing(browser):
                  json.dumps(old_ids, ensure_ascii=False) + ".includes(e.id))"))
     check(G, "新前端壳与行业脚本就位",
           js(pg, "!!window.AtlasChart && !!window.AtlasUI && !!window.Atlas && document.body.dataset.page==='industry'"))
-    check(G, "研究子页导航：估值 / 行业 / 资金 / 历史走势四页互通",
+    check(G, "研究子页导航：估值 / 行业 / 资金 / 历史走势 / 阶段五页互通",
           js(pg, "Array.from(document.querySelectorAll('.research-nav a')).map(a=>a.getAttribute('href')).join(',')") ==
-          "/research/valuation,/research/industry,/research/flow,/research/patterns")
+          "/research/valuation,/research/industry,/research/flow,/research/patterns,/research/regimes")
     no_errors(pg, errs, "行业页 1440", G)
     ctx.close()
 
@@ -175,10 +175,13 @@ def test_first_screen(browser):
     pg.wait_for_function("document.body.dataset.indReady==='1'", timeout=25000)
     pg.wait_for_function("document.querySelectorAll('#iStocks tbody tr').length>0", timeout=25000)
 
+    # 面板日随数据更新漂移：读实时 /api/today 的 regime.industry.asof 对照
+    with urllib.request.urlopen(BASE + "/api/today", timeout=40) as r:
+        panel_asof = ((json.loads(r.read().decode("utf-8")).get("regime") or {}).get("industry") or {}).get("asof") or ""
     check(G, "页头数据源 / 行业数 / 历史 / 快照日 / 面板日",
           "申万" in pg.inner_text("#iSource") and "31" in pg.inner_text("#iCount") and
           "967" in pg.inner_text("#iHist") and "2026-12-31" in pg.inner_text("#iAsOf") and
-          "2026-12-30" in pg.inner_text("#iPanelAsOf"),
+          len(panel_asof) == 10 and panel_asof in pg.inner_text("#iPanelAsOf"),
           pg.inner_text(".head-meta").replace("\n", " / ")[:160])
     check(G, "4 个页头状态 pill", js(pg, "document.querySelectorAll('#iHeadPills .chip').length") == 4)
     check(G, "默认选中计算机（可被 ?sw= 覆盖）", js(pg, "document.body.dataset.indName") == "计算机")
@@ -223,9 +226,14 @@ def test_first_screen(browser):
           js(pg, "document.querySelectorAll('#iCov tbody tr').length") == 31 and
           "967" in pg.inner_text("#iValWarn") and "历史不足" in pg.inner_text("#iValWarn"))
 
-    check(G, "04 轮动 headline / 连续天数 / 阶段",
-          "银行" in pg.inner_text("#iRotHead") and "3 天" in pg.inner_text("#iRotHead") and
-          js(pg, "document.querySelectorAll('#iRotStages div').length") == 4)
+    # 轮动 leader/天数随数据更新漂移：读实时 /api/today rotation_obs 对照
+    with urllib.request.urlopen(BASE + "/api/today", timeout=40) as r:
+        _ro = json.loads(r.read().decode("utf-8")).get("rotation_obs") or {}
+    check(G, "04 轮动 headline / 连续天数 / 阶段与实时 API 一致",
+          (_ro.get("leader") or "") in pg.inner_text("#iRotHead") and
+          (str(_ro.get("duration")) + " 天") in pg.inner_text("#iRotHead") and
+          js(pg, "document.querySelectorAll('#iRotStages div').length") == 4,
+          pg.inner_text("#iRotHead")[:60])
     check(G, "04 IC / 局限 / 不能做什么都写明",
           "0.165" in pg.inner_text("#iRotStat") and "逐年" in pg.inner_text("#iRotCaveat") and
           "不能推荐下一个领涨行业" in pg.inner_text("#iRotCannot"))

@@ -1,10 +1,10 @@
 {
   "base": "http://127.0.0.1:8600",
   "stage": "step3-patterns",
-  "checks": 80,
-  "passed": 80,
+  "checks": 81,
+  "passed": 81,
   "failed": 0,
-  "seconds": 65.2,
+  "seconds": 67.5,
   "results": [
     {
       "group": "A 路由架构",
@@ -20,9 +20,15 @@
     },
     {
       "group": "A 路由架构",
-      "name": "旧 /compare/ 仍 200 保留全部能力（不 301）",
+      "name": "旧 /compare/ 已 301 到新形态页（能力已迁移）",
       "status": "PASS",
-      "detail": "status=200"
+      "detail": "301 /research/patterns"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /compare/about 301 到 /data",
+      "status": "PASS",
+      "detail": "301 /data"
     },
     {
       "group": "A 路由架构",
@@ -112,13 +118,13 @@
       "group": "A 路由架构",
       "name": "只加载 /a/* 新资源，无 /static/ 与旧 compare 静态",
       "status": "PASS",
-      "detail": "['/a/atlas.css', '/a/atlas-charts.js', '/a/app.js', '/a/ui.js', '/a/page-patterns.js', '/compare/api/stocks', '/compare/api/overview', '/compare/api/analog', '/compare/api/trend']"
+      "detail": "['/a/atlas.css', '/a/ui.js', '/a/atlas-charts.js', '/a/app.js', '/a/page-patterns.js', '/compare/api/stocks', '/compare/api/overview', '/compare/api/analog', '/compare/api/trend', '/compare/api/replay']"
     },
     {
       "group": "A 路由架构",
       "name": "页面脚本只有 v4 四件套 + page-patterns.js",
       "status": "PASS",
-      "detail": "['/a/atlas.css', '/a/atlas-charts.js', '/a/app.js', '/a/ui.js', '/a/page-patterns.js']"
+      "detail": "['/a/atlas.css', '/a/ui.js', '/a/atlas-charts.js', '/a/app.js', '/a/page-patterns.js']"
     },
     {
       "group": "A 路由架构",
@@ -134,7 +140,7 @@
     },
     {
       "group": "A 路由架构",
-      "name": "研究子页导航：估值 / 行业 / 资金 / 历史走势四页互通",
+      "name": "研究子页导航：估值 / 行业 / 资金 / 历史走势 / 阶段五页互通",
       "status": "PASS",
       "detail": ""
     },
@@ -154,7 +160,7 @@
       "group": "B 首屏数据",
       "name": "页头样本池 / 周期 / 截至 / 当前标的",
       "status": "PASS",
-      "detail": "样本池 / A 股 + 美股 · 周线 / 周期 / 周线 · 410 根 / 数据截至 / 2026-12-30 / 当前标的 / 贵州茅台 sh600519"
+      "detail": "样本池 / A 股 + 美股 · 周线 / 周期 / 周线 · 410 根 / 数据截至 / 2026-12-31 / 当前标的 / 贵州茅台 sh600519"
     },
     {
       "group": "B 首屏数据",
@@ -164,15 +170,15 @@
     },
     {
       "group": "B 首屏数据",
-      "name": "能力边界：回放/档案/更新在旧版且不做 301",
+      "name": "能力边界：回放/档案/更新/CSV 已在本页且旧 /compare/ 已 301",
       "status": "PASS",
       "detail": ""
     },
     {
       "group": "B 首屏数据",
-      "name": "五节齐全（01 选窗 / 02 相似 / 03 区间 / 04 风险 / 05  context）",
+      "name": "七节齐全（01 选窗 / 02 相似 / 03 区间 / 04 风险 / 05 context / 06 回放 / 07 跟踪）",
       "status": "PASS",
-      "detail": "['sec-pick', 'sec-match', 'sec-band', 'sec-risk', 'sec-ctx']"
+      "detail": "['sec-pick', 'sec-match', 'sec-band', 'sec-risk', 'sec-ctx', 'sec-replay', 'sec-track']"
     },
     {
       "group": "B 首屏数据",
@@ -236,9 +242,9 @@
     },
     {
       "group": "B 首屏数据",
-      "name": "13 个组件实例（kline + 10 spark + bars + line）",
+      "name": "14 个组件实例（kline + 10 spark + risk bars + band line + replay line）",
       "status": "PASS",
-      "detail": "['kline', 'spark', 'spark', 'spark', 'spark', 'spark', 'spark', 'spark', 'spark', 'spark', 'spark', 'bars', 'line']"
+      "detail": "['kline', 'spark', 'spark', 'spark', 'spark', 'spark', 'spark', 'spark', 'spark', 'spark', 'spark', 'bars', 'line', 'line']"
     },
     {
       "group": "B 首屏数据",
@@ -250,11 +256,11 @@
       "group": "B 首屏数据",
       "name": "主图图脚写来源 / 数据日期 / 口径",
       "status": "PASS",
-      "detail": "['◈ 来源 A 股 + 美股历史面板 · 数据日期 2026-12-30 · 口径 周线 · ', '◈ 来源 历史面板 + 相似片段后续路径统计 · 数据日期 2026-12-30 · 口径 ', '◈ 来源 相似片段后续路径统计 · 数据日期 2026-12-30 · 口径 样本 384 ']"
+      "detail": "['◈ 来源 A 股 + 美股历史面板 · 数据日期 2026-12-31 · 口径 周线 · ', '◈ 来源 历史面板 + 相似片段后续路径统计 · 数据日期 2026-12-31 · 口径 ', '◈ 来源 相似片段后续路径统计 · 数据日期 2026-12-31 · 口径 样本 384 ']"
     },
     {
       "group": "B 首屏数据",
-      "name": "页脚三栏 + 旧版能力链接",
+      "name": "页脚三栏 + 不做什么边界",
       "status": "PASS",
       "detail": ""
     },
@@ -328,7 +334,7 @@
       "group": "C 图表可用",
       "name": "周期切换：总根数变化（日 > 周）",
       "status": "PASS",
-      "detail": "选窗 1821–1940 / 1940 · L=120天 · H=60天"
+      "detail": "选窗 1822–1941 / 1941 · L=120天 · H=60天"
     },
     {
       "group": "C 图表可用",
@@ -346,7 +352,7 @@
       "group": "C 图表可用",
       "name": "悬停：未来区 tooltip 给上界/下界/medoid",
       "status": "PASS",
-      "detail": "+18 周（参考）区间上界1833.21 / +16.91%区间下界1373.23 / -12.42%medoid1486.34 / -5.21%"
+      "detail": "+18 周（参考）区间上界1833.21 / +16.91%区间下界1373.23 / -12.42%medoid1419.36 / -9.48%"
     },
     {
       "group": "C 图表可用",
@@ -388,7 +394,7 @@
       "group": "C 图表可用",
       "name": "合并图：断段说明为视图拼接而非数据缺失",
       "status": "PASS",
-      "detail": "统计 · 数据日期 2026-12-30 · 口径 名义 80% · 实测覆盖 82.4% · 30 条路径 · 历史 / 未来为视图拼接分段（非数据缺口）；真实缺口不补零、不连线"
+      "detail": "统计 · 数据日期 2026-12-31 · 口径 名义 80% · 实测覆盖 82.4% · 30 条路径 · 历史 / 未来为视图拼接分段（非数据缺口）；真实缺口不补零、不连线"
     },
     {
       "group": "C 图表可用",
@@ -448,7 +454,7 @@
       "group": "C 图表可用",
       "name": "refreshAll 重绘 < 100ms",
       "status": "PASS",
-      "detail": "8.0ms"
+      "detail": "7.3ms"
     },
     {
       "group": "C 图表可用",

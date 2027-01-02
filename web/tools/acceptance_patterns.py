@@ -110,8 +110,10 @@ def test_entry_routing(browser):
           b'data-page="patterns"' in body, f"status={c}")
     c, _, body = http_status(PAGE + "?code=sh600519&period=w&i1=219&L=20&H=20")
     check(G, "深链 ?code/&period/&i1/&L/&H 200", c == 200, f"status={c}")
-    c, _, body = http_status("/compare/")
-    check(G, "旧 /compare/ 仍 200 保留全部能力（不 301）", c == 200 and b"app.js" in body, f"status={c}")
+    c, loc, _ = http_status("/compare/")
+    check(G, "旧 /compare/ 已 301 到新形态页（能力已迁移）", c == 301 and loc == "/research/patterns", f"{c} {loc}")
+    c, loc, _ = http_status("/compare/about")
+    check(G, "旧 /compare/about 301 到 /data", c == 301 and loc == "/data", f"{c} {loc}")
     for p in ("/compare/api/stocks?period=w", "/compare/api/overview?period=w&code=sh600519",
               "/compare/api/analog?period=w&code=sh600519&i0=200&i1=219&H=20",
               "/compare/api/trend?period=w&code=sh600519&i1=219&L=20&H=20",
@@ -143,9 +145,9 @@ def test_entry_routing(browser):
                  json.dumps(old_ids, ensure_ascii=False) + ".includes(e.id))"))
     check(G, "新前端壳与形态脚本就位",
           js(pg, "!!window.AtlasChart && !!window.AtlasUI && !!window.Atlas && document.body.dataset.page==='patterns'"))
-    check(G, "研究子页导航：估值 / 行业 / 资金 / 历史走势四页互通",
+    check(G, "研究子页导航：估值 / 行业 / 资金 / 历史走势 / 阶段五页互通",
           js(pg, "Array.from(document.querySelectorAll('.research-nav a')).map(a=>a.getAttribute('href')).join(',')") ==
-          "/research/valuation,/research/industry,/research/flow,/research/patterns")
+          "/research/valuation,/research/industry,/research/flow,/research/patterns,/research/regimes")
     no_errors(pg, errs, "形态页 1440", G)
     ctx.close()
 
@@ -164,12 +166,11 @@ def test_first_screen(browser):
           len(pg.inner_text("#pAsOf")) == 10 and "贵州茅台" in pg.inner_text("#pCur"),
           pg.inner_text(".head-meta").replace("\n", " / ")[:150])
     check(G, "4 个页头状态 pill", js(pg, "document.querySelectorAll('#pHeadPills .chip').length") == 4)
-    check(G, "能力边界：回放/档案/更新在旧版且不做 301",
-          "回放" in pg.inner_text(".note.warn") and "/compare/" in pg.inner_text(".note.warn") and
-          "不做 301" in pg.inner_text(".note.warn"))
+    check(G, "能力边界：回放/档案/更新/CSV 已在本页且旧 /compare/ 已 301",
+          "均已在本页" in pg.inner_text(".note.warn") and "301" in pg.inner_text(".note.warn"))
     secs = js(pg, "Array.from(document.querySelectorAll('section.sec')).map(s=>s.id)")
-    check(G, "五节齐全（01 选窗 / 02 相似 / 03 区间 / 04 风险 / 05  context）",
-          secs == ["sec-pick", "sec-match", "sec-band", "sec-risk", "sec-ctx"], str(secs))
+    check(G, "七节齐全（01 选窗 / 02 相似 / 03 区间 / 04 风险 / 05 context / 06 回放 / 07 跟踪）",
+          secs == ["sec-pick", "sec-match", "sec-band", "sec-risk", "sec-ctx", "sec-replay", "sec-track"], str(secs))
     check(G, "选窗信息含 L / H / 总根数", "L=" in pg.inner_text("#pSelInfo") and
           "H=" in pg.inner_text("#pSelInfo") and "/ 410" in pg.inner_text("#pSelInfo"),
           pg.inner_text("#pSelInfo"))
@@ -198,17 +199,17 @@ def test_first_screen(browser):
     check(G, "05 行业 context 6 格 + 申万行业名",
           js(pg, "document.querySelectorAll('#pIndStats div').length") == 6 and
           "食品饮料" in pg.inner_text("#pIndSub"))
-    check(G, "13 个组件实例（kline + 10 spark + bars + line）",
-          js(pg, "AtlasChart.registry().length") == 13,
+    check(G, "14 个组件实例（kline + 10 spark + risk bars + band line + replay line）",
+          js(pg, "AtlasChart.registry().length") == 14,
           str(js(pg, "AtlasChart.registry().map(i=>i.spec.type)")))
     check(G, "覆盖 kline / spark / bars / line 四种图型",
           set(js(pg, "AtlasChart.registry().map(i=>i.spec.type)")) == {"kline", "spark", "bars", "line"})
     feet = js(pg, "Array.from(document.querySelectorAll('#p-kline,#p-band,#p-risk')).map(h=>h.querySelector('.chart-foot').textContent)")
     check(G, "主图图脚写来源 / 数据日期 / 口径", all("来源" in f and "口径" in f for f in feet),
           str([f[:46] for f in feet]))
-    check(G, "页脚三栏 + 旧版能力链接",
+    check(G, "页脚三栏 + 不做什么边界",
           js(pg, "document.querySelectorAll('.method > div').length") == 3 and
-          js(pg, "!!document.querySelector('.method a[href=\"/compare/\"]')"))
+          "不做目标价" in pg.inner_text(".method"))
     no_errors(pg, errs, "形态页 1440", G)
     pg.screenshot(path=str(SHOTS / "patterns-desktop.png"), full_page=True)
     ctx.close()

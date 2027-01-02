@@ -1,0 +1,98 @@
+{% extends "layout.html" %}
+{% block title %}我的自选 · A股图鉴 Atlas{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="eyebrow">Watch · My Universe</div>
+  <h1>我的自选，<em>分组 · 记录 · 公告</em></h1>
+  <p class="lede">自选分组、行情列表、个股研究记录、公告动态与历史分析档案，全部存<b>本机浏览器</b>（atlas3_*），可导出备份。旧版自选 / 记录首次打开自动迁移，<b>旧键不删</b>。</p>
+  <div class="head-meta">
+    <span>分组 <b id="wGroupCount">—</b></span>
+    <span>自选 <b id="wStockCount">—</b></span>
+    <span>记录 <b id="wRecordCount">—</b></span>
+    <span>行情日 <b id="wQuoteDate">—</b></span>
+  </div>
+  <div class="head-pills" id="wHeadPills"></div>
+  <p class="note" id="wMigrateNote">迁移状态读取中…</p>
+</header>
+
+<div class="panel" style="margin-top:18px">
+  <div class="panel-body" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+    <label class="searchbox" style="flex:1 1 220px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5 20 20"/></svg><input id="wQ" type="search" placeholder="搜索代码 / 名称加自选" autocomplete="off" aria-label="搜索加自选"><kbd>↵</kbd></label>
+    <div class="seg" id="wSort" role="group" aria-label="排序"></div>
+    <button type="button" class="btn ghost" id="wAddGroup">+ 新建分组</button>
+    <button type="button" class="btn ghost" id="wExport">导出备份</button>
+    <button type="button" class="btn ghost" id="wImport">导入备份</button>
+    <input type="file" id="wImportFile" accept="application/json" hidden>
+  </div>
+  <ul id="wSug" role="listbox" style="list-style:none;margin:0;padding:0 18px 10px;display:none"></ul>
+</div>
+
+<section class="sec" id="sec-list">
+  <div class="sec-head">
+    <span class="sec-no">01</span>
+    <div class="sec-title"><h2>自选列表</h2><p>分组 tab 切换 · 点股票名进个股 · 点「记录」写研究记录 · 点「移除」出组</p></div>
+    <div class="sec-actions"><span class="ui-badge" id="wListBadge">—</span></div>
+  </div>
+  <div class="ui-tabs" id="wGroupTabs" role="tablist"></div>
+  <div class="panel" style="margin-top:10px"><div class="panel-body" style="padding:0 18px 6px"><div id="wList"></div></div>
+    <div class="panel-foot"><span class="src">/stock/api/quotes · 快照非收盘</span><span id="wListNote">—</span></div>
+  </div>
+</section>
+
+<section class="sec" id="sec-records">
+  <div class="sec-head">
+    <span class="sec-no">02</span>
+    <div class="sec-title"><h2>个股研究记录</h2><p>时间线 + 标签（为什么关注 / 当前观察 / 数据事实 / 风险 / 复检条件 / 后续跟踪）· 可改可删</p></div>
+    <div class="sec-actions">
+      <select id="wRecCode" aria-label="选择股票" style="padding:4px 8px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink-2);font-size:12px"></select>
+      <button type="button" class="btn ghost" id="wRecAdd">+ 写记录</button>
+    </div>
+  </div>
+  <div class="panel"><div class="panel-body" style="padding:0 18px 6px"><div id="wRecords"></div></div></div>
+  <div class="panel" id="wRecEditor" hidden style="margin-top:10px">
+    <div class="panel-head"><div class="panel-title"><h3 id="wRecEditorTitle">写记录</h3></div></div>
+    <div class="panel-body">
+      <textarea id="wRecText" rows="4" style="width:100%;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);padding:10px;font-size:13px" placeholder="写下观察 / 事实 / 风险 / 复检条件…"></textarea>
+      <div class="ui-row" id="wRecTags" style="margin-top:8px"></div>
+      <div class="ui-row" style="margin-top:10px">
+        <button type="button" class="btn" id="wRecSave">保存</button>
+        <button type="button" class="btn ghost" id="wRecCancel">取消</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="sec-ann">
+  <div class="sec-head">
+    <span class="sec-no">03</span>
+    <div class="sec-title"><h2>公告动态</h2><p>自选股最近重要公告（digest）· 可标记已读 · 点标题看原文</p></div>
+    <div class="sec-actions"><span class="ui-badge" id="wAnnBadge">—</span></div>
+  </div>
+  <div class="panel"><div class="panel-body" style="padding:0 18px 6px"><div id="wAnn"></div></div></div>
+</section>
+
+<section class="sec" id="sec-archive">
+  <div class="sec-head">
+    <span class="sec-no">04</span>
+    <div class="sec-title"><h2>历史分析档案</h2><p>旧形态对比保存的分析（ssim_saved_v1）· 打开跳转形态页 · 可删除</p></div>
+    <div class="sec-actions"><span class="ui-badge" id="wArchBadge">—</span></div>
+  </div>
+  <div class="panel"><div class="panel-body" style="padding:0 18px 6px"><div id="wArch"></div></div></div>
+</section>
+
+<footer class="method">
+  <div>
+    <h4>数据来源</h4>
+    <p>行情 <code>/stock/api/quotes</code>、选股 <code>/stock/api/stocks</code>、公告 <code>/stock/api/announce/digest</code>。分组 / 记录 / 已读 / 档案存本机 localStorage（atlas3_*），不上传。</p>
+  </div>
+  <div>
+    <h4>迁移与备份</h4>
+    <p>旧键 <code>atlas_watch_v2 / atlas_records_v2 / atlas_stock_watch_v1 / atlas_stock_notes_v1 / atlas_ann_read_v1</code> 首次打开幂等迁移到 atlas3_*，<b>旧键不删</b>。导出 JSON 备份可导入恢复。</p>
+  </div>
+  <div>
+    <h4>不做什么</h4>
+    <p>不做买卖建议、不做收益承诺。记录只是个人观察笔记；公告只是信息聚合，不构成推荐。</p>
+  </div>
+</footer>
+{% endblock %}
+{% block scripts %}<script src="{{ asset('page-watch.js') }}"></script>{% endblock %}

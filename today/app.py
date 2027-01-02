@@ -653,20 +653,41 @@ class _StockMount:
         return self.web(environ, start_response)
 
 
-def make_wsgi():
-    """Step 3 路由：默认 = 新前端（/ = 市场首页），/api = 旧数据层，/stock/ = 新个股页，
-    /stock/api/* = 旧看股 API，/compare = 旧形态对比，/v4 = kit/lab 旁路。
+class _CompareMount:
+    """Step 3 收尾：/compare/api/* 仍由旧形态 app 提供（一行不改）；其余 /compare/* 301 到新页。
 
-    旧 Flask app 的路由、API、数据口径完全不动。
+    /compare/about → /data；其余 /compare/* → /research/patterns（保留 query string）。
+    形态页剩余能力（回放/档案/更新/CSV/专业模式）已迁移后才启用此 301，避免丢能力。
+    """
+    def __init__(self, legacy, web):
+        self.legacy, self.web = legacy, web
+
+    def __call__(self, environ, start_response):
+        p = environ.get("PATH_INFO", "")
+        if p.startswith("/api/"):
+            return self.legacy(environ, start_response)
+        target = "/data" if p in ("/about", "/about/") else "/research/patterns"
+        qs = environ.get("QUERY_STRING", "")
+        loc = target + ("?" + qs if qs else "")
+        start_response("301 Moved Permanently",
+                       [("Location", loc), ("Content-Type", "text/plain; charset=utf-8")])
+        return [b"moved"]
+
+
+def make_wsgi():
+    """Step 3 收尾路由：默认 = 新前端（/ = 市场首页），/api = 旧数据层，/stock/ = 新个股页，
+    /stock/api/* = 旧看股 API，/compare/api/* = 旧形态 API、其余 /compare/* 301 到新形态页，
+    /v4 = kit/lab 旁路。旧 Flask app 的路由、API、数据口径完全不动。
     """
     mounts = {}
+    compare_legacy = None
     try:
-        ss = _mount_compare()
+        compare_legacy = _mount_compare()
     except Exception as e:  # noqa: BLE001
         print("[warn] 挂载 形态对比(/compare/) 失败：", e)
-        ss = None
-    if ss is not None:
-        mounts["/compare"] = ss
+        compare_legacy = None
+    if compare_legacy is not None:
+        mounts["/compare"] = compare_legacy
     stock_legacy = None
     try:
         stock_legacy = _mount_stock()
@@ -683,6 +704,8 @@ def make_wsgi():
         return DispatcherMiddleware(app, mounts) if mounts else app
     if stock_legacy is not None:
         mounts["/stock"] = _StockMount(stock_legacy, web)
+    if compare_legacy is not None:
+        mounts["/compare"] = _CompareMount(compare_legacy, web)
     mounts["/api"] = _ApiMount(app)
     mounts["/v4"] = web
     return DispatcherMiddleware(web, mounts)

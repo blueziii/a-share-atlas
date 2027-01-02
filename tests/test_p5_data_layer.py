@@ -159,8 +159,15 @@ def test_market_history_matches_today_regime():
     tc = json.load(open(os.path.join(D, "today_cache.json"), encoding="utf-8"))
     ve = tc.get("vol_env") or {}
     if ve.get("vol20_pct") is not None:
-        assert p["vol20"][-2] == ve["vol20_pct"]
-        assert p["vol20_pctl"][-2] == ve["vol20_percentile"]
+        # 面板可能滞后一天或与快照同日：按日期对齐取索引，而非固定 [-2]
+        asof = tc.get("asof") or (tc.get("regime") or {}).get("panel_date")
+        idx = len(p["dates"]) - 1
+        if asof and asof in p["dates"]:
+            idx = p["dates"].index(asof)
+        elif p["dates"][-1] != asof:
+            idx = len(p["dates"]) - 2
+        assert p["vol20"][idx] == ve["vol20_pct"], f"vol20 对齐失败 idx={idx}"
+        assert p["vol20_pctl"][idx] == ve["vol20_percentile"]
 
 
 # --------------------------------------------------------------------------- #

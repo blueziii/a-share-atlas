@@ -137,7 +137,7 @@ def test_entry_routing(browser):
     check(G, "新前端壳与估值脚本就位",
           js(pg, "!!window.AtlasChart && !!window.AtlasUI && !!window.Atlas && document.body.dataset.page==='valuation'"))
     check(G, "侧栏「研究」是真实链接而非占位",
-          js(pg, "document.querySelector('.nav a[data-nav=\"valuation\"]').getAttribute('href')") == PAGE)
+          js(pg, "document.querySelector('.nav a[data-nav=\"research\"]').getAttribute('href')") == "/research/valuation")
     no_errors(pg, errs, "估值页 1440", G)
     ctx.close()
 

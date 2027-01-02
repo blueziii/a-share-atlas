@@ -19,9 +19,9 @@
     <nav class="nav" aria-label="主导航">
       <a href="{{ url('/') }}" data-nav="market"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16"/><path d="M7 15l3-4 3 2 4-6"/></svg>市场<em>Market</em></a>
       <a href="{{ url('/stock/') }}" data-nav="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 3v4M8 17v4M16 5v3M16 16v4"/><rect x="6" y="7" width="4" height="10" rx="1"/><rect x="14" y="8" width="4" height="8" rx="1"/></svg>个股<em>Stock</em></a>
-      <a href="{{ url('/research/valuation') }}" data-nav="valuation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5 20 20"/></svg>研究<em>Research</em></a>
-      <a href="#" data-soon="自选" data-nav="watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 4l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.6-4.8 2.6.9-5.4L4.2 9.7l5.4-.8z"/></svg>自选<em>Watch</em></a>
-      <a href="#" data-soon="数据与说明" data-nav="data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg>数据与说明<em>Data</em></a>
+      <a href="{{ url('/research/valuation') }}" data-nav="research"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5 20 20"/></svg>研究<em>Research</em></a>
+      <a href="{{ url('/watch/') }}" data-nav="watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 4l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.6-4.8 2.6.9-5.4L4.2 9.7l5.4-.8z"/></svg>自选<em>Watch</em></a>
+      <a href="{{ url('/data/') }}" data-nav="data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg>数据与说明<em>Data</em></a>
     </nav>
     <div class="rail-foot">
       <div class="rail-status"><span class="dot ok"></span><span id="railStatus">v4 正式前端 · Step 3</span><br><b>零依赖 SVG</b> · 不加载旧 CSS</div>
@@ -54,11 +54,13 @@
 <div class="tabbar" aria-label="移动端导航">
   <a href="{{ url('/') }}" data-nav="market">市场</a>
   <a href="{{ url('/stock/') }}" data-nav="stock">个股</a>
-  <a href="{{ url('/research/valuation') }}" data-nav="valuation">研究</a>
-  <a href="{{ url('/kit') }}">组件</a>
+  <a href="{{ url('/research/valuation') }}" data-nav="research">研究</a>
+  <a href="{{ url('/watch/') }}" data-nav="watch">自选</a>
+  <a href="{{ url('/data/') }}" data-nav="data">数据</a>
   <button type="button" id="themeBtnMobile" class="btn icon">☾ 夜</button>
 </div>
 
+<script>window.ATLAS_GLOSS = {{ glossary_json|safe }};</script>
 <script src="{{ asset('atlas-charts.js') }}"></script>
 <script src="{{ asset('ui.js') }}"></script>
 <script src="{{ asset('app.js') }}"></script>

@@ -1,0 +1,77 @@
+{
+  "app": "atlas",
+  "kind": "watch-backup",
+  "version": 2,
+  "at": "2027-01-02T06:48:20.849Z",
+  "watch": {
+    "v": 3,
+    "groups": [
+      {
+        "id": "g_focus",
+        "name": "重点关注",
+        "codes": [
+          "sh600519",
+          "sz000001"
+        ]
+      },
+      {
+        "id": "g_long",
+        "name": "长期观察",
+        "codes": []
+      },
+      {
+        "id": "g_short",
+        "name": "短期观察",
+        "codes": []
+      },
+      {
+        "id": "gmye28nbcfy4t",
+        "name": "测试组",
+        "codes": []
+      }
+    ],
+    "meta": {
+      "sh600519": {
+        "name": "贵州茅台",
+        "market": "cn",
+        "added": "2027-01-02T06:48:13.130Z"
+      },
+      "sz000001": {
+        "name": "平安银行",
+        "market": "cn",
+        "added": "2027-01-02T06:48:17.160Z"
+      }
+    },
+    "view": {
+      "group": "gmye28nbcfy4t",
+      "sort": "chg"
+    }
+  },
+  "records": [
+    {
+      "id": "rmye28o369uue",
+      "code": "sh600519",
+      "name": "贵州茅台",
+      "text": "新记录：观察放量",
+      "tags": [
+        "当前观察"
+      ],
+      "at": "2027-01-02T06:48:19.698Z",
+      "upd": null
+    },
+    {
+      "id": "rmye28j0qhn29",
+      "code": "sh600519",
+      "name": "贵州茅台",
+      "text": "旧观察一条",
+      "tags": [
+        "风险"
+      ],
+      "at": "2026-01-01T00:00:00Z",
+      "upd": null
+    }
+  ],
+  "ann_read": {
+    "cn:1225762696": 1
+  }
+}

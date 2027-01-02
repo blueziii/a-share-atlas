@@ -1,0 +1,75 @@
+{% extends "layout.html" %}
+{% block title %}历史阶段对比 · 研究 · A股图鉴 Atlas{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="eyebrow">Research · Regimes</div>
+  <h1>历史阶段，<em>像现在的日子后来怎样</em></h1>
+  <p class="lede">把市场状态拆成<b>广度</b>与<b>波动</b>两条历史序列，找出「和现在同阶段」的历史日子，看它们<b>之后已实现</b>的波动与广度。<span class="muted">只描述已发生，<b>不给涨跌概率、不预测方向</b>。</span></p>
+  <div class="head-meta">
+    <span>面板 <b id="gPanel">—</b></span>
+    <span>历史 <b id="gHist">—</b></span>
+    <span>当前广度态 <b id="gBreadthNow">—</b></span>
+    <span>当前波动档 <b id="gVolNow">—</b></span>
+  </div>
+  <div class="head-pills" id="gHeadPills"></div>
+  <nav class="research-nav" aria-label="研究子页">
+    <a href="{{ url('/research/valuation') }}">指数估值</a>
+    <a href="{{ url('/research/industry') }}">行业研究</a>
+    <a href="{{ url('/research/flow') }}">资金研究</a>
+    <a href="{{ url('/research/patterns') }}">历史走势</a>
+    <a href="{{ url('/research/regimes') }}" class="on">阶段对比</a>
+  </nav>
+  <p class="note warn">验证边界：阶段→未来收益的关联大多不稳健（见 <code>docs/regime-validation.md</code> 288 项检验，仅「波动→已实现波动」通过全部检验）。因此本页<b>只回放已实现波动与广度</b>，不回放收益概率。</p>
+</header>
+
+<section class="sec" id="sec-breadth">
+  <div class="sec-head">
+    <span class="sec-no">01</span>
+    <div class="sec-title"><h2>广度状态历史</h2><p>上涨家数占比 + 20 日均线 + 65/35 经验阈值 · 阈值只是描述刻度，不是概率</p></div>
+    <div class="sec-actions"><span class="ui-badge" id="gBreadthBadge">—</span></div>
+  </div>
+  <div class="panel"><div class="panel-body"><div id="g-breadth"></div></div></div>
+</section>
+
+<section class="sec" id="sec-vol">
+  <div class="sec-head">
+    <span class="sec-no">02</span>
+    <div class="sec-title"><h2>波动水位历史</h2><p>20 日年化波动率 + 近 5 年分位（右轴）· 描述已实现波动幅度</p></div>
+    <div class="sec-actions"><span class="ui-badge" id="gVolBadge">—</span></div>
+  </div>
+  <div class="panel"><div class="panel-body"><div id="g-vol"></div></div></div>
+</section>
+
+<section class="sec" id="sec-like">
+  <div class="sec-head">
+    <span class="sec-no">03</span>
+    <div class="sec-title"><h2>像现在的阶段 · 后来已实现什么</h2><p>同广度态 + 同波动档的历史日子 → 之后 5/20/60 日的已实现波动与广度均值 · 不是收益预测</p></div>
+    <div class="sec-actions"><span class="ui-badge" id="gLikeBadge">—</span></div>
+  </div>
+  <div class="ui-grid g-rot">
+    <div class="panel"><div class="panel-body"><div id="g-fwd"></div></div></div>
+    <div class="panel">
+      <div class="panel-head"><div class="panel-title"><h3>同阶段样本</h3><p id="gLikeSub">—</p></div></div>
+      <div class="panel-body" style="padding:0 18px 6px"><div id="gLikeTable"></div></div>
+      <div class="panel-foot"><span class="src">A 股日线面板 · 已实现统计</span><span>样本不足照实写</span></div>
+    </div>
+  </div>
+  <p class="note" id="gLikeNote">—</p>
+</section>
+
+<footer class="method">
+  <div>
+    <h4>数据来源</h4>
+    <p><code>/api/market_history</code>（广度 / 波动 / 中位收益历史）+ <code>/api/today</code>（当前波动档与阈值）。面板为等权全市场口径。</p>
+  </div>
+  <div>
+    <h4>口径提醒</h4>
+    <p>广度态按 65/35 经验阈值分档；波动档按五档区间。同阶段 = 广度态与波动档都相同。forward 统计为<b>已实现</b>波动 / 广度均值，非收益概率。</p>
+  </div>
+  <div>
+    <h4>不做什么</h4>
+    <p>不给涨跌概率、不预测方向、不做买卖信号。阶段与未来收益的关联大多不稳健，本页只回放通过验证的「已实现波动」与广度描述。</p>
+  </div>
+</footer>
+{% endblock %}
+{% block scripts %}<script src="{{ asset('page-regimes.js') }}"></script>{% endblock %}

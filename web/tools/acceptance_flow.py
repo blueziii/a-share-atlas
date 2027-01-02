@@ -135,9 +135,9 @@ def test_entry_routing(browser):
                  json.dumps(old_ids, ensure_ascii=False) + ".includes(e.id))"))
     check(G, "新前端壳与资金脚本就位",
           js(pg, "!!window.AtlasChart && !!window.AtlasUI && !!window.Atlas && document.body.dataset.page==='flow'"))
-    check(G, "研究子页导航：估值 / 行业 / 资金 / 历史走势四页互通",
+    check(G, "研究子页导航：估值 / 行业 / 资金 / 历史走势 / 阶段五页互通",
           js(pg, "Array.from(document.querySelectorAll('.research-nav a')).map(a=>a.getAttribute('href')).join(',')") ==
-          "/research/valuation,/research/industry,/research/flow,/research/patterns")
+          "/research/valuation,/research/industry,/research/flow,/research/patterns,/research/regimes")
     no_errors(pg, errs, "资金页 1440", G)
     ctx.close()
 

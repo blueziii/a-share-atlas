@@ -4,7 +4,7 @@
   "checks": 76,
   "passed": 76,
   "failed": 0,
-  "seconds": 18.3,
+  "seconds": 20.7,
   "results": [
     {
       "group": "A 主入口",
@@ -20,21 +20,21 @@
     },
     {
       "group": "A 主入口",
-      "name": "旧 /watch 301 到新入口",
+      "name": "/watch 已是真实自选页 200",
       "status": "PASS",
-      "detail": "status=301 location=/"
+      "detail": ""
     },
     {
       "group": "A 主入口",
-      "name": "旧 /szzs 301 到新入口",
+      "name": "旧 /szzs 301 到新形态页",
       "status": "PASS",
-      "detail": "status=301 location=/"
+      "detail": "status=301 location=/research/patterns"
     },
     {
       "group": "A 主入口",
-      "name": "旧 /szzs/abc 301 到新入口",
+      "name": "旧 /szzs/abc 301 到新形态页",
       "status": "PASS",
-      "detail": "status=301 location=/"
+      "detail": "status=301 location=/research/patterns"
     },
     {
       "group": "A 主入口",
@@ -44,9 +44,9 @@
     },
     {
       "group": "A 主入口",
-      "name": "旧 /compare/about 仍可访问（Step 3 才换 301）",
+      "name": "旧 /compare/about 已 301 到 /data（收尾）",
       "status": "PASS",
-      "detail": "status=200"
+      "detail": "status=301 location=/data"
     },
     {
       "group": "A 主入口",
@@ -110,12 +110,6 @@
     },
     {
       "group": "A 主入口",
-      "name": "/compare/ 仍可访问",
-      "status": "PASS",
-      "detail": "status=200"
-    },
-    {
-      "group": "A 主入口",
       "name": "/v4/kit 仍可访问",
       "status": "PASS",
       "detail": "status=200"
@@ -131,6 +125,12 @@
       "name": "/v4/health 仍可访问",
       "status": "PASS",
       "detail": "status=200"
+    },
+    {
+      "group": "A 主入口",
+      "name": "/compare/ 已 301 到新形态页（收尾）",
+      "status": "PASS",
+      "detail": "301 /research/patterns"
     },
     {
       "group": "A 主入口",
@@ -170,9 +170,9 @@
     },
     {
       "group": "B 首屏 6 节",
-      "name": "首屏一句话填真实数据",
+      "name": "首屏一句话填实时 insight 标签与上涨家数",
       "status": "PASS",
-      "detail": "普涨日，看温度"
+      "detail": "普涨日，看温度 / up=4758"
     },
     {
       "group": "B 首屏 6 节",
@@ -188,9 +188,9 @@
     },
     {
       "group": "B 首屏 6 节",
-      "name": "页头写两个日期（快照日 / 面板日分列）",
+      "name": "页头写两个日期字段（快照日 / 面板日分列）",
       "status": "PASS",
-      "detail": "2026-12-31 / 2026-12-30"
+      "detail": "2026-12-31 / 2026-12-31"
     },
     {
       "group": "B 首屏 6 节",
@@ -284,9 +284,9 @@
     },
     {
       "group": "B 首屏 6 节",
-      "name": "今日温度两个口径分列（84.79% / 85.18%）",
+      "name": "今日温度两个口径分列（面板 / 全市场快照，不混用）",
       "status": "PASS",
-      "detail": ""
+      "detail": "—% / 今日同口径 · 面板 5,149 只 /  / 全市场快照 5,586 只：—（含北交所 437 只，不与左侧混用） /  / 涨停 / 跌停 / 89 / 36 / 涨 / 平"
     },
     {
       "group": "B 首屏 6 节",
@@ -370,13 +370,13 @@
       "group": "C 图表可用",
       "name": "缺失：温度全历史档写出缺失点数",
       "status": "PASS",
-      "detail": "missing=13"
+      "detail": "missing=11"
     },
     {
       "group": "C 图表可用",
       "name": "缺失：图脚写「未补零 / 未连线」",
       "status": "PASS",
-      "detail": "◈ 来源 A 股日线面板 · 数据日期 2026-12-31 · 口径 历史仅面板 5,149 只（沪深）；今日快照另列、不并入 · 单位 % · 缺失 13 点（未补零 / 未连线）"
+      "detail": "◈ 来源 A 股日线面板 · 数据日期 2026-12-31 · 口径 历史仅面板 5,149 只（沪深）；今日快照另列、不并入 · 单位 % · 缺失 11 点（未补零 / 未连线）"
     },
     {
       "group": "C 图表可用",
@@ -400,7 +400,7 @@
       "group": "C 图表可用",
       "name": "性能：一次范围切换重绘 < 100ms",
       "status": "PASS",
-      "detail": "1.0ms"
+      "detail": "1.8ms"
     },
     {
       "group": "C 图表可用",

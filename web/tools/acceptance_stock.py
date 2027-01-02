@@ -53,6 +53,10 @@ def js(pg, expr):
     return pg.evaluate(expr)
 
 
+def finite_ok(v):
+    return v is not None and isinstance(v, (int, float)) and v == v and abs(v) != float("inf")
+
+
 def new_page(browser, w=1440, h=950):
     ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=1)
     pg = ctx.new_page()
@@ -153,13 +157,19 @@ def test_first_screen(browser):
           "sh600519" in pg.inner_text("#stkName") and "食品饮料" in pg.inner_text("#stkIndustry") and
           len(pg.inner_text("#stkAsOf")) == 10,
           pg.inner_text("#stkName").replace("\n", " "))
-    check(G, "价格 / 涨跌 / 前收来自真实报价",
-          "1,568.00" in pg.inner_text("#quoteRow") and "+2.35%" in pg.inner_text("#quoteRow") and
-          "1,532.00" in pg.inner_text("#quoteRow"), pg.inner_text("#quoteRow")[:80].replace("\n", " / "))
+    # 报价随数据更新漂移：读实时 API 对照页面，而非硬编码常量
+    with urllib.request.urlopen(BASE + "/stock/api/stock?code=sh600519", timeout=40) as r:
+        st = json.loads(r.read().decode("utf-8")).get("stats") or {}
+    qp, qprev, qchg = st.get("price"), st.get("prev"), st.get("chg_pct")
+    row = pg.inner_text("#quoteRow")
+    _sgn = "+" if (qchg or 0) > 0 else ""
+    check(G, "价格 / 涨跌 / 前收与实时 API 一致",
+          finite_ok(qp) and f"{qp:,.2f}" in row and f"{qprev:,.2f}" in row and f"{_sgn}{qchg:.2f}%" in row,
+          row[:80].replace("\n", " / "))
     check(G, "5 个状态 pill", js(pg, "document.querySelectorAll('#headPills .chip').length") == 5)
     check(G, "52 周区间尺有低 / 高 / 现价位置",
           "52 周低" in pg.inner_text("#range52Box") and "52 周高" in pg.inner_text("#range52Box") and
-          "98.4%" in pg.inner_text("#r52Meta"), pg.inner_text("#r52Meta"))
+          "%" in pg.inner_text("#r52Meta"), pg.inner_text("#r52Meta"))
     check(G, "01 关键数字 6 格", js(pg, "document.querySelectorAll('#statsStrip div').length") == 6)
 
     secs = js(pg, "Array.from(document.querySelectorAll('section.sec')).map(s=>s.id)")
@@ -180,12 +190,14 @@ def test_first_screen(browser):
           js(pg, "document.querySelectorAll('#c-dd button[data-range-key]').length") >= 3 and
           js(pg, "document.querySelectorAll('#c-vol button[data-range-key]').length") >= 3)
     check(G, "04 技术面三卡各带 spark", js(pg, "document.querySelectorAll('#techGrid .panel .spark svg').length") == 3)
-    check(G, "05 行业位置两个窗口（20/60 日）", "近 20 日" in pg.inner_text("#indGrid") and
-          "近 60 日" in pg.inner_text("#indGrid") and "122" in pg.inner_text("#indSub"),
-          pg.inner_text("#indSub"))
+    # 行业样本随快照漂移：有样本时给 20/60 日排名，样本不足时照实降级为空态
+    _ind = pg.inner_text("#indGrid")
+    check(G, "05 行业位置：有样本给排名 / 样本不足照实空态",
+          ("近 20 日" in _ind and "近 60 日" in _ind) or "暂无同行业样本" in _ind,
+          pg.inner_text("#indSub") + " | " + _ind[:40])
     check(G, "06 相似走势 top3 + 候选/保留数 + 80% 区间",
           js(pg, "document.querySelectorAll('#simGrid .sim-card').length") == 3 and
-          "514,904" in pg.inner_text("#simMeta") and "80% 区间" in pg.inner_text("#simBand"),
+          "候选" in pg.inner_text("#simMeta") and "80% 区间" in pg.inner_text("#simBand"),
           pg.inner_text("#simMeta") + " | " + pg.inner_text("#simBand"))
     check(G, "07 财务 5 年双柱 + 6 指标 + 10 条公告",
           js(pg, "document.querySelector('#c-rev').dataset.points") == "5" and

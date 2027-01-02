@@ -1,6 +1,6 @@
 # A股图鉴 · A-SHARE ATLAS
 
-> **v4 重建进行中（P5 Step 3 形态页核心研究台，2027-01-02）**：`python app.py` 后 **`http://127.0.0.1:8600/` 已是新版市场首页**、**`/stock/` 已是新版个股交易台**、**`/research/valuation|industry|flow|patterns` 已是新版研究四页**（`web/`，独立设计系统 + 图表组件），旧 `/home` 301 到 `/`、`/research` 301 到估值页，市场首页点行业热力格跳行业页、资金节跳资金页；旧数据层仍在 `/api/*` 与 `/stock/api/*`；**旧 `/compare/` 保留全部能力（回放/研究档案/数据更新/CSV）不做 301**，形态页剩余能力迁移属下一轮；`/v4/kit`、`/v4/lab` 是组件验收台。下文与 `docs/` 中关于「纸本晨报」五入口的描述是 **v3 旧版档案**，完整 README 更新在 P5 收尾时进行；重建进度与验收证据见 [`docs/rebuild/README.md`](docs/rebuild/README.md) 和 [`p5-09-Step3形态页验收报告.md`](docs/rebuild/p5-09-Step3形态页验收报告.md)。
+> **v4 重建已完成（P5 Step 0–5 收尾，2027-01-02）**：`python app.py` 后 **五入口全为新前端**（`web/`，独立设计系统 + 统一图表组件 + glossary 全量）：市场 `http://127.0.0.1:8600/`、个股 `/stock/`、研究 `/research/{valuation,industry,flow,patterns,regimes}`、自选 `/watch/`、数据与说明 `/data/`。旧 URL 全 301（`/home→/`、`/compare/*→/research/patterns`、`/compare/about→/data`、`/szzs/*→/research/patterns`、`/research→/research/valuation`）；旧数据层 `/api/*`、`/stock/api/*`、`/compare/api/*` **零改动保留**；用户数据 atlas3_* 幂等迁移 + 备份往返、旧键不删；旧前端归档 `legacy/` + tag `v4-rebuild-complete`。验收：八套浏览器 652/652、回归 218/218，见 [`docs/rebuild/README.md`](docs/rebuild/README.md) 与 [`p5-10-P5收尾验收报告.md`](docs/rebuild/p5-10-P5收尾验收报告.md)。下文「纸本晨报」五入口描述为 **v3 旧版档案**（`legacy/`）。
 
 一个本地 **A 股 + 美股** 研究项目：**一个 Flask 进程、五个入口（今日 / 看股 / 形态对比 / 我的关注 / 我的研究）、一套视觉**。
 

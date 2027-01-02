@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f1ece0">
+<meta name="color-scheme" content="light">
+<script>(function(){try{if(localStorage.getItem('atlas-theme')==='dark'){var d=document.documentElement;d.setAttribute('data-theme','dark');var m=document.querySelector('meta[name="color-scheme"]');if(m)m.setAttribute('content','dark');var c=document.querySelector('meta[name="theme-color"]');if(c)c.setAttribute('content','#101214');}}catch(e){}})();</script>
+<!-- ATLAS_GUIDE -->
+<meta name="description" content="A股图鉴 · 看股：快速查看一只 A 股或美股的 K 线、区间涨跌、52周位置、波动与回撤。">
+<title>看股 · A股图鉴</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='4' fill='%23b23a24'/%3E%3Ctext x='32' y='46' font-size='42' font-family='serif' font-weight='700' text-anchor='middle' fill='%23fbf6e9'%3E%E9%89%B4%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/compare/app.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="stock-body">
+<a class="skip-link" href="#stockContent">跳到看股内容</a>
+
+<header class="topbar" id="topbar">
+  <div class="wrap topbar-in">
+    <div class="topbar-left">
+      <a class="brandmark" href="/home" aria-label="A股图鉴 · 首页"><span>鉴</span></a>
+      <a class="brandword" href="/home">A股图鉴</a>
+      <nav class="topnav" aria-label="站点导航">
+        <a href="/home" title="A股·今日：指数 / 涨跌家数 / 行业 / 国家队 ETF 资金">A股·今日</a>
+        <a href="/stock/" class="on" aria-current="page" title="看一只股票的 K 线与区间数据">看股</a>
+        <a href="/compare/" title="单只股票的历史相似行情 / 80% 区间 / 紫线">形态对比</a>
+        <a href="/watch" title="我的关注：自选分组、自选股列表与个股研究记录">我的关注</a>
+        <a href="/research" title="我的研究：研究记录备份 / 历史分析记录">我的研究</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <span class="data-date"><span class="mono">DATA AS OF</span> <b id="lastDate">—</b></span>
+      <button id="proToggle" class="theme-toggle pro-toggle" type="button" title="专业模式：显示统计口径与验证结果">专业模式</button>
+      <button id="themeToggle" class="theme-toggle" type="button" title="切换 纸本浅色 / 夜版 主题" aria-label="切换主题">☀ 白色</button>
+      <a class="toplink" href="/compare/">去形态对比 <span aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap stock-main">
+  <section class="stock-hero" aria-labelledby="stockTitle">
+    <div class="stock-hero-copy">
+      <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> STOCK LOOKUP <span class="slash">/</span> A-SHARE ATLAS</p>
+      <h1 id="stockTitle">看<em>股</em></h1>
+      <p class="stock-desc">搜一只 A 股或美股，先看它现在在哪、最近怎么走；想看历史相似形态，再带着它去「形态对比」。</p>
+    </div>
+    <div class="stock-search-block">
+      <p class="stock-search-label">SEARCH <span class="slash">/</span> 找一只股票</p>
+      <div class="search stock-search">
+        <svg class="search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13 13l4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <input id="q" type="search" placeholder="输入代码或名称：贵州茅台 / 宁德时代 / AAPL" autocomplete="off" aria-label="搜索股票" aria-controls="sug" aria-expanded="false">
+        <span class="search-kbd">/</span>
+        <div id="sug" role="listbox" aria-label="股票搜索建议"></div>
+      </div>
+      <div class="stock-samples" aria-label="示例股票">
+        <span>试试</span>
+        <button type="button" data-code="sh600519">贵州茅台</button>
+        <button type="button" data-code="sz300750">宁德时代</button>
+        <button type="button" data-code="usAAPL">Apple</button>
+      </div>
+      <div class="stock-samples stock-recent" id="stockRecent" aria-label="最近查看" hidden></div>
+    </div>
+  </section>
+
+  <div class="stock-layout">
+    <div class="stock-primary">
+  <section id="stockContent" class="stock-content" hidden aria-live="polite">
+    <div class="quote-card">
+      <div class="quote-main">
+        <div class="quote-title-row">
+          <h2 id="stockName">—</h2>
+          <button type="button" class="watch-btn" id="watchBtn" aria-pressed="false">☆ 加自选</button>
+        </div>
+        <div class="quote-code" id="stockCode">—</div>
+      </div>
+      <div class="quote-price">
+        <b id="stockPrice">—</b>
+        <span id="stockChg">—</span>
+      </div>
+      <div class="quote-meta" id="stockMeta"></div>
+    </div>
+
+    <section class="stk-verdict" id="stockVerdict" aria-label="一眼看懂"></section>
+
+    <section class="chart-card" aria-labelledby="stkChartTitle">
+      <div class="chart-card-head">
+        <div class="chart-card-title">
+          <p class="eyebrow">PRICE ACTION <span class="slash">/</span> K 线</p>
+          <h3 id="stkChartTitle">走势与量能</h3>
+        </div>
+        <span class="chart-hint">滚轮缩放 · 拖动平移 · 双击复位</span>
+      </div>
+      <div class="stock-toolbar">
+        <div class="seg" id="stkPeriods" role="group" aria-label="K 线周期">
+          <button type="button" data-v="d" class="on" aria-pressed="true">日线</button>
+          <button type="button" data-v="w" aria-pressed="false">周线</button>
+          <button type="button" data-v="m" aria-pressed="false">月线</button>
+        </div>
+        <div class="seg" id="stkRanges" role="group" aria-label="显示区间">
+          <button type="button" data-v="1y" class="on" aria-pressed="true">1年</button>
+          <button type="button" data-v="3y" aria-pressed="false">3年</button>
+          <button type="button" data-v="all" aria-pressed="false">全部</button>
+        </div>
+        <div class="chart-tools" role="group" aria-label="图表缩放">
+          <button type="button" id="stkZoomOut" title="缩小时间轴" aria-label="缩小时间轴">−</button>
+          <button type="button" id="stkZoomIn" title="放大时间轴" aria-label="放大时间轴">＋</button>
+          <button type="button" id="stkReset" title="恢复当前区间" hidden>复位</button>
+        </div>
+        <span class="stock-date" id="stkDate">—</span>
+      </div>
+      <div class="stock-readout" id="stockReadout">移动鼠标查看每根 K 线</div>
+      <div class="stock-legend" aria-hidden="true">
+        <span><i class="lg-ma5"></i>MA5</span>
+        <span><i class="lg-ma10"></i>MA10</span>
+        <span><i class="lg-ma20"></i>MA20</span>
+        <span><i class="lg-ma60"></i>MA60</span>
+        <span><i class="lg-vol"></i>成交量</span>
+        <span><i class="lg-vma"></i>量均5</span>
+      </div>
+      <div class="stock-chart" id="stockChart"></div>
+    </section>
+
+    <div class="stock-tabs" id="stockTabs" role="tablist" aria-label="个股研究分区">
+      <button type="button" role="tab" class="tab-btn on" data-stab="data" aria-selected="true">数据 · 表现</button>
+      <button type="button" role="tab" class="tab-btn" data-stab="risk" aria-selected="false">风险 · 行业</button>
+      <button type="button" role="tab" class="tab-btn" data-stab="tech" aria-selected="false">技术指标</button>
+      <button type="button" role="tab" class="tab-btn" data-stab="research" aria-selected="false">相似走势</button>
+      <button type="button" role="tab" class="tab-btn" data-stab="ann" aria-selected="false" id="stockAnnTab">公告 · 事件</button>
+      <button type="button" role="tab" class="tab-btn" data-stab="fin" aria-selected="false" id="stockFinTab">基本面</button>
+    </div>
+
+    <div class="stock-pane" data-stab-pane="data">
+    <section class="stats-section" aria-labelledby="stkStatsTitle">
+      <div class="block-head">
+        <div>
+          <p class="eyebrow">KEY STATS</p>
+          <h3 id="stkStatsTitle">关键数据</h3>
+        </div>
+        <span id="stkStatsMeta">日线口径</span>
+      </div>
+      <div class="stock-stats" id="stockStats"></div>
+    </section>
+      <section class="deep-card" aria-labelledby="stkPerfTitle">
+        <div class="deep-head">
+          <h3 id="stkPerfTitle">多周期表现</h3>
+          <span>本股 · 相对等权全市场</span>
+        </div>
+        <div class="perf-head" aria-hidden="true"><span>区间</span><span>本股</span><span>相对大盘</span></div>
+        <div id="stockPerf" class="perf-table"></div>
+      </section>
+    </div>
+
+    <div class="stock-pane" data-stab-pane="risk" hidden>
+      <section class="deep-card" id="stockRiskCard" aria-labelledby="stkRiskTitle">
+        <div class="deep-head">
+          <h3 id="stkRiskTitle">风险分析</h3>
+          <span>历史统计 · 不是预测</span>
+        </div>
+        <div id="stockRisk" class="risk-grid"></div>
+      </section>
+      <section class="deep-card" id="stockIndustryCard" aria-labelledby="stkIndusTitle">
+        <div class="deep-head">
+          <h3 id="stkIndusTitle">行业位置</h3>
+          <span id="stkIndusMeta">申万一级 · 近 20 日</span>
+        </div>
+        <div id="stockIndustry" class="industry-brief"></div>
+      </section>
+    </div>
+
+    <div class="stock-pane" data-stab-pane="tech" hidden>
+      <section class="deep-card" aria-labelledby="stkIndTitle">
+        <div class="deep-head">
+          <h3 id="stkIndTitle">技术指标</h3>
+          <span id="stkIndMeta">日线 · 截至 —</span>
+        </div>
+        <div id="stockIndicators" class="ind-grid"></div>
+        <p class="deep-note">MA 为简单移动平均，RSI 为 14 日，MACD(12,26,9)，KDJ(9,3,3)；量比 = 当日量 / 20 日均量。均为日线收盘口径，只作描述。</p>
+        <div class="pro-only">
+          <b>PRO / 技术指标口径（全部日线收盘，只作描述）</b>
+          <ul>
+            <li>MA5/10/20/60：N 日简单移动平均；乖离 = 现价 ÷ MA − 1。</li>
+            <li>RSI14：100 − 100 ÷ (1 + 14 日平均涨幅 ÷ 平均跌幅)。</li>
+            <li>MACD(12,26,9)：DIF = EMA12 − EMA26；DEA = EMA9(DIF)；HIST = (DIF − DEA) × 2。</li>
+            <li>KDJ(9,3,3)：RSV = (收盘 − 9日最低) ÷ (9日最高 − 9日最低) × 100；K/D 用 2/3·前值 + 1/3·新值 递推；J = 3K − 2D。</li>
+            <li>量比 = 当日量 ÷ 20 日均量；20/60 日年化波动 = 对数收益标准差 × √252 × 100。</li>
+            <li>历史验证（docs/regime-validation.md）：只有「波动率 → 未来已实现波动」通过全部样本外检验；技术指标不预测涨跌，不是买卖信号。</li>
+          </ul>
+        </div>
+      </section>
+    </div>
+
+    <div class="stock-pane" data-stab-pane="fin" hidden>
+      <section class="deep-card fin-card" id="finCard" aria-labelledby="finTitle">
+        <div class="deep-head">
+          <h3 id="finTitle">公司基本面</h3>
+          <span id="finMeta">—</span>
+        </div>
+        <div id="finHead" class="fin-head"></div>
+        <div class="fin-subtabs" id="finTabs" role="tablist" aria-label="基本面分区">
+          <button type="button" role="tab" class="fin-tab on" data-fin="overview" aria-selected="true">公司概况</button>
+          <button type="button" role="tab" class="fin-tab" data-fin="profit" aria-selected="false">盈利 · 成长</button>
+          <button type="button" role="tab" class="fin-tab" data-fin="cash" aria-selected="false">现金流 · 健康</button>
+          <button type="button" role="tab" class="fin-tab" data-fin="peer" aria-selected="false">同行比较</button>
+          <button type="button" role="tab" class="fin-tab" data-fin="source" aria-selected="false">报告 · 出处</button>
+        </div>
+        <div class="fin-pane" data-fin-pane="overview" id="finOverview"><div class="warn">加载中…</div></div>
+        <div class="fin-pane" data-fin-pane="profit" id="finProfit" hidden></div>
+        <div class="fin-pane" data-fin-pane="cash" id="finCash" hidden></div>
+        <div class="fin-pane" data-fin-pane="peer" id="finPeer" hidden></div>
+        <div class="fin-pane" data-fin-pane="source" id="finSource" hidden></div>
+        <p class="fin-foot">数据：东方财富 F10 财务数据（合并报表口径，利润表 / 现金流量表为<b>年初至今累计</b>）＋ 巨潮公告（对定期报告公告）。金额单位：人民币元（另注明除外）。<b>报告期结束日 ≠ 披露日</b>：每张表都带「披露日」，按时间回看请以披露日为准。缺失显示「—」，不补 0。这里只摆事实与规则提示，<b>不预测股价、不给评级</b>。</p>
+      </section>
+    </div>
+
+    <div class="stock-pane" data-stab-pane="ann" hidden>
+      <section class="deep-card ann-card" id="annCard" aria-labelledby="annTitle">
+        <div class="deep-head">
+          <h3 id="annTitle">公告 · 事件</h3>
+          <span id="annMeta">—</span>
+        </div>
+        <div id="annOverview" class="ann-ov" aria-live="polite"></div>
+        <div class="ann-tools">
+          <div class="ann-cats" id="annCats" role="group" aria-label="公告类别筛选"></div>
+          <div class="ann-tools-r">
+            <div class="search ann-search">
+              <svg class="search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13 13l4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              <input id="annQ" type="search" placeholder="搜公告标题关键词，如 增持 / 业绩" autocomplete="off" aria-label="搜索公告标题">
+            </div>
+            <select id="annRange" aria-label="时间范围">
+              <option value="3">近 3 个月</option>
+              <option value="6">近 6 个月</option>
+              <option value="12" selected>近 1 年</option>
+              <option value="36">近 3 年</option>
+              <option value="0">全部</option>
+            </select>
+            <button type="button" class="btn btn-ghost btn-sm" id="annRefresh" title="重新抓取这只股票的公告（增量）">刷新公告</button>
+          </div>
+        </div>
+        <div class="ann-active" id="annActive" hidden></div>
+        <div id="annList" class="ann-list" aria-live="polite"><div class="warn">加载中…</div></div>
+        <div class="ann-pager" id="annPager"></div>
+        <p class="ann-foot">公告来自巨潮资讯网（主）+ 上交所 / 深交所（核对）；分类是按标题关键词的规则分组，<b>不是利好利空判断</b>；摘要为规则抽取（逐条引用原文），一切以原文为准。公告日附近股价变化 ≠ 公告导致。</p>
+      </section>
+    </div>
+
+    <div class="stock-pane" data-stab-pane="research" hidden>
+      <section class="deep-card" id="stockSimilarCard" aria-labelledby="stkSimTitle">
+        <div class="deep-head">
+          <h3 id="stkSimTitle">历史相似走势</h3>
+          <span id="stkSimMeta">—</span>
+        </div>
+        <div id="stockSimilar" class="similar-brief"><div class="warn">加载中…</div></div>
+      </section>
+    </div>
+
+    <section class="deep-card stk-notes-card" id="stockNotesCard" aria-labelledby="stkNotesTitle">
+      <div class="deep-head">
+        <h3 id="stkNotesTitle">我的观察</h3>
+        <span>只存在本机 · 也出现在「我的关注」「我的研究」</span>
+      </div>
+      <div class="notes-form">
+        <textarea id="noteText" rows="3" maxlength="1200" aria-label="研究记录" placeholder="记一笔：为什么关注它？现在看到了什么？…（想到什么写什么，下面的标签可不选）"></textarea>
+        <button type="button" class="btn btn-accent" id="noteSave">记一笔</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="noteCancel" hidden>取消</button>
+      </div>
+      <div class="wtag-row" id="noteTags" role="group" aria-label="可选标签（不选也行）"></div>
+      <div id="stockNotes" class="notes-list"></div>
+    </section>
+    <div class="stock-actions">
+      <a id="toCompare" class="btn stock-to-compare" href="/compare/">带着这只股票去形态对比 <span aria-hidden="true">→</span></a>
+      <span class="stock-note">日线收盘口径 · 历史数据由 A股图鉴日线面板提供 · 只作研究参考</span>
+    </div>
+  </section>
+  <div id="stockEmpty" class="stock-empty" role="status">正在载入股票清单…</div>
+    </div>
+    <aside class="stock-side" aria-label="我的自选">
+      <section class="watch-panel" id="watchPanel" aria-labelledby="watchTitle">
+        <div class="watch-head">
+          <div>
+            <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> WATCHLIST <span class="slash">/</span> 自选</p>
+            <h2 id="watchTitle">我的自选</h2>
+          </div>
+          <span class="watch-count" id="watchCount">0 只</span>
+        </div>
+        <div id="stockWatch" class="watch-list" aria-live="polite"></div>
+        <p class="watch-foot">分组、排序与研究记录都在 <a href="/watch">我的关注 →</a>　·　<a href="/research">我的研究</a></p>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-in">
+    <div class="footer-brand">
+      <span class="brandmark brandmark-fade" aria-hidden="true"><span>鉴</span></span>
+      <div><b>A股图鉴 · 看股</b><p>日线收盘口径 · 只作研究参考</p></div>
+    </div>
+    <div class="footer-meta"><a href="#topbar" class="to-top">回到顶部 ↑</a></div>
+  </div>
+</footer>
+
+<script src="/static/atlas-watch.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

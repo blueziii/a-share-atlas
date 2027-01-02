@@ -48,8 +48,10 @@ def test_patterns_route_and_legacy_preserved():
     assert app.index('@app.get("/research/patterns")') < app.index('@app.get("/<path:rest>")')
     assert '"stage": "step3-patterns"' in app
     assert '"pages": ["market", "stock", "valuation", "industry", "flow", "patterns", "kit", "lab"]' in app
-    # 旧 /compare/ 不做 301（回放/档案/更新尚未迁移，避免丢能力）
-    assert '"/compare": "/"' not in app and '"/compare/": "/"' not in app
+    # 收尾：/compare/api/* 仍由旧 app 提供，其余 /compare/* 301 到新形态页（能力已迁移）
+    today = _text(ROOT / "today" / "app.py")
+    assert "class _CompareMount" in today, "缺 /compare 分发（api 保留 + 其余 301）"
+    assert 'mounts["/compare"] = _CompareMount(compare_legacy, web)' in today
     for tpl in ("valuation.html", "industry.html", "flow.html", "patterns.html"):
         s = _text(WEB / "templates" / tpl)
         assert 'href="{{ url(\'/research/patterns\') }}"' in s, f"{tpl} 历史走势入口仍是占位"
@@ -69,8 +71,11 @@ def test_patterns_template_five_sections():
     assert "/static/" not in s and "compare/static" not in s, "引用了旧静态资源"
     for oldid in ("topbar", "picker", "archiveDrawer", "updpanel", "segP", "quickLens"):
         assert f'id="{oldid}"' not in s, f"混入了旧 compare DOM id: {oldid}"
-    for word in ("不预测方向", "不给涨跌概率", "回放", "/compare/", "不做 301", "medoid"):
+    for word in ("不预测方向", "不给涨跌概率", "回放", "301", "medoid", "研究档案", "导出 CSV", "专业模式"):
         assert word in s, f"模板缺少口径/边界约束: {word}"
+    for hid in ("pBack", "p-replay", "pReplayStats", "pReplayNote", "pDrawer", "pArchiveList",
+                "pArchiveBadge", "pCsv", "pSave", "pUpdOne", "pUpdAll", "pUpdPanel", "pPro", "pTrack"):
+        assert f'id="{hid}"' in s, f"缺少剩余能力容器 {hid}"
 
 
 def test_patterns_page_only_writes_spec():
@@ -80,8 +85,11 @@ def test_patterns_page_only_writes_spec():
     for t in ("type: 'kline'", "type: 'spark'", "type: 'bars'", "type: 'line'"):
         assert t in s, f"缺少图型 {t}"
     for api in ("API + '/stocks?period='", "API + '/overview?period='", "API + '/analog?period='",
-                "API + '/trend?period='"):
+                "API + '/trend?period='", "API + '/replay?period='", "API + '/track?period='",
+                "API + '/update/status'", "API + '/update?code='", "API + '/update_all?market='"):
         assert api in s, f"没有接真实 API: {api}"
+    for cap in ("atlas3_patterns", "atlas3-pro", "exportCsv", "saveStudy", "startUpdate", "setPro", "loadReplay"):
+        assert cap in s, f"缺少剩余能力: {cap}"
     # 形态页换研究/换周期用 destroy+mount 管理实例（数据结构变化大），选窗复用 zoomTo 不重建
     for cap in ("bands:", "zoom:", "legend:", "source:", "asof:", "scope:", "note:",
                 "zoomTo", "tip:", "destroy()"):
@@ -94,7 +102,7 @@ def test_acceptance_patterns_script_coverage():
     s = _text(WEB / "tools" / "acceptance_patterns.py")
     for fn in ("test_entry_routing", "test_first_screen", "test_interactions", "test_responsive"):
         assert fn in s, f"验收脚本缺少 {fn}"
-    for cap in ("/research/patterns", "不 301", "console/page error", "快捷 L", "前移", "框选=选窗",
+    for cap in ("/research/patterns", "301", "console/page error", "快捷 L", "前移", "框选=选窗",
                 "周期切换", "H 切换", "悬停", "缩放", "图例", "缺失一致性", "主题", "横向滚动"):
         assert cap in s, f"验收脚本缺少覆盖: {cap}"
 

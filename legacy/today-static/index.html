@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f1ece0">
+<meta name="color-scheme" content="light">
+<script>(function(){try{if(localStorage.getItem('atlas-theme')==='dark'){var d=document.documentElement;d.setAttribute('data-theme','dark');var m=document.querySelector('meta[name="color-scheme"]');if(m)m.setAttribute('content','dark');var c=document.querySelector('meta[name="theme-color"]');if(c)c.setAttribute('content','#101214');}}catch(e){}})();</script>
+<!-- ATLAS_GUIDE -->
+<meta name="description" content="A股·今日：一页看完今天的 A 股——指数、涨跌家数、申万一级行业、国家队 ETF 资金。">
+<title>A股·今日 · A股图鉴</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='4' fill='%23b23a24'/%3E%3Ctext x='32' y='46' font-size='40' font-family='serif' font-weight='700' text-anchor='middle' fill='%23fbf6e9'%3E%E9%89%B4%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<a class="skip-link" href="#content">跳到行情内容</a>
+
+<header class="topbar" id="topbar">
+  <div class="wrap topbar-in">
+    <div class="topbar-left">
+      <a class="brandmark" href="/home" aria-label="A股图鉴 · A股·今日"><span>鉴</span></a>
+      <a class="brandword" href="/home">A股图鉴</a>
+      <nav class="topnav" aria-label="站点导航">
+        <a href="/home" class="on" aria-current="page" title="首页：A股·今日">A股·今日</a>
+        <a href="/stock/" title="看一只股票的 K 线与区间数据">看股</a>
+        <a href="/compare/" title="单只股票的历史相似行情 / 80% 区间 / 紫线">形态对比</a>
+        <a href="/watch" title="我的关注：自选分组、自选股列表与个股研究记录">我的关注</a>
+        <a href="/research" title="我的研究：研究记录备份 / 历史分析记录">我的研究</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <span class="data-date"><span class="mono">SESSION</span> <b id="asof">—</b></span>
+      <button id="proToggle" class="theme-toggle pro-toggle" type="button" title="专业模式：显示统计口径与验证结果">专业模式</button>
+      <button id="themeToggle" class="theme-toggle" type="button" title="切换 纸本浅色 / 夜版 主题" aria-label="切换主题">☀ 白色</button>
+      <button id="copySummary" class="btn btn-ghost btn-sm" title="复制今日市场摘要">复制摘要</button>
+      <button id="refresh" class="btn btn-ghost btn-sm" title="强制重抓今日数据">刷新数据</button>
+      <span id="built" class="build" title="数据生成时间">—</span>
+    </div>
+  </div>
+</header>
+
+<section class="hero hero-compact" aria-labelledby="todayTitle">
+  <div class="hero-grid wrap">
+    <div class="hero-main">
+      <p class="eyebrow hero-eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> A-SHARE ATLAS <span class="slash">/</span> DAILY BRIEF</p>
+      <h1 class="hero-title" id="todayTitle"><span>A股</span><span class="outline">今日</span></h1>
+      <p class="hero-tagline">把今天的 A 股，一页<em>看完</em>。</p>
+      <p class="hero-desc">先看今天的结论（今日市场解读），再看指数与涨跌，深度内容按需展开。<b>不预判明天，只把今天摆清楚。</b></p>
+      <div class="hero-principles" aria-label="页面内容">
+        <span>指数全景</span>
+        <span>涨跌分布</span>
+        <span>申万一级</span>
+        <span>ETF 份额</span>
+      </div>
+    </div>
+
+    <aside class="hero-card market-card" aria-label="市场温度速览">
+      <div class="hero-card-head">
+        <span>MARKET TEMPERATURE</span>
+        <span class="mono" id="heroDate">—</span>
+      </div>
+      <div class="pulse-main">
+        <div class="pulse-number" id="heroMedian">—</div>
+        <div class="pulse-copy">
+          <b>涨跌中位数</b>
+          <p><span id="heroClock">盘后</span> · 全市场 <span id="heroStocks">—</span> 只 A 股</p>
+        </div>
+      </div>
+      <div class="pulse-bar" aria-hidden="true">
+        <span class="pulse-up" id="heroBarUp"></span>
+        <span class="pulse-flat" id="heroBarFlat"></span>
+        <span class="pulse-down" id="heroBarDown"></span>
+      </div>
+      <div class="pulse-legend">
+        <span class="pulse-legend-up">上涨 <b id="heroUp">—</b></span>
+        <span class="pulse-legend-flat">平 <b id="heroFlat">—</b></span>
+        <span class="pulse-legend-down">下跌 <b id="heroDown">—</b></span>
+      </div>
+      <div class="hero-card-foot">
+        <div><span>LIMIT UP</span><b id="heroLimitUp">—</b><small>涨停</small></div>
+        <div><span>LIMIT DOWN</span><b id="heroLimitDown">—</b><small>跌停</small></div>
+        <div><span>AMOUNT</span><b id="heroAmount">—</b><small>全部成交</small></div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<main class="wrap main" id="main">
+  <div id="loading" class="loading" role="status">
+    <div class="loading-mark" aria-hidden="true"></div>
+    <div id="loadingText">正在抓取今日数据…</div>
+    <small>首次约 15 秒 · 新浪财经 / 上交所 / 深交所</small>
+  </div>
+
+  <div id="content" hidden>
+    <section class="panel insight-panel reveal" id="insightPanel" aria-labelledby="insightTitle"></section>
+    <section class="panel dq-panel reveal" id="dataQuality" aria-label="数据状态"></section>
+    <div id="continueBar" class="continue-bar" hidden></div>
+
+    <div class="today-overview" id="todayOverview">
+    <section class="panel reveal" aria-labelledby="idxTitle">
+      <div class="section-head">
+        <span class="section-num" aria-hidden="true">01</span>
+        <div class="head-copy"><p class="eyebrow">INDICES</p><h2 id="idxTitle">主要指数</h2></div>
+        <span class="hint">红涨绿跌 · 成交额为当日</span>
+      </div>
+      <div id="indexes" class="idx"></div>
+    </section>
+
+    <section class="panel reveal" aria-labelledby="breadthTitle">
+      <div class="section-head">
+        <span class="section-num" aria-hidden="true">02</span>
+        <div class="head-copy"><p class="eyebrow">RETURN DISTRIBUTION</p><h2 id="breadthTitle">涨跌分布</h2></div>
+        <span class="hint" id="breadthHint"></span>
+      </div>
+      <div id="breadth"></div>
+    </section>
+
+    </div>
+
+    <div class="today-depth" id="todayDepth">
+      <div class="depth-head">
+        <div class="depth-title"><p class="eyebrow">MARKET IN DEPTH</p><h2 id="depthTitle">盘面深看</h2></div>
+        <div class="depth-tabs" id="depthTabs" role="tablist" aria-label="市场深度视图">
+          <button type="button" role="tab" class="tab-btn on" data-depth="state" aria-selected="true">市场状态</button>
+          <button type="button" role="tab" class="tab-btn" data-depth="p2" aria-selected="false">波动 · 轮动</button>
+          <button type="button" role="tab" class="tab-btn" data-depth="sector" aria-selected="false">行业排行</button>
+          <button type="button" role="tab" class="tab-btn" data-depth="etf" aria-selected="false">ETF 份额</button>
+          <button type="button" role="tab" class="tab-btn" data-depth="history" aria-selected="false">历史比较</button>
+        </div>
+      </div>
+      <div class="glance-strip" id="glanceStrip" aria-label="四维状态速览"></div>
+
+      <div class="depth-pane" data-pane="state">
+    <section class="panel regime-panel reveal" id="regimePanel" aria-labelledby="regimeTitle"></section>
+
+      </div>
+      <div class="depth-pane" data-pane="p2" hidden>
+    <section class="panel reveal" id="p2Panel" aria-labelledby="p2Title"></section>
+
+      </div>
+      <div class="depth-pane" data-pane="sector" hidden>
+    <section class="panel reveal" aria-labelledby="sectorTitle">
+      <div class="section-head">
+        <span class="section-num" aria-hidden="true">05</span>
+        <div class="head-copy"><p class="eyebrow">SECTORS · SW LEVEL 1</p><h2 id="sectorTitle">行业排行</h2></div>
+        <span class="hint">申万一级 · 等权平均涨跌 · 家数「涨/总数」</span>
+      </div>
+      <div class="sector-tools">
+        <div class="search small-search">
+          <svg class="search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13 13l4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <input id="secQ" type="search" placeholder="筛选行业，如：银行 / 电子" autocomplete="off" aria-label="筛选行业">
+        </div>
+        <div class="seg" id="secSort" role="group" aria-label="行业排序">
+          <button type="button" data-sort="pct" class="on" aria-pressed="true">涨跌幅</button>
+          <button type="button" data-sort="up" aria-pressed="false">上涨占比</button>
+        </div>
+        <span class="sector-count" id="secCount"></span>
+      </div>
+      <div id="sectors"></div>
+    </section>
+
+      </div>
+      <div class="depth-pane" data-pane="etf" hidden>
+    <section class="panel reveal" aria-labelledby="etfTitle">
+      <div class="section-head">
+        <span class="section-num" aria-hidden="true">06</span>
+        <div class="head-copy"><p class="eyebrow">NATIONAL TEAM · ETF FLOW</p><h2 id="etfTitle">ETF 份额变化</h2></div>
+        <span class="hint">每日盘后由交易所公示</span>
+      </div>
+      <div id="national"></div>
+    </section>
+
+      </div>
+      <div class="depth-pane" data-pane="history" hidden>
+    <section class="panel reveal" aria-labelledby="shareTitle">
+      <div class="section-head">
+        <span class="section-num" aria-hidden="true">07</span>
+        <div class="head-copy"><p class="eyebrow">5-YEAR RELATIONSHIP</p><h2 id="shareTitle">历史比较 · ETF 份额 × 上证指数</h2></div>
+        <span class="hint">份额涨 = 一级市场净申购 · 看它和指数走势的关系</span>
+      </div>
+      <div class="shctl">
+        <div class="seg" id="shSeg" role="group" aria-label="时间周期">
+          <button type="button" data-v="d" aria-pressed="false">日</button>
+          <button type="button" data-v="w" class="on" aria-pressed="true">周</button>
+          <button type="button" data-v="m" aria-pressed="false">月</button>
+        </div>
+        <select id="shSel" aria-label="ETF 标的"></select>
+        <span class="shzoom-ctl" data-zoom-ctl role="group" aria-label="时间区间缩放">
+          <button type="button" data-zoom="out" title="缩小时间范围">−</button>
+          <span data-zoom-label title="当前缩放比例">100%</span>
+          <button type="button" data-zoom="in" title="放大时间范围">+</button>
+          <button type="button" data-zoom="reset" title="恢复全部时间">复位</button>
+        </span>
+        <span class="shnote" id="shNote">—</span>
+      </div>
+      <div class="sh-summary" id="shSummary"></div>
+      <div id="shchart" class="shchart" title="滚轮缩放 · 放大后拖动平移 · 双击复位"></div>
+      <div class="shlegend">
+        <span><i class="sw sw-share"></i>ETF 份额（亿份 · 左轴）</span>
+        <span><i class="sw sw-idx"></i>上证指数（右轴）</span>
+        <span><i class="sw sw-net"></i>估算净申购（亿元 · 下方柱）</span>
+        <span class="shscroll">← 左右滑动看全图 →</span>
+      </div>
+    </section>
+
+      </div>
+    </div>
+
+    <section class="panel stylepe-panel reveal" id="stylePePanel" aria-labelledby="stylePeTitle">
+      <div class="section-head">
+        <span class="section-num" aria-hidden="true">08</span>
+        <div class="head-copy"><p class="eyebrow">STYLE VALUATION · SW STYLE INDICES</p><h2 id="stylePeTitle">市场风格估值</h2></div>
+        <span class="hint" id="stylePeHint">申万风格指数 · 市盈率（PE）历史 · 数据：申万宏源研究 指数分析</span>
+      </div>
+      <div id="stylePeCards" class="sp-cards"><div class="warn">正在读取风格估值…</div></div>
+      <div class="sp-bar">
+        <div class="seg sp-seg" id="stylePeRange" role="group" aria-label="时间范围">
+          <button type="button" data-v="1y" aria-pressed="false">近 1 年</button>
+          <button type="button" data-v="3y" aria-pressed="false">近 3 年</button>
+          <button type="button" data-v="5y" class="on" aria-pressed="true">近 5 年</button>
+          <button type="button" data-v="all" aria-pressed="false">全部历史</button>
+        </div>
+        <div class="sp-legend" id="stylePeLegend" role="group" aria-label="图例：点一下隐藏 / 显示这条线"></div>
+        <span class="sp-read" id="stylePeRead">把鼠标放到图上：看那一天的四个 PE</span>
+      </div>
+      <div class="sp-chart" id="stylePeChart" role="img" aria-label="申万大盘、中盘、小盘、新股四个风格指数的历史市盈率（PE）折线图"></div>
+      <div class="sp-notes">
+        <div class="sp-note"><b>四条线是什么</b>
+          <ul>
+            <li><i class="sp-dot d1"></i><b>大盘</b>（申万大盘指数 801811）：观察大市值股票的估值变化。</li>
+            <li><i class="sp-dot d2"></i><b>中盘</b>（申万中盘指数 801812）：观察中等市值股票的估值变化。</li>
+            <li><i class="sp-dot d3"></i><b>小盘</b>（申万小盘指数 801813）：观察小市值股票的估值变化。</li>
+            <li><i class="sp-dot d4"></i><b>新股</b>（申万新股指数 801863）：观察新上市股票群体的估值变化。</li>
+          </ul>
+        </div>
+        <div class="sp-note"><b>PE 是什么口径</b>
+          <p>PE（市盈率）= 总市值 ÷ 归母净利润。<b>本页四条线都取申万宏源研究「指数分析」日报里的同一个字段「市盈率(倍)」</b>（整体法：成份股总市值 ÷ 成份股归母净利润合计，滚动口径）；四条线同一天、同一来源、同一算法。
+             纵轴是<b>对数刻度</b>：新股指数 PE 可以到几百倍，线性刻度会把另外三条线压成一条。</p>
+        </div>
+        <div class="sp-note"><b>历史分位</b>
+          <p>分位 = <b>所选时间窗口内，PE 低于当前值的交易日占比（%）</b>。比如「近 5 年 45% 分位」= 过去 5 年里 45% 的交易日 PE 比现在低。每条线只和<b>它自己</b>的历史比。</p>
+        </div>
+        <div class="sp-note"><b>为什么不能只看 PE 绝对值</b>
+          <p>四种风格的盈利结构不同（银行、周期、成长、新股的利润波动和资产轻重都不一样），绝对 PE 高低不能直接比谁更便宜 —— <b>先看各自处在自己历史的什么位置</b>。</p>
+        </div>
+        <div class="sp-note"><b>亏损和盈利波动</b>
+          <p>公司亏损时 PE 为负、没有意义（本图把 PE ≤ 0 当作缺失，不补 0）；盈利骤降时 PE 会被动抬高（新股指数 PE 数百倍往往就是这种）。所以 PE 的极端值要结合盈利去看。</p>
+        </div>
+        <p class="sp-disc"><b>提示：</b>历史估值位置不代表未来涨跌，也不是买卖信号。数据来自申万宏源研究指数分析日报，本地缓存；缺失显示为空缺、不补数。</p>
+      </div>
+    </section>
+
+    <section class="panel method-panel reveal">
+      <details class="method">
+        <summary><span class="eyebrow">METHOD</span><b>这一页的数字怎么来的（口径 / 坑）</b></summary>
+        <div class="method-body">
+          <ul>
+            <li><b>指数 / 涨跌家数 / 行业</b>：新浪行情。全市场 5600+ 只 A 股逐只取涨跌幅 → 涨/平/跌家数、涨跌停家数、中位数、分布。
+              「涨停」按板块阈值判断（主板 10%、创业板/科创板 20%、北交所 30%、ST 5%），新股（N/C 开头）不计。</li>
+            <li><b>国家队资金 = ETF 份额变化</b>：ETF 份额只有一级市场申购/赎回才会变（二级市场买卖不改变份额）。
+              当日份额 − 前一日份额 = 当日净申购；× 当日收盘价 ≈ 当日净买入金额。</li>
+            <li><b>份额数据</b>：上交所「ETF规模」+ 深交所「基金规模」，收盘清算后公布（约 17:00 后）。所以<b>盘中看不到</b>，只能看前一交易日。</li>
+            <li><b>只是「疑似国家队」</b>：份额大增也可能是套利资金 / 险资 / 机构配置 / 新发。要「金额大 + 落在宽基 + 持续 + 大盘下跌时」才像。</li>
+            <li><b>核心池名单</b>在 <code>config.json</code> 里，可改（默认是汇金常增持的 8 只大宽基）。</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-in">
+    <div class="footer-brand">
+      <span class="brandmark brandmark-fade" aria-hidden="true"><span>鉴</span></span>
+      <div>
+        <b>A股图鉴 · A股·今日</b>
+        <p>数据来源：新浪财经 · 上交所 · 深交所 ｜ 仅供研究参考，不构成投资建议</p>
+      </div>
+    </div>
+    <div class="footer-meta">
+      <span>日线收盘口径</span>
+      <a href="#topbar" class="to-top" aria-label="回到顶部">回到顶部 ↑</a>
+    </div>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/static/atlas-watch.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

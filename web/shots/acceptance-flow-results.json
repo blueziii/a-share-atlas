@@ -4,7 +4,7 @@
   "checks": 86,
   "passed": 86,
   "failed": 0,
-  "seconds": 23.8,
+  "seconds": 23.6,
   "results": [
     {
       "group": "A 路由架构",
@@ -94,13 +94,13 @@
       "group": "A 路由架构",
       "name": "只加载 /a/* 新资源，无 /static/",
       "status": "PASS",
-      "detail": "['/a/atlas.css', '/a/atlas-charts.js', '/a/ui.js', '/a/app.js', '/a/page-flow.js']"
+      "detail": "['/a/atlas.css', '/a/atlas-charts.js', '/a/app.js', '/a/ui.js', '/a/page-flow.js']"
     },
     {
       "group": "A 路由架构",
       "name": "页面脚本只有 v4 四件套 + page-flow.js",
       "status": "PASS",
-      "detail": "['/a/atlas.css', '/a/atlas-charts.js', '/a/ui.js', '/a/app.js', '/a/page-flow.js']"
+      "detail": "['/a/atlas.css', '/a/atlas-charts.js', '/a/app.js', '/a/ui.js', '/a/page-flow.js']"
     },
     {
       "group": "A 路由架构",
@@ -116,7 +116,7 @@
     },
     {
       "group": "A 路由架构",
-      "name": "研究子页导航：估值 / 行业 / 资金 / 历史走势四页互通",
+      "name": "研究子页导航：估值 / 行业 / 资金 / 历史走势 / 阶段五页互通",
       "status": "PASS",
       "detail": ""
     },
@@ -484,7 +484,7 @@
       "group": "C 图表可用",
       "name": "refreshAll 重绘 < 100ms",
       "status": "PASS",
-      "detail": "7.1ms"
+      "detail": "6.7ms"
     },
     {
       "group": "C 图表可用",

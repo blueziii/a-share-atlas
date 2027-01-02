@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f1ece0">
+<meta name="color-scheme" content="light">
+<script>(function(){try{if(localStorage.getItem('atlas-theme')==='dark'){var d=document.documentElement;d.setAttribute('data-theme','dark');var m=document.querySelector('meta[name="color-scheme"]');if(m)m.setAttribute('content','dark');var c=document.querySelector('meta[name="theme-color"]');if(c)c.setAttribute('content','#101214');}}catch(e){}})();</script>
+<!-- ATLAS_GUIDE -->
+<meta name="description" content="A股图鉴 · 我的研究：自选股摘要、个股研究记录、历史分析记录、JSON 备份与恢复（全部保存在本机浏览器）。">
+<title>我的研究 · A股图鉴</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='4' fill='%23b23a24'/%3E%3Ctext x='32' y='46' font-size='42' font-family='serif' font-weight='700' text-anchor='middle' fill='%23fbf6e9'%3E%E9%89%B4%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<a class="skip-link" href="#rMain">跳到我的研究内容</a>
+
+<header class="topbar" id="topbar">
+  <div class="wrap topbar-in">
+    <div class="topbar-left">
+      <a class="brandmark" href="/home" aria-label="A股图鉴 · 首页"><span>鉴</span></a>
+      <a class="brandword" href="/home">A股图鉴</a>
+      <nav class="topnav" aria-label="站点导航">
+        <a href="/home" title="A股·今日：指数 / 涨跌家数 / 行业 / 国家队 ETF 资金">A股·今日</a>
+        <a href="/stock/" title="看一只股票的 K 线与区间数据">看股</a>
+        <a href="/compare/" title="单只股票的历史相似行情 / 80% 区间 / 紫线">形态对比</a>
+        <a href="/watch" title="我的关注：自选分组、自选股列表与个股研究记录">我的关注</a>
+        <a href="/research" class="on" aria-current="page" title="研究记录备份 / 历史分析记录">我的研究</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <button id="themeToggle" class="theme-toggle" type="button" title="切换 纸本浅色 / 夜版 主题" aria-label="切换主题">☀ 白色</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap research-main" id="rMain">
+  <section class="research-hero" aria-labelledby="rTitle">
+    <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> MY RESEARCH <span class="slash">/</span> LOCAL ONLY</p>
+    <h1 id="rTitle">我的<em>研究</em></h1>
+    <p class="research-lede">自选股、个股研究记录、历史分析记录 —— 都在这一页。<b>全部只存在这台电脑的浏览器里</b>（localStorage），不上传，也不跨设备。关注列表与研究记录在 <a href="/watch">我的关注</a> 里写。</p>
+    <div class="research-counts" id="rCounts" aria-live="polite"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="rWatchTitle">
+    <div class="section-head">
+      <span class="section-num" aria-hidden="true">01</span>
+      <div class="head-copy"><p class="eyebrow">WATCHLIST</p><h2 id="rWatchTitle">自选股 · 我的关注</h2></div>
+      <span class="hint">分组、排序、研究记录都在「我的关注」</span>
+    </div>
+    <div id="rWatch" class="r-watchsum"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="rNotesTitle">
+    <div class="section-head">
+      <span class="section-num" aria-hidden="true">02</span>
+      <div class="head-copy"><p class="eyebrow">OBSERVATION NOTES</p><h2 id="rNotesTitle">个股观察记录</h2></div>
+      <span class="hint">在「看股」或「我的关注」里记一笔 · 可改可删</span>
+    </div>
+    <div id="rNotes" class="r-list"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="rSavedTitle">
+    <div class="section-head">
+      <span class="section-num" aria-hidden="true">03</span>
+      <div class="head-copy"><p class="eyebrow">SAVED ANALYSES</p><h2 id="rSavedTitle">历史分析记录</h2></div>
+      <span class="hint">来自「形态对比」页的「存入档案」</span>
+    </div>
+    <div id="rSaved" class="r-list"></div>
+  </section>
+
+  <section class="panel" id="backup" aria-labelledby="rBackupTitle">
+    <div class="section-head">
+      <span class="section-num" aria-hidden="true">04</span>
+      <div class="head-copy"><p class="eyebrow">BACKUP / RESTORE</p><h2 id="rBackupTitle">备份与恢复</h2></div>
+      <span class="hint">自选分组 + 研究记录 + 历史分析 → 一个 JSON 文件</span>
+    </div>
+    <div class="r-bk">
+      <div class="r-bk-col">
+        <h3>导出备份</h3>
+        <p>把「我的关注」（分组、股票）与全部个股研究记录、历史分析档案导出成一个 JSON 文件。换浏览器 / 重装 / 清缓存前先导一份。</p>
+        <button type="button" class="btn btn-accent" id="bkExport">导出备份（JSON）</button>
+        <span id="bkExportNote" class="hint" aria-live="polite"></span>
+      </div>
+      <div class="r-bk-col">
+        <h3>从备份恢复</h3>
+        <p>选一个之前导出的备份文件 → 校验 → <b>覆盖</b>当前的自选分组与研究记录（行情缓存不在备份里，恢复后会自动重新拉）。</p>
+        <label class="btn" for="bkFile">选择备份文件…</label>
+        <input id="bkFile" type="file" accept=".json,application/json" hidden>
+        <span id="bkNote" class="hint" aria-live="polite"></span>
+      </div>
+    </div>
+  </section>
+
+  <p class="note">以上内容仅保存在本机浏览器；换浏览器 / 清缓存会丢 —— 用上面的「导出备份」。历史统计不构成未来预测或买卖建议；研究记录只是你自己的观察。</p>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-in">
+    <div class="footer-brand">
+      <span class="brandmark brandmark-fade" aria-hidden="true"><span>鉴</span></span>
+      <div><b>A股图鉴 · 我的研究</b><p>本地存储 · 只作研究参考</p></div>
+    </div>
+    <div class="footer-meta"><a href="#topbar" class="to-top">回到顶部 ↑</a></div>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/static/atlas-watch.js"></script>
+<script src="/static/research.js"></script>
+</body>
+</html>

@@ -21,6 +21,13 @@ from werkzeug.serving import run_simple
 HERE = Path(__file__).resolve().parent
 ASSETS = HERE / "assets"
 
+# glossary 全量注入（Step 5）：根目录 glossary.py 的 33 词条供 shell 气泡与 /data 页使用
+if str(HERE.parent) not in sys.path:
+    sys.path.insert(0, str(HERE.parent))
+import glossary  # noqa: E402
+import json as _json  # noqa: E402
+GLOSSARY_JSON = _json.dumps(glossary.all_dict(), ensure_ascii=False)
+
 app = Flask(__name__, template_folder=str(HERE / "templates"))
 app.jinja_env.auto_reload = True   # 开发期改模板即时生效（零构建，不依赖 debug 模式）
 
@@ -34,7 +41,7 @@ def url(path: str) -> str:
     return request.script_root + (path if path.startswith("/") else "/" + path)
 
 
-app.jinja_env.globals.update(asset=asset, url=url)
+app.jinja_env.globals.update(asset=asset, url=url, glossary_json=GLOSSARY_JSON)
 
 
 @app.get("/a/<path:name>")
@@ -96,6 +103,29 @@ def patterns():
                            q_h=request.args.get("H", "").strip())
 
 
+@app.get("/research/regimes")
+def regimes():
+    """Step 3 收尾：市场历史阶段对比（描述性，只给已实现波动/广度，不给概率）。"""
+    return render_template("regimes.html", page="regimes", crumb="研究 / 阶段对比",
+                           page_name="历史阶段对比", api_base="")
+
+
+@app.get("/watch/")
+@app.get("/watch")
+def watch():
+    """Step 4：自选（分组/列表/记录/公告/档案/备份 + atlas3_* 迁移）。"""
+    return render_template("watch.html", page="watch", crumb="自选",
+                           page_name="我的自选", api_base="/stock/api")
+
+
+@app.get("/data/")
+@app.get("/data")
+def data_page():
+    """Step 5：数据与说明（来源/质量/口径/glossary/验证/缺口/变更记录）。"""
+    return render_template("data.html", page="data", crumb="数据与说明",
+                           page_name="数据与说明", api_base="")
+
+
 @app.get("/research/")
 @app.get("/research")
 def research_index():
@@ -130,15 +160,15 @@ _REDIRECTS = {
     "/market.html": "/",
     "/research": "/research/valuation",  # 旧「我的研究」→ 研究中心估值页（静态路由优先）
     "/watch": "/",                # 旧「我的关注」→ 占位到新首页
-    "/compare/about": "/",       # 旧形态对比说明 → 占位到新首页
-    "/szzs": "/",                 # 旧形态对比短链
+    "/compare/about": "/data",   # 旧形态对比说明 → 数据与说明（也由 _CompareMount 301）
+    "/szzs": "/research/patterns",  # 旧形态对比短链 → 新形态页
 }
 
 
 @app.get("/<path:rest>")
 def legacy_redirect(rest: str):
-    if rest.startswith("szzs/"):        # 旧形态对比短链（含子路径）
-        return redirect(url("/"), code=301)
+    if rest.startswith("szzs/"):        # 旧形态对比短链（含子路径）→ 新形态页
+        return redirect(url("/research/patterns"), code=301)
     target = _REDIRECTS.get("/" + rest)
     if not target:
         return jsonify({"ok": False, "error": "not found", "path": "/" + rest}), 404

@@ -1,0 +1,93 @@
+{% extends "layout.html" %}
+{% block title %}数据与说明 · A股图鉴 Atlas{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="eyebrow">Data · Provenance & Caliber</div>
+  <h1>数据与说明，<em>每个数字从哪来</em></h1>
+  <p class="lede">数据来源、更新与质量、口径字典、指标解释（glossary 全量）、模型验证与已知缺口。<b>缺就写缺</b>，不把未核实写成已核实。</p>
+  <div class="head-meta">
+    <span>数据源 <b id="dSrcCount">—</b></span>
+    <span>快照日 <b id="dAsOf">—</b></span>
+    <span>面板日 <b id="dPanelAsOf">—</b></span>
+    <span>词条 <b id="dGlossCount">—</b></span>
+  </div>
+  <div class="head-pills" id="dHeadPills"></div>
+</header>
+
+<section class="sec" id="sec-source">
+  <div class="sec-head">
+    <span class="sec-no">01</span>
+    <div class="sec-title"><h2>数据来源</h2><p>每个 dataset 的来源 / 字段 / 频率 / 覆盖 / 最近更新 · 图脚「来源」锚点到此</p></div>
+    <div class="sec-actions"><span class="ui-badge" id="dSrcBadge">—</span></div>
+  </div>
+  <div class="panel"><div class="panel-body" style="padding:0 18px 6px"><div id="dSources"></div></div></div>
+</section>
+
+<section class="sec" id="sec-quality">
+  <div class="sec-head">
+    <span class="sec-no">02</span>
+    <div class="sec-title"><h2>更新与质量</h2><p>各模块状态 / 延迟 / 缺页 / 覆盖 · 快照日与面板日差一天在此说明</p></div>
+    <div class="sec-actions"><span class="ui-badge" id="dQualBadge">—</span></div>
+  </div>
+  <div class="panel"><div class="panel-body" style="padding:0 18px 6px"><div id="dQuality"></div></div>
+    <p class="note" id="dQualNote">—</p>
+  </div>
+</section>
+
+<section class="sec" id="sec-caliber">
+  <div class="sec-head">
+    <span class="sec-no">03</span>
+    <div class="sec-title"><h2>口径字典</h2><p>指数 / 行业 / 波动 / ETF / 估值 / 形态 六组口径 · 不同口径不混用</p></div>
+  </div>
+  <div class="panel"><div class="panel-body"><dl class="def-list" id="dCaliber"></dl></div></div>
+</section>
+
+<section class="sec" id="sec-gloss">
+  <div class="sec-head">
+    <span class="sec-no">04</span>
+    <div class="sec-title"><h2>指标解释 · glossary 全量</h2><p>每条含「是什么 / 能做什么 / 不能做什么 / 来源 / 口径」· 与页面气泡同源</p></div>
+    <div class="sec-actions"><span class="ui-badge" id="dGlossBadge">—</span></div>
+  </div>
+  <div class="panel"><div class="panel-body" style="padding:0 18px 6px"><div id="dGloss"></div></div></div>
+</section>
+
+<section class="sec" id="sec-valid">
+  <div class="sec-head">
+    <span class="sec-no">05</span>
+    <div class="sec-title"><h2>验证结果</h2><p>模型 / 区间 / 波动的样本外检验结论 · 只采信通过检验的部分</p></div>
+  </div>
+  <div class="panel"><div class="panel-body"><dl class="def-list" id="dValid"></dl></div></div>
+</section>
+
+<section class="sec" id="sec-gap">
+  <div class="sec-head">
+    <span class="sec-no">06</span>
+    <div class="sec-title"><h2>已知缺口</h2><p>不做 / 待核实 / 覆盖不足清单摘要（详见 04-数据缺口清单）</p></div>
+  </div>
+  <div class="panel"><div class="panel-body"><ul id="dGaps" style="margin:0;padding-left:18px;font-size:12.5px;line-height:1.9;color:var(--ink-2)"></ul></div></div>
+</section>
+
+<section class="sec" id="sec-changelog">
+  <div class="sec-head">
+    <span class="sec-no">07</span>
+    <div class="sec-title"><h2>变更记录</h2><p>版本 / 数据日期 / 重建进度</p></div>
+  </div>
+  <div class="panel"><div class="panel-body" style="padding:0 18px 6px"><div id="dChange"></div></div></div>
+</section>
+
+<footer class="method">
+  <div>
+    <h4>来源</h4>
+    <p>新浪 / 上交所 / 深交所 / 申万宏源 / 巨潮 / 东财 / 乐咕乐股。各 dataset 明细见 01。</p>
+  </div>
+  <div>
+    <h4>口径</h4>
+    <p>等权 vs 流通市值加权、月度 vs 日频、估算 vs 实际，均分列不混用；见 03 口径字典。</p>
+  </div>
+  <div>
+    <h4>边界</h4>
+    <p>不预测、不给概率；未核实字段标「待核实」；缺口照实列出不隐藏。</p>
+  </div>
+</footer>
+{% endblock %}
+{% block scripts %}<script src="{{ asset('page-data.js') }}"></script>{% endblock %}

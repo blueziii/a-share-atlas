@@ -137,9 +137,16 @@
   function initGloss() {
     var pop = $('.ui-gloss-pop');
     if (!pop) pop = el('div', { class: 'ui-gloss-pop', hidden: '' }, document.body);
+    function resolveGloss(key) {
+      var G = global.ATLAS_GLOSS || {};
+      if (G[key]) { var e = G[key]; return e.name + '：' + e.what + (e.cannot ? '（' + e.cannot + '）' : ''); }
+      // 按中文名模糊匹配全量词条
+      for (var id in G) { if (G[id].name && G[id].name.indexOf(key) >= 0) { var f = G[id]; return f.name + '：' + f.what + (f.cannot ? '（' + f.cannot + '）' : ''); } }
+      return GLOSS[key] || key;
+    }
     function show(node, ev) {
       var key = node.getAttribute('data-gloss');
-      var txt = node.getAttribute('data-gloss-text') || GLOSS[key] || key;
+      var txt = node.getAttribute('data-gloss-text') || resolveGloss(key);
       pop.textContent = txt; pop.hidden = false;
       var r = node.getBoundingClientRect();
       var x = Math.min(window.innerWidth - 310, Math.max(8, r.left));

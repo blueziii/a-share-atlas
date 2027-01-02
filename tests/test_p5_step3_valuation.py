@@ -36,9 +36,9 @@ def test_valuation_static_route_beats_catchall():
     # 静态规则必须写在 <path:rest> 兜底之前，Flask 才不会把它当 404 / 301
     assert app.index('@app.get("/research/valuation")') < app.index('@app.get("/<path:rest>")')
     layout = _text(WEB / "templates" / "layout.html")
-    assert 'href="{{ url(\'/research/valuation\') }}" data-nav="valuation"' in layout, "侧栏研究入口仍是占位"
+    assert 'href="{{ url(\'/research/valuation\') }}" data-nav="research"' in layout, "侧栏研究入口仍是占位"
     assert 'data-soon="研究·估值"' not in layout
-    assert 'href="{{ url(\'/research/valuation\') }}" data-nav="valuation"' in layout.split('class="tabbar"')[1], \
+    assert 'href="{{ url(\'/research/valuation\') }}" data-nav="research"' in layout.split('class="tabbar"')[1], \
         "移动端 tabbar 缺研究入口"
 
 

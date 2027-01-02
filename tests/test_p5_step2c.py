@@ -41,8 +41,11 @@ def test_web_app_home_and_redirects():
     app = _text(WEB / "app.py")
     assert 'render_template("market.html"' in app, "/ 没有渲染市场首页"
     assert '"/home": "/"' in app, "旧首页未做 301"
-    for p in ("/watch", "/compare/about", "/szzs"):
+    for p in ("/watch",):
         assert f'"{p}": "/"' in app, f"缺少旧 URL 301 映射: {p}"
+    # 收尾：/szzs → 新形态页、/compare/about → /data（不再占位到首页）
+    assert '"/szzs": "/research/patterns"' in app
+    assert '"/compare/about": "/data"' in app
     # Step 3 第 2 页起，/research 由占位目标升级为研究中心估值页（静态路由优先）
     assert '"/research": "/research/valuation"' in app, "旧 /research 未指向估值页"
     assert '"stage": "step' in app, "health 未标注当前阶段（Step 3 起继续沿用 step* 命名）"
