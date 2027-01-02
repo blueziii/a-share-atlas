@@ -1,0 +1,526 @@
+{
+  "base": "http://127.0.0.1:8600",
+  "stage": "step3-flow",
+  "checks": 86,
+  "passed": 86,
+  "failed": 0,
+  "seconds": 23.7,
+  "results": [
+    {
+      "group": "A 路由架构",
+      "name": "/research/flow 200 且是资金页",
+      "status": "PASS",
+      "detail": "status=200"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "/research/valuation 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "/research/industry 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "/research 仍 301 到估值页",
+      "status": "PASS",
+      "detail": "301 /research/valuation"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /api/share_history 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /api/today 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /api/index_history 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /api/industry_history 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /api/index_valuation 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /stock/api/stock?code=sh600519 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "/v4/kit 旁路仍保留",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "市场首页 / 未被破坏",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /home 仍 301 到新市场首页",
+      "status": "PASS",
+      "detail": "301 /"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "health 标注 step3-flow 且 pages 含 flow",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "只加载 /a/* 新资源，无 /static/",
+      "status": "PASS",
+      "detail": "['/a/atlas.css', '/a/ui.js', '/a/app.js', '/a/atlas-charts.js', '/a/page-flow.js']"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "页面脚本只有 v4 四件套 + page-flow.js",
+      "status": "PASS",
+      "detail": "['/a/atlas.css', '/a/ui.js', '/a/app.js', '/a/atlas-charts.js', '/a/page-flow.js']"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧生产页 DOM id 一个未出现",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "新前端壳与资金脚本就位",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "研究子页导航：估值 / 行业 / 资金三页互通",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "资金页 1440 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "资金页 1440 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "市场资金节有「去资金研究」链接",
+      "status": "PASS",
+      "detail": "/research/flow"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "点击后落地资金页",
+      "status": "PASS",
+      "detail": "http://127.0.0.1:8600/research/flow"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "跨页跳转后资金页 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "跨页跳转后资金页 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "页头核心池 / 历史 / 公示日 / 前一交易日",
+      "status": "PASS",
+      "detail": "数据源 / 上交所 / 深交所 每日 ETF 份额 / 核心池 / 8 只宽基 / 历史 / 2021-12-27 → 2026-12-31 · 1216 个交易日 / 公示日 / 2026-12-31 / 前一交易日 / 2026-12-30"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "4 个页头状态 pill",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "口径警示：估算 ≠ 实际净流入 / 不是国家队 / 收盘清算后公布",
+      "status": "PASS",
+      "detail": "口径：份额变化 = 一级市场净申购；金额 ≈ 份额变动 × 当日收盘价（近似）。份额增加也可能是套利/机构/险资，未必是「国家队」，要看金额、是否宽基、是否持续。交易所收盘清算后公布（约 17:00 后），当天盘中看不到。 数据状态：SSE"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "页头明确「不是国家队」与「收盘清算后」",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "五节齐全（01 份额 / 02 净申购 / 03 核心池 / 04 分组 / 05 观察池）",
+      "status": "PASS",
+      "detail": "['sec-share', 'sec-net', 'sec-core', 'sec-groups', 'sec-watch']"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "01 双轴 2 系列（份额左轴 / 上证右轴）",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "01 周频 3y 档 156 点",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "02 估算净申购柱 156 点 + 红绿口径",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "02 连续净申购 9 天 + 3 格统计",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "02 近 9 个公示日柱 + 合计",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "02 进出首位写明且强调只是估算",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "03 核心池 8 系列 + 表 8 行 + 覆盖 8/8",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "03 表含份额 / 变动 / 估算金额 / 当日涨跌",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "04 分组 5 柱 + 结构条 5 行 + 结构差 168",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "05 观察池 13 行",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "05 口径：估算金额 = 份额变动 × 收盘价",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "5 个组件实例（同一套 AtlasChart.mount）",
+      "status": "PASS",
+      "detail": "['line', 'bars', 'bars', 'line', 'bars']"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "覆盖 line / bars 两种图型",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "每图都有已绘制标记",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "图脚写来源 / 数据日期 / 口径",
+      "status": "PASS",
+      "detail": "['◈ 来源 上交所 / 深交所 每日 ETF 份额 · 新浪指数 · 数据日期 2026-12', '◈ 来源 上交所 / 深交所 每日 ETF 份额 · 数据日期 2026-12-31 · 口']"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "页脚三栏：来源 / 口径 / 不做什么",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "资金页 1440 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "资金页 1440 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "频率切换：日频 3y 档 750 点",
+      "status": "PASS",
+      "detail": "points=750"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "频率切换：标题与净申购柱同步",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "频率切换：setData 不重建实例",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "频率切换：月频 3y 档 36 点",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "频率切换：回到周频 156 点",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "时间切换：1y 档 52 点",
+      "status": "PASS",
+      "detail": "range=1y points=52"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "时间切换：可视窗口重算",
+      "status": "PASS",
+      "detail": "100-256 -> 204-256"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "时间切换：SVG 实际重绘",
+      "status": "PASS",
+      "detail": "svg 长度 4837 -> 11799"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "历史不足：周频近5年档禁用",
+      "status": "PASS",
+      "detail": "['5y']"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "历史不足：禁用档写明可用 256 点",
+      "status": "PASS",
+      "detail": "历史不足：可用 256 点，该窗口需要 260 点"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "历史不足：图脚写明「历史不足：N 档窗口超出可用」",
+      "status": "PASS",
+      "detail": "◈ 来源 上交所 / 深交所 每日 ETF 份额 · 新浪指数 · 数据日期 2026-12-31 · 口径 核心池 8 只 · 周频末值 · 256 点 · 历史不足：1 档窗口超出可用 256 点"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "历史不足：月频 61 月 ≥ 60 → 近5年档可用",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "缺失一致性：完整数据 missing=0",
+      "status": "PASS",
+      "detail": "missing=0"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "缺失一致性：图脚不伪造「缺失」",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "缺失约定：文案写明缺日不补零",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "悬停：tooltip 给总份额 / 上证 / 估算净申购",
+      "status": "PASS",
+      "detail": "2024-11-01总份额4707.2 亿份上证指数3272.01估算净申购-106.9 亿"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "悬停：十字线可见",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "缩放：拖拽框选生效",
+      "status": "PASS",
+      "detail": "zoom=55-171"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "缩放：滚轮继续缩放",
+      "status": "PASS",
+      "detail": "55-171 -> 67-159"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "缩放：复位还原",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "图例：关闭后 data-hidden 记录",
+      "status": "PASS",
+      "detail": "华夏科创50ETF"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "图例：可见系列 8 → 7 且少画一条线",
+      "status": "PASS",
+      "detail": "visibleSeries=7"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "悬停：净申购柱 tooltip 给估算金额与总份额",
+      "status": "PASS",
+      "detail": "2026-12-31估算净申购+304.7 亿总份额3751.0 亿份"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "净申购柱：红涨绿跌两色都存在",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "池切换：异动榜 15 行",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "池切换：标题与口径跟随",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "池切换：回到观察池 13 行",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "切深色主题后不 reload",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "data-theme=dark 生效",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "refreshAll 后 5 个实例与 SVG 仍在",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "深色主题后时间切换仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "refreshAll 重绘 < 100ms",
+      "status": "PASS",
+      "detail": "7.3ms"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "资金页交互全流程 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "资金页交互全流程 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "group": "D 响应式",
+      "name": "资金页 1024 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "D 响应式",
+      "name": "资金页 1024 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "group": "D 响应式",
+      "name": "资金页 390 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "D 响应式",
+      "name": "资金页 390 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=390 innerWidth=390"
+    }
+  ]
+}

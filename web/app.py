@@ -73,6 +73,13 @@ def industry():
                            sw=request.args.get("sw", "").strip())
 
 
+@app.get("/research/flow")
+def flow():
+    """Step 3 第 4 页：资金研究（ETF 份额 / 估算净申购 / 分组结构 / 观察池）。"""
+    return render_template("flow.html", page="flow", crumb="研究 / 资金",
+                           page_name="资金研究", api_base="")
+
+
 @app.get("/research/")
 @app.get("/research")
 def research_index():
@@ -94,9 +101,9 @@ def lab():
 
 @app.get("/health")
 def health():
-    return jsonify({"ok": True, "app": "atlas-v4-web", "stage": "step3-industry",
+    return jsonify({"ok": True, "app": "atlas-v4-web", "stage": "step3-flow",
                     "prefix": request.script_root, "home": "/",
-                    "pages": ["market", "stock", "valuation", "industry", "kit", "lab"],
+                    "pages": ["market", "stock", "valuation", "industry", "flow", "kit", "lab"],
                     "charts": ["line", "bars", "spark", "treemap", "bump", "kline"]})
 
 

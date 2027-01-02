@@ -127,8 +127,8 @@ def test_entry_routing(browser):
     c, loc, _ = http_status("/home")
     check(G, "旧 /home 仍 301 到新市场首页", c == 301 and loc == "/", f"{c} {loc}")
     health = http_status("/health")[2].decode()
-    check(G, "health 标注 step3-industry 且 pages 含 industry",
-          "step3-industry" in health and "industry" in health)
+    check(G, "health 标注 Step 3 阶段且 pages 含 industry",
+          "step3-" in health and "industry" in health)
 
     ctx, pg, errs = open_page(browser)
     paths = js(pg, "performance.getEntriesByType('resource').map(e=>new URL(e.name).pathname)")
@@ -144,9 +144,9 @@ def test_entry_routing(browser):
                  json.dumps(old_ids, ensure_ascii=False) + ".includes(e.id))"))
     check(G, "新前端壳与行业脚本就位",
           js(pg, "!!window.AtlasChart && !!window.AtlasUI && !!window.Atlas && document.body.dataset.page==='industry'"))
-    check(G, "研究子页导航：估值 / 行业互通",
+    check(G, "研究子页导航：估值 / 行业 / 资金互通",
           js(pg, "Array.from(document.querySelectorAll('.research-nav a')).map(a=>a.getAttribute('href')).join(',')") ==
-          "/research/valuation,/research/industry")
+          "/research/valuation,/research/industry,/research/flow")
     no_errors(pg, errs, "行业页 1440", G)
     ctx.close()
 

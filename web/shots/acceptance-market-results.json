@@ -400,7 +400,7 @@
       "group": "C 图表可用",
       "name": "性能：一次范围切换重绘 < 100ms",
       "status": "PASS",
-      "detail": "0.9ms"
+      "detail": "1.0ms"
     },
     {
       "group": "C 图表可用",

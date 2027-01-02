@@ -4,7 +4,7 @@
   "checks": 108,
   "passed": 108,
   "failed": 0,
-  "seconds": 27.1,
+  "seconds": 28.2,
   "results": [
     {
       "group": "A 路由架构",
@@ -104,7 +104,7 @@
     },
     {
       "group": "A 路由架构",
-      "name": "health 标注 step3-industry 且 pages 含 industry",
+      "name": "health 标注 Step 3 阶段且 pages 含 industry",
       "status": "PASS",
       "detail": ""
     },
@@ -112,13 +112,13 @@
       "group": "A 路由架构",
       "name": "只加载 /a/* 新资源，无 /static/",
       "status": "PASS",
-      "detail": "['/a/atlas.css', '/a/ui.js', '/a/app.js', '/a/atlas-charts.js', '/a/page-industry.js']"
+      "detail": "['/a/atlas.css', '/a/atlas-charts.js', '/a/ui.js', '/a/app.js', '/a/page-industry.js']"
     },
     {
       "group": "A 路由架构",
       "name": "页面脚本只有 v4 四件套 + page-industry.js",
       "status": "PASS",
-      "detail": "['/a/atlas.css', '/a/ui.js', '/a/app.js', '/a/atlas-charts.js', '/a/page-industry.js']"
+      "detail": "['/a/atlas.css', '/a/atlas-charts.js', '/a/ui.js', '/a/app.js', '/a/page-industry.js']"
     },
     {
       "group": "A 路由架构",
@@ -134,7 +134,7 @@
     },
     {
       "group": "A 路由架构",
-      "name": "研究子页导航：估值 / 行业互通",
+      "name": "研究子页导航：估值 / 行业 / 资金互通",
       "status": "PASS",
       "detail": ""
     },
@@ -616,7 +616,7 @@
       "group": "C 图表可用",
       "name": "refreshAll 重绘 < 100ms",
       "status": "PASS",
-      "detail": "9.1ms"
+      "detail": "10.6ms"
     },
     {
       "group": "C 图表可用",

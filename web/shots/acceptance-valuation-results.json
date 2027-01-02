@@ -4,7 +4,7 @@
   "checks": 91,
   "passed": 91,
   "failed": 0,
-  "seconds": 19.6,
+  "seconds": 19.4,
   "results": [
     {
       "group": "A 路由架构",
@@ -88,13 +88,13 @@
       "group": "A 路由架构",
       "name": "只加载 /a/* 新资源，无 /static/",
       "status": "PASS",
-      "detail": "['/a/atlas.css', '/a/atlas-charts.js', '/a/ui.js', '/a/app.js', '/a/page-valuation.js']"
+      "detail": "['/a/atlas.css', '/a/ui.js', '/a/atlas-charts.js', '/a/app.js', '/a/page-valuation.js']"
     },
     {
       "group": "A 路由架构",
       "name": "页面脚本只有 v4 四件套 + page-valuation.js",
       "status": "PASS",
-      "detail": "['/a/atlas.css', '/a/atlas-charts.js', '/a/ui.js', '/a/app.js', '/a/page-valuation.js']"
+      "detail": "['/a/atlas.css', '/a/ui.js', '/a/atlas-charts.js', '/a/app.js', '/a/page-valuation.js']"
     },
     {
       "group": "A 路由架构",
@@ -514,7 +514,7 @@
       "group": "C 图表可用",
       "name": "refreshAll 重绘 < 100ms",
       "status": "PASS",
-      "detail": "6.4ms"
+      "detail": "5.7ms"
     },
     {
       "group": "C 图表可用",

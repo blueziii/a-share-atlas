@@ -1,0 +1,120 @@
+{% extends "layout.html" %}
+{% block title %}资金研究 · 研究 · A股图鉴 Atlas{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="eyebrow">Research · ETF Flow</div>
+  <h1>资金研究，<em>份额变化不是资金净流入</em></h1>
+  <p class="lede">核心池 <b>8 只宽基 ETF</b> 的份额历史、估算净申购 / 净赎回、分组结构与观察池异动。<b>估算净申购 = 份额变化 × 当日收盘价</b>，只是近似；份额增加也可能是套利 / 机构 / 险资，<b>未必是「国家队」</b>。<span class="muted">交易所收盘清算后公布（约 17:00 后），当天盘中看不到。</span></p>
+  <div class="head-meta">
+    <span>数据源 <b id="fSource">上交所 / 深交所 每日 ETF 份额</b></span>
+    <span>核心池 <b id="fCoreCount">—</b></span>
+    <span>历史 <b id="fHist">—</b></span>
+    <span>公示日 <b id="fAsOf">—</b></span>
+    <span>前一交易日 <b id="fPrev">—</b></span>
+  </div>
+  <div class="head-pills" id="fHeadPills"></div>
+  <nav class="research-nav" aria-label="研究子页">
+    <a href="{{ url('/research/valuation') }}">指数估值</a>
+    <a href="{{ url('/research/industry') }}">行业研究</a>
+    <a href="{{ url('/research/flow') }}" class="on">资金研究</a>
+    <span class="soon" title="Step 3 后续页面">历史走势</span>
+    <span class="soon" title="V2">阶段对比</span>
+  </nav>
+  <p class="note warn" id="fScopeNote">口径读取中…</p>
+</header>
+
+<!-- 01 五年份额 × 上证 -->
+<section class="sec" id="sec-share">
+  <div class="sec-head">
+    <span class="sec-no">01</span>
+    <div class="sec-title"><h2>五年份额 × 上证指数</h2><p>核心池总份额（亿份，左轴）与上证指数（点，右轴）放在同一时间轴 · 日 / 周 / 月可切换</p></div>
+    <div class="sec-actions"><div class="seg" id="fPeriod" role="group" aria-label="采样频率"></div></div>
+  </div>
+  <div class="panel"><div class="panel-body"><div id="f-share"></div></div></div>
+  <p class="note">份额与点位放一起是为了看「是否同步」，<b>不代表资金推动指数</b>；份额是一级市场申赎结果，二级市场买卖不改变份额。</p>
+</section>
+
+<!-- 02 估算净申购 / 净赎回 -->
+<section class="sec" id="sec-net">
+  <div class="sec-head">
+    <span class="sec-no">02</span>
+    <div class="sec-title"><h2>估算净申购 / 净赎回</h2><p>份额变化 × 当日收盘价（亿元）· 红 = 估算净申购、绿 = 估算净赎回 · 只是估算，不是实际资金净流入</p></div>
+    <div class="sec-actions"><span class="ui-badge" id="fNetBadge">—</span></div>
+  </div>
+  <div class="ui-grid g-rot">
+    <div class="panel"><div class="panel-body"><div id="f-net"></div></div></div>
+    <div class="panel">
+      <div class="panel-head"><div class="panel-title"><h3>连续估算净申购</h3><p id="fStreakSub">按估算金额 &gt; 0 的连续交易日数</p></div></div>
+      <div class="rot-card" style="padding-top:6px">
+        <div class="thermo"><div class="big"><b id="fStreakDays">—</b><span>天</span></div></div>
+        <div class="thermo-stats" id="fStreakStats"></div>
+      </div>
+      <div class="panel-body"><div id="f-hist"></div></div>
+      <div class="panel-foot"><span class="src" id="fHistSrc">近 9 个公示日</span><span>缺日不补零</span></div>
+    </div>
+  </div>
+  <p class="note" id="fNetNote">口径读取中…</p>
+</section>
+
+<!-- 03 核心池 8 只 -->
+<section class="sec" id="sec-core">
+  <div class="sec-head">
+    <span class="sec-no">03</span>
+    <div class="sec-title"><h2>核心池 8 只 · 各自份额</h2><p>每只宽基 ETF 的份额历史（亿份）与今日公示快照 · 图例可开关单只</p></div>
+    <div class="sec-actions"><span class="ui-badge" id="fCoreBadge">—</span></div>
+  </div>
+  <div class="panel"><div class="panel-body"><div id="f-core"></div></div></div>
+  <div class="panel" style="margin-top:14px">
+    <div class="panel-head"><div class="panel-title"><h3>今日公示快照</h3><p id="fCoreSub">份额 / 变动 / 估算金额 / 当日涨跌</p></div></div>
+    <div class="panel-body" style="padding:0 18px 6px"><div id="fCoreTable"></div></div>
+    <div class="panel-foot"><span class="src">上交所 / 深交所 收盘清算后公示</span><span id="fCoreCoverage">—</span></div>
+  </div>
+</section>
+
+<!-- 04 分组结构 -->
+<section class="sec" id="sec-groups">
+  <div class="sec-head">
+    <span class="sec-no">04</span>
+    <div class="sec-title"><h2>分组结构 · 当日</h2><p>按跟踪指数分组的估算净申购（亿元）· 看资金偏向哪类宽基，不是行业推荐</p></div>
+    <div class="sec-actions"><span class="ui-badge" id="fGroupBadge">—</span></div>
+  </div>
+  <div class="ui-grid g-rot">
+    <div class="panel"><div class="panel-body"><div id="f-groups"></div></div></div>
+    <div class="panel">
+      <div class="panel-head"><div class="panel-title"><h3>结构差与进出首位</h3><p id="fGroupSub">—</p></div></div>
+      <div class="divbar" id="fGroupBars"></div>
+      <div class="panel-foot"><span class="src">按跟踪指数分组 · 估算口径</span><span id="fGroupSpread">—</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 05 观察池 / 异动 -->
+<section class="sec" id="sec-watch">
+  <div class="sec-head">
+    <span class="sec-no">05</span>
+    <div class="sec-title"><h2>观察池与异动</h2><p>观察池 13 只的今日申赎；异动榜按份额变动幅度排序 · 都不构成买卖建议</p></div>
+    <div class="sec-actions"><div class="seg" id="fPool" role="group" aria-label="池切换"></div></div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><div class="panel-title"><h3 id="fPoolTitle">—</h3><p id="fPoolSub">—</p></div></div>
+    <div class="panel-body" style="padding:0 18px 6px"><div id="fPoolTable"></div></div>
+    <div class="panel-foot"><span class="src">交易所每日 ETF 份额公示</span><span>估算金额 = 份额变动 × 当日收盘价</span></div>
+  </div>
+</section>
+
+<footer class="method">
+  <div>
+    <h4>数据来源</h4>
+    <p>上交所 / 深交所每日 ETF 份额公示（收盘清算后，约 17:00 后）；上证指数来自新浪指数日线；五年历史由 <code>build_share_history.py</code> 生成。接口：<code>/api/share_history</code>、<code>/api/today</code>（national / regime.etf）。</p>
+  </div>
+  <div>
+    <h4>口径提醒</h4>
+    <p><b>估算净申购 / 净赎回 = 份额变化 × 当日收盘价</b>，只是近似，<b>不等于实际资金净流入</b>；份额增加也可能是套利 / 机构 / 险资，<b>不是「国家队」</b>。日 / 周 / 月为不同采样末值，不混加。</p>
+  </div>
+  <div>
+    <h4>不做什么</h4>
+    <p>不做预测、不给买卖建议、不把份额变化当资金推动指数的证据、不用「国家队买入」这类措辞。连续净申购天数只是描述已发生的申赎方向。</p>
+  </div>
+</footer>
+{% endblock %}
+{% block scripts %}<script src="{{ asset('page-flow.js') }}"></script>{% endblock %}
