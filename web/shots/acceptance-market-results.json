@@ -4,7 +4,7 @@
   "checks": 76,
   "passed": 76,
   "failed": 0,
-  "seconds": 18.4,
+  "seconds": 18.5,
   "results": [
     {
       "group": "A 主入口",
@@ -400,7 +400,7 @@
       "group": "C 图表可用",
       "name": "性能：一次范围切换重绘 < 100ms",
       "status": "PASS",
-      "detail": "1.0ms"
+      "detail": "0.9ms"
     },
     {
       "group": "C 图表可用",

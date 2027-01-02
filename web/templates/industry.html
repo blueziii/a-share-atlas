@@ -1,0 +1,149 @@
+{% extends "layout.html" %}
+{% block title %}行业研究 · 研究 · A股图鉴 Atlas{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="eyebrow">Research · Industry</div>
+  <h1>行业研究，<em>31 个行业的强弱与位置</em></h1>
+  <p class="lede">申万一级行业指数（<b>流通市值加权</b>）的涨跌、相对强弱与 PE/PB 历史分位；「个股等权平均」是<b>另一套口径</b>，本页分列展示、<b>不混用、不并线</b>。<span class="muted">行业强弱只描述已发生的事实，不推荐下一个领涨行业。</span></p>
+  <div class="head-meta">
+    <span>数据源 <b id="iSource">—</b></span>
+    <span>行业 <b id="iCount">—</b></span>
+    <span>历史 <b id="iHist">—</b></span>
+    <span>快照日 <b id="iAsOf">—</b></span>
+    <span>面板日 <b id="iPanelAsOf">—</b></span>
+  </div>
+  <div class="head-pills" id="iHeadPills"></div>
+  <nav class="research-nav" aria-label="研究子页">
+    <a href="{{ url('/research/valuation') }}">指数估值</a>
+    <a href="{{ url('/research/industry') }}" class="on">行业研究</a>
+    <span class="soon" title="Step 3 后续页面">资金研究</span>
+    <span class="soon" title="Step 3 后续页面">历史走势</span>
+    <span class="soon" title="V2">阶段对比</span>
+  </nav>
+</header>
+
+<!-- 01 行业地图 -->
+<section class="sec" id="sec-heat">
+  <div class="sec-head">
+    <span class="sec-no">01</span>
+    <div class="sec-title"><h2>行业地图 · 今天谁在涨</h2><p>面积 = 流通市值（亿元）· 颜色 = 涨跌（红涨绿跌）· 点击任一行业块，下方全部联动</p></div>
+    <div class="sec-actions"><div class="seg" id="iMode" role="group" aria-label="涨跌口径"></div></div>
+  </div>
+  <div class="ui-grid g-heat">
+    <div class="panel"><div class="panel-body"><div id="i-heat"></div></div>
+      <div class="heat-scale"><span>跌</span><span class="bar"></span><span>涨</span><span id="iHeatScale">—</span></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><div class="panel-title"><h3>领涨 / 领跌</h3><p id="iRankSub">按当前热力口径排序 · 申万指数口径</p></div></div>
+      <div class="rank-list" id="iRank"></div>
+      <div class="panel-foot"><span class="src">申万一级行业指数（流通市值加权）</span><span id="iRankNote">—</span></div>
+    </div>
+  </div>
+  <p class="note" id="iHeatNote">口径读取中…</p>
+</section>
+
+<!-- 02 相对强弱 -->
+<section class="sec" id="sec-rel">
+  <div class="sec-head">
+    <span class="sec-no">02</span>
+    <div class="sec-title"><h2>相对强弱 · 排名怎么变</h2><p>申万指数口径的 20 日收益排名带（前 8 行业 · 周频采样）+ 选中行业对沪深300 的归一化走势</p></div>
+    <div class="sec-actions"><div class="seg" id="iRankWin" role="group" aria-label="排名带窗口"></div></div>
+  </div>
+  <div class="panel"><div class="panel-body"><div id="i-rank"></div></div></div>
+  <div class="ui-grid" style="margin-top:14px">
+    <div class="panel"><div class="panel-body"><div id="i-rel"></div></div></div>
+    <div class="panel">
+      <div class="panel-head"><div class="panel-title"><h3>另一套口径：个股等权平均</h3><p id="iEqSub">面板 5,149 只样本 · 与上方申万指数不可混用</p></div></div>
+      <div class="rank-list" id="iEqTop"></div>
+      <div class="rank-list" id="iEqBottom" style="border-top:1px solid var(--line)"></div>
+      <div class="panel-foot"><span class="src" id="iEqSrc">A 股日线面板 · 个股等权</span><span id="iEqNote">—</span></div>
+    </div>
+  </div>
+  <p class="note">两套口径分列：上方排名带与相对走势用<b>申万一级行业指数（流通市值加权）</b>；右侧领涨/领跌用<b>个股等权平均</b>（每只股票权重相同）。同一行业在两套口径下的涨跌可以差很多，<b>不并线、不互相补全、不合成同一个排名</b>。</p>
+</section>
+
+<!-- 03 行业估值分位 -->
+<section class="sec" id="sec-val">
+  <div class="sec-head">
+    <span class="sec-no">03</span>
+    <div class="sec-title"><h2>行业估值 · 在自己的历史里找位置</h2><p>选中行业的 PE / PB 日线与窗口分位；样本不足 5 年就写「历史不足」，不硬编</p></div>
+    <div class="sec-actions">
+      <div class="seg" id="iMetric" role="group" aria-label="估值指标"></div>
+      <div class="seg" id="iWin" role="group" aria-label="分位窗口"></div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><div class="panel-title"><h3 id="iValTitle">—</h3><p id="iValSub">—</p></div></div>
+    <div class="val-hero" style="padding:0 18px">
+      <div class="val-big">
+        <div class="lab"><span id="iValLab">—</span><span class="chip" id="iValChip" data-gloss="历史分位">—</span></div>
+        <div class="val"><b id="iValBig">—</b><span>倍</span></div>
+        <div class="say" id="iValSay">—</div>
+        <div class="ruler"><div class="track"><i id="iRulerMark" style="left:50%"></i></div>
+          <div class="ticks"><span>0%</span><span>20%</span><span>40%</span><span>60%</span><span>80%</span><span>100%</span></div>
+          <div class="tl"><span>← 历史便宜</span><span>当前所处历史分位</span><span>历史贵 →</span></div>
+        </div>
+      </div>
+      <div class="win-compare" id="iValCompare"></div>
+    </div>
+    <div class="panel-body"><div id="i-pe"></div><div id="i-pb"></div></div>
+    <div class="panel-foot"><span class="src">申万宏源研究 · 指数分析日报（整体法滚动 PE / PB）</span><span>阴影 = 所评窗口的 20%–80% 分位区间；缺口不补零、不连线</span></div>
+  </div>
+  <div class="panel" style="margin-top:14px"><div class="panel-body"><div id="i-pctl"></div></div></div>
+  <div class="panel" style="margin-top:14px">
+    <div class="panel-head"><div class="panel-title"><h3>31 个行业 · 当前估值与覆盖</h3><p>点行切换上方主图；分位按所选窗口在各自历史内计算</p></div></div>
+    <div class="panel-body" style="padding:0 18px 6px"><div id="iCov"></div></div>
+    <p class="note warn" id="iValWarn">覆盖限制读取中…</p>
+  </div>
+</section>
+
+<!-- 04 领涨持续与轮动 -->
+<section class="sec" id="sec-rot">
+  <div class="sec-head">
+    <span class="sec-no">04</span>
+    <div class="sec-title"><h2>领涨持续与轮动</h2><p>研究口径 i_leader_dur：20 日等权复利收益排名第一的行业连续在位天数 → 之后行业排名是否容易洗牌</p></div>
+    <div class="sec-actions"><span class="ui-badge" id="iRotBadge">—</span></div>
+  </div>
+  <div class="ui-grid g-rot">
+    <div class="panel">
+      <div class="rot-card">
+        <h3 id="iRotHead">—</h3>
+        <div class="rot-stage" id="iRotStages"></div>
+        <p class="note" id="iRotStat" style="margin:12px 0 0">—</p>
+        <p class="note warn" id="iRotCaveat" style="margin:8px 0 0">—</p>
+      </div>
+    </div>
+    <div class="panel"><div class="panel-body"><div id="i-rot"></div></div></div>
+  </div>
+  <p class="note" id="iRotCannot">—</p>
+</section>
+
+<!-- 05 行业成分股 -->
+<section class="sec" id="sec-stocks">
+  <div class="sec-head">
+    <span class="sec-no">05</span>
+    <div class="sec-title"><h2 id="iStocksTitle">行业成分股 · 涨幅前 10</h2><p id="iStocksSub">今日盘中快照（不是收盘价）· 点股票名进入个股交易台</p></div>
+    <div class="sec-actions"><span class="ui-badge" id="iStocksMeta">—</span></div>
+  </div>
+  <div class="panel">
+    <div class="panel-body" style="padding:0 18px 6px"><div id="iStocks"></div></div>
+    <div class="panel-foot"><span class="src" id="iStocksSrc">A 股日线面板 · 今日快照</span><span>北交所个股不在看股面板内，不列入</span></div>
+  </div>
+</section>
+
+<footer class="method">
+  <div>
+    <h4>数据来源</h4>
+    <p>申万宏源研究 · 指数分析日报（一级行业指数：收盘 / markup / PE / PB / 流通市值 / 换手）；个股等权口径与轮动观察来自 A 股日线面板；成分股来自今日快照缓存。均为新数据层 <code>/api/industry_history</code>、<code>/api/industry_heat</code>、<code>/api/today</code>、<code>/api/sector_stocks</code>。</p>
+  </div>
+  <div>
+    <h4>口径提醒</h4>
+    <p><b>申万指数 = 流通市值加权</b>，<b>个股等权平均 = 每只股票同权</b>，两者不可混用；今日为官方 markup，近 20/60 日为收盘比。行业 PE/PB 为整体法滚动、日频；分位只在所选窗口内计算。</p>
+  </div>
+  <div>
+    <h4>不做什么</h4>
+    <p>不做预测、不推荐下一个领涨行业、不给行业评分与买卖信号。轮动 IC 只有 0.165（弱信号），与未来 60 日收益的 IC = −0.048，<b>不能当收益预测</b>。</p>
+  </div>
+</footer>
+{% endblock %}
+{% block scripts %}<script>window.ATLAS_INDUSTRY_SW = "{{ sw }}";</script><script src="{{ asset('page-industry.js') }}"></script>{% endblock %}

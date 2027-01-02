@@ -262,7 +262,10 @@
             ' / ' + (finite(r.pb) ? num(r.pb, 2) : '—') + '</b></div>' +
           '<div class="tr"><span class="lbl">涨 / 跌家数</span><b>' + num(r.up, 0) + ' / ' + num(r.down, 0) + '</b></div>';
       },
-      onClick: function (r) { UI.toast('「' + r.name + '」行业详情将在研究·行业阶段开放'); },
+      /* 01 §4 跨页跳转：行业热力块 → 行业研究页并带上行业名 */
+      onClick: function (r) {
+        global.location.href = '/research/industry?sw=' + encodeURIComponent(r.name || '');
+      },
       source: '申万宏源研究 · 申万一级行业指数', asof: SW.asof,
       scope: '申万一级 31 行业（流通市值加权）· 面积取流通市值',
       note: '行业指数口径（流通市值加权），不是「个股等权平均」；今日 / 近 20 日切换只换数据，组件实例与交互状态保留（setData）。'

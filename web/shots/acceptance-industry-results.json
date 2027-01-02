@@ -1,0 +1,658 @@
+{
+  "base": "http://127.0.0.1:8600",
+  "stage": "step3-industry",
+  "checks": 108,
+  "passed": 108,
+  "failed": 0,
+  "seconds": 27.1,
+  "results": [
+    {
+      "group": "A 路由架构",
+      "name": "/research/industry 200 且是行业页",
+      "status": "PASS",
+      "detail": "status=200"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "?sw=银行 深链 200 且把行业名注入页面",
+      "status": "PASS",
+      "detail": "status=200"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "/research/valuation 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "/research 仍 301 到估值页",
+      "status": "PASS",
+      "detail": "301 /research/valuation"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /api/industry_history 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /api/industry_heat?mode=today 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /api/industry_heat?mode=20d 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /api/industry_heat?mode=60d 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /api/today 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /api/index_history 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /api/index_valuation 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /api/sector_stocks?name=%E8%AE%A1%E7%AE%97%E6%9C%BA&n=10 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /stock/api/stock?code=sh600519 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "/v4/kit 旁路仍保留",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "市场首页 / 未被破坏",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /home 仍 301 到新市场首页",
+      "status": "PASS",
+      "detail": "301 /"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "health 标注 step3-industry 且 pages 含 industry",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "只加载 /a/* 新资源，无 /static/",
+      "status": "PASS",
+      "detail": "['/a/atlas.css', '/a/ui.js', '/a/app.js', '/a/atlas-charts.js', '/a/page-industry.js']"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "页面脚本只有 v4 四件套 + page-industry.js",
+      "status": "PASS",
+      "detail": "['/a/atlas.css', '/a/ui.js', '/a/app.js', '/a/atlas-charts.js', '/a/page-industry.js']"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧生产页 DOM id 一个未出现",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "新前端壳与行业脚本就位",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "研究子页导航：估值 / 行业互通",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "行业页 1440 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "行业页 1440 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "市场页热力图有银行格",
+      "status": "PASS",
+      "detail": "idx=3"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "市场热力点击跳转到行业页并带行业名",
+      "status": "PASS",
+      "detail": "http://127.0.0.1:8600/research/industry?sw=%E9%93%B6%E8%A1%8C"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "深链落地后选中银行",
+      "status": "PASS",
+      "detail": "银行"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "跨页跳转后行业页 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "跨页跳转后行业页 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "页头数据源 / 行业数 / 历史 / 快照日 / 面板日",
+      "status": "PASS",
+      "detail": "数据源 / 申万宏源研究 · 指数分析（日报表） / 行业 / 申万一级 31 个 / 历史 / 2023-01-03 → 2026-12-31 · 967 个交易日 / 快照日 / 2026-12-31 / 面板日 / 2026-12-30"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "4 个页头状态 pill",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "默认选中计算机（可被 ?sw= 覆盖）",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "五节齐全（01 地图 / 02 强弱 / 03 估值 / 04 轮动 / 05 成分股）",
+      "status": "PASS",
+      "detail": "['sec-heat', 'sec-rel', 'sec-val', 'sec-rot', 'sec-stocks']"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "01 热力 31 格 + 领涨领跌 8 行",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "01 口径写明流通市值加权 / 不是个股等权",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "02 排名带 8 系列（周频采样）",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "02 相对走势 2 系列（行业 vs 沪深300）",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "02 个股等权榜分列（top5 + bottom3）",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "02 口径隔离说明：不并线 / 不合成同一个排名",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "03 大数 = 计算机当前 PE 59.15",
+      "status": "PASS",
+      "detail": "59.15"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "03 状态 chip = 偏低位",
+      "status": "PASS",
+      "detail": "偏低位"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "03 一句话写明近 3 年分位 30.1% 与同期区间",
+      "status": "PASS",
+      "detail": "当前 PE(滚动) 59.15 倍，近 3 年分位 30.1% — 比该窗口内 30.1% 的交易日贵、69.9% 便宜。 同期区间 40.37 – 102.14 · 750 个交易日。"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "03 分位尺标记落在 30.1%",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "03 四箱：1y/3y 给分位，5y/10y 写历史不足",
+      "status": "PASS",
+      "detail": "近 1 年 / PE(滚动) / 59.15 / 分位 21.6% / 20/50/80 58.48 / 69.85 / 84.75 · 250 日 / 近 3 年 / PE(滚动) / 59.15 / 分位 30.1% / 20/50/80 55.30 / 70.06 / "
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "03 PE / PB 两图各 4 系列（指标 + p50/p80/p20）",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "03 31 行业分位柱",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "03 覆盖表 31 行 + 覆盖警示写明 967 日 / 无 5/10 年",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "04 轮动 headline / 连续天数 / 阶段",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "04 IC / 局限 / 不能做什么都写明",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "04 阶段柱 4 根",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "05 成分股 10 行且链接到个股页",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "05 写明今日盘中快照（不是收盘价）",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "7 个组件实例（同一套 AtlasChart.mount）",
+      "status": "PASS",
+      "detail": "['treemap', 'bump', 'line', 'line', 'line', 'bars', 'bars']"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "覆盖 treemap / bump / line / bars 四种图型",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "每图都有已绘制标记",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "图脚写来源 / 数据日期 / 口径",
+      "status": "PASS",
+      "detail": "['◈ 来源 申万宏源研究 · 申万一级行业指数 · 数据日期 2026-12-31 · 口径 ', '◈ 来源 申万宏源研究 · 申万一级行业指数 · 数据日期 2026-12-31 · 口径 ']"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "行业页 1440 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "行业页 1440 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "热力切换：近 20 日标题与榜单口径同步",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "热力切换：31 格仍在且实例数不变",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "热力切换：近 60 日可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "悬停：热力 tooltip 给涨跌 / 市值 / PE-PB / 涨跌家数 / 成分股",
+      "status": "PASS",
+      "detail": "电子 · 801080涨跌+1.88%流通市值66311 亿PE / PB34.9 / 3.98涨 / 跌家数471 / 45成分股521 只"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "热力有银行格",
+      "status": "PASS",
+      "detail": "idx=3"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "热力点击：选中行业切到银行",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "热力点击：03 标题与大数跟随",
+      "status": "PASS",
+      "detail": "银行 · PE(滚动)（801780） / 6.92"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "热力点击：05 成分股换成银行",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "热力点击：setData 不重建实例",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "热力点击：成分股表重新加载",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "覆盖表行点击切换行业",
+      "status": "PASS",
+      "detail": "农林牧渔"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "排名带时间切换：12w 档",
+      "status": "PASS",
+      "detail": "range=12w points=12"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "排名带时间切换：可视窗口重算",
+      "status": "PASS",
+      "detail": "167-191 -> 179-191"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "排名带时间切换：SVG 实际重绘",
+      "status": "PASS",
+      "detail": "svg 长度 3679 -> 8330"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "排名带缺失：跌出前 8 的段断开并统计缺失",
+      "status": "PASS",
+      "detail": "missing=1062"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "排名带缺失：图脚写「未补零 / 未连线」",
+      "status": "PASS",
+      "detail": "◈ 来源 申万宏源研究 · 申万一级行业指数 · 数据日期 2026-12-31 · 口径 20 日收益排名 · 流通市值加权 · 周频采样 · 967 个交易日 · 缺失 1062 点（未补零 / 未连线）"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "排名带缺失：存在多段 path（跌出前 8 断开）",
+      "status": "PASS",
+      "detail": "各 path M 次数=[23, 19, 15, 22, 20, 21, 25, 20]"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "排名带缺失：只画有效点（命令数 = 点数×系列 − 缺失）",
+      "status": "PASS",
+      "detail": "点数=191 系列=8 缺失=1062 命令=466"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "排名带：所有线都在绘图区内（不越界）",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "相对走势：归一化单位与起点线",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "相对走势时间切换：60d 档",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "悬停：排名带 tooltip 给排名与 20 日收益",
+      "status": "PASS",
+      "detail": "2025-04-01 · 20 日收益排名煤炭#1 · +5.61%交通运输#14 · +1.22%（跌出前8）食品饮料#3 · +4.07%汽车#17 · +0.32%（跌出前8）石油石化#12 · +1.60%（跌出"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "缩放：拖拽框选生效",
+      "status": "PASS",
+      "detail": "zoom=379-719"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "缩放：滚轮继续缩放",
+      "status": "PASS",
+      "detail": "379-719 -> 413-685"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "缩放：复位还原",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "图例：关闭后 data-hidden 记录",
+      "status": "PASS",
+      "detail": "中位线 p50"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "图例：可见系列 4 → 3 且少画一条线",
+      "status": "PASS",
+      "detail": "visibleSeries=3"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "指标切换：大数与标题换成 PB",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "指标切换：分位柱标题跟随",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "指标切换：setData 不重建实例",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "分位窗口：一句话改用近 1 年",
+      "status": "PASS",
+      "detail": "当前 PE(滚动) 83.22 倍，近 1 年分位 79.2% — 比该窗口内 79.2% 的交易日贵、20.8% 便宜。 同期区间 22.49 – 89.00"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "分位窗口：分位尺标记重算",
+      "status": "PASS",
+      "detail": "93.1% -> 79.2%"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "分位窗口：主图分位带重算（SVG 重绘）",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "分位窗口：覆盖表列头跟随",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "历史不足：分位窗口 5y/10y 禁用",
+      "status": "PASS",
+      "detail": "['5y', '10y']"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "历史不足：禁用档写明可用 967 日",
+      "status": "PASS",
+      "detail": "['历史不足：可用 967 个交易日，该窗口需要 1250 个', '历史不足：可用 967 个交易日，该窗口需要 2500 个']"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "历史不足：PE 图 5y 时间档禁用并标 insufficient_history",
+      "status": "PASS",
+      "detail": "['5y']"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "历史不足：图脚写明「历史不足：N 档窗口超出可用」",
+      "status": "PASS",
+      "detail": "◈ 来源 申万宏源研究 · 指数分析日报 · 数据日期 2026-12-31 · 口径 整体法滚动 PE(滚动) · 日频 · 流通市值加权 · 单位 倍 · 历史不足：1 档窗口超出可用 967 点"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "历史不足：四箱里 5y/10y 写「无法计算」",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "切深色主题后不 reload",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "data-theme=dark 生效",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "refreshAll 后 7 个实例与 SVG 仍在",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "深色主题后时间切换仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "refreshAll 重绘 < 100ms",
+      "status": "PASS",
+      "detail": "9.1ms"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "行业页交互全流程 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "行业页交互全流程 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "group": "D 响应式",
+      "name": "行业页 1024 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "D 响应式",
+      "name": "行业页 1024 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "group": "D 响应式",
+      "name": "行业页 390 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "D 响应式",
+      "name": "行业页 390 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=390 innerWidth=390"
+    }
+  ]
+}

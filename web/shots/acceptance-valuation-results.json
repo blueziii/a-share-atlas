@@ -4,7 +4,7 @@
   "checks": 91,
   "passed": 91,
   "failed": 0,
-  "seconds": 19.5,
+  "seconds": 19.6,
   "results": [
     {
       "group": "A 路由架构",
@@ -80,7 +80,7 @@
     },
     {
       "group": "A 路由架构",
-      "name": "health 标注 step3-valuation 且 pages 含 valuation",
+      "name": "health 标注 Step 3 阶段且 pages 含 valuation",
       "status": "PASS",
       "detail": ""
     },
@@ -514,7 +514,7 @@
       "group": "C 图表可用",
       "name": "refreshAll 重绘 < 100ms",
       "status": "PASS",
-      "detail": "6.9ms"
+      "detail": "6.4ms"
     },
     {
       "group": "C 图表可用",

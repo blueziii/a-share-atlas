@@ -65,6 +65,14 @@ def valuation():
                            page_name="估值研究", api_base="")
 
 
+@app.get("/research/industry")
+def industry():
+    """Step 3 第 3 页：行业研究（申万一级行业指数 + 个股等权口径分列）。"""
+    return render_template("industry.html", page="industry", crumb="研究 / 行业",
+                           page_name="行业研究", api_base="",
+                           sw=request.args.get("sw", "").strip())
+
+
 @app.get("/research/")
 @app.get("/research")
 def research_index():
@@ -86,9 +94,9 @@ def lab():
 
 @app.get("/health")
 def health():
-    return jsonify({"ok": True, "app": "atlas-v4-web", "stage": "step3-valuation",
+    return jsonify({"ok": True, "app": "atlas-v4-web", "stage": "step3-industry",
                     "prefix": request.script_root, "home": "/",
-                    "pages": ["market", "stock", "valuation", "kit", "lab"],
+                    "pages": ["market", "stock", "valuation", "industry", "kit", "lab"],
                     "charts": ["line", "bars", "spark", "treemap", "bump", "kline"]})
 
 

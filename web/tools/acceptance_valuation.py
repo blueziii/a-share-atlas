@@ -119,8 +119,8 @@ def test_entry_routing(browser):
     c, loc, _ = http_status("/home")
     check(G, "旧 /home 仍 301 到新市场首页", c == 301 and loc == "/", f"{c} {loc}")
     health = http_status("/health")[2].decode()
-    check(G, "health 标注 step3-valuation 且 pages 含 valuation",
-          "step3-valuation" in health and "valuation" in health)
+    check(G, "health 标注 Step 3 阶段且 pages 含 valuation",
+          "step3-" in health and "valuation" in health)
 
     ctx, pg, errs = open_page(browser)
     paths = js(pg, "performance.getEntriesByType('resource').map(e=>new URL(e.name).pathname)")

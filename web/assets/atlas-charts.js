@@ -427,8 +427,13 @@
 
       var ends = [];
       cfg.series.forEach(function (s) {
-        var d = '';
-        s.ranks.forEach(function (rk, i) { if (rk === null) return; d += (d ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(rk).toFixed(1); });
+        var d = '', open = false;
+        // 缺失断段：null / 非数值处断开，不补零、不跨缺口连线（与 line 的 pathFrom 同约定）
+        s.ranks.forEach(function (rk, i) {
+          if (rk === null || rk === undefined || !isFinite(rk)) { open = false; return; }
+          d += (open ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(rk).toFixed(1);
+          open = true;
+        });
         el('path', { d: d, fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round', opacity: .95 }, svg);
         var last = null, li = 0;
         for (var i = s.ranks.length - 1; i >= 0; i--) { if (s.ranks[i] !== null) { last = s.ranks[i]; li = i; break; } }
