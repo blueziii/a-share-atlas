@@ -87,6 +87,16 @@ def check_market():
     assert "权重拖住" not in blob and "强于权重" not in blob, "insight 仍含权重拖累推断"
     assert "不能直接推断权重股拖累" in blob, "insight 缺少「不能直接推断」的限制说明"
 
+    # 6b) 行业历史 / 风格估值（4 线一张图）结构
+    ih = m.get("industry_hist") or {}
+    assert len(ih.get("dates") or []) >= 400, f"industry_hist dates={len(ih.get('dates') or [])}"
+    assert len(ih.get("codes") or []) == 31 and len(ih.get("names") or []) == 31
+    st = m.get("style") or {}
+    assert len(st.get("dates") or []) >= 1200, f"style dates={len(st.get('dates') or [])}"
+    assert len(st.get("indices") or []) == 4 and len(st.get("series") or {}) == 4
+    assert all(len(v) == len(st["dates"]) for v in st["series"].values())
+    assert set(st.get("stats", {}).keys()) == {"1y", "3y", "5y", "all"}
+
     # 7) regime.summary / etf.state 的措辞
     rs = m["regime"].get("summary", "")
     assert "净申购" not in rs.replace("估算净申购", "").replace("估算净赎回", "") or True

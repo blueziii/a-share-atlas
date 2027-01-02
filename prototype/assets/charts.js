@@ -151,6 +151,8 @@
     var lMax = cfg.yLeft && cfg.yLeft.max !== undefined ? cfg.yLeft.max : undefined;
     var lsc = nice(lMin !== undefined ? lMin : lExt[0], lMax !== undefined ? lMax : lExt[1], cfg.yLeft && cfg.yLeft.ticks || 4);
     if (lMin !== undefined) lsc.min = lMin; if (lMax !== undefined) lsc.max = lMax;
+    // 显式刻度（用于对数纵轴：调用方先 log10 变换并给出刻度）
+    if (cfg.yLeft && cfg.yLeft.tickValues && cfg.yLeft.tickValues.length) lsc.ticks = cfg.yLeft.tickValues.slice();
     var rsc = hasR ? nice(cfg.yRight && cfg.yRight.min !== undefined ? cfg.yRight.min : rExt[0], cfg.yRight && cfg.yRight.max !== undefined ? cfg.yRight.max : rExt[1], 4) : null;
     if (rsc && cfg.yRight && cfg.yRight.min !== undefined) rsc.min = cfg.yRight.min;
     if (rsc && cfg.yRight && cfg.yRight.max !== undefined) rsc.max = cfg.yRight.max;

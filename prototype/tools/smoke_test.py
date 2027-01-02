@@ -72,6 +72,19 @@ def main():
             check_layout(pg, errs, f"{name} desktop", min_svg=1 if name == "index" else 10)
             ctxs.append((name, ctx, pg))
             if name == "market":
+                # 风格估值：4 条风格线一张图（4 个图例 chip + >=4 条 path）
+                nl = pg.evaluate("document.querySelectorAll('#styleLegend .lg').length")
+                npath = pg.evaluate("document.querySelectorAll('#styleChart svg path').length")
+                if nl != 4 or npath < 4:
+                    fail(f"market 风格估值图异常: legend={nl} paths={npath}")
+                ok("market 风格估值：4 条风格线一张图（4 图例 / %d path）" % npath)
+                pg.click("#styleRange button[data-v='all']")
+                pg.wait_for_timeout(300)
+                if "全部" not in pg.inner_text("#styleLegend"):
+                    fail("market 风格估值 range 切换到全部历史后图例未更新")
+                ok("market 风格估值：近5年 → 全部历史 切换正常")
+                pg.click("#styleRange button[data-v='5y']")
+                pg.wait_for_timeout(200)
                 # 温度图：今日标记 + 样本脚注
                 foot = pg.inner_text("#tempFoot")
                 if "5,149" not in foot or "5,586" not in foot:

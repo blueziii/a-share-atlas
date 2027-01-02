@@ -185,11 +185,23 @@
       <section class="sec" id="sec-style">
         <div class="sec-head">
           <span class="sec-no">06</span>
-          <div class="sec-title"><h2>风格估值</h2><p>申万四条风格线（大盘 / 中盘 / 小盘 / 新股）的 PE 水位 — 谁贵谁便宜</p></div>
-          <div class="sec-actions"><a class="btn solid" href="valuation.html">去研究 · 指数估值 →</a></div>
+          <div class="sec-title"><h2>风格估值</h2><p>申万四条风格线（大盘 / 中盘 / 小盘 / 新股）的 PE 历史 — 4 个指数放在同一张图里，看各自的历史位置</p></div>
+          <div class="sec-actions">
+            <div class="seg" id="styleRange" role="group" aria-label="时间范围"></div>
+            <a class="btn solid" href="valuation.html">去研究 · 指数估值 →</a>
+          </div>
         </div>
-        <div class="style-grid" id="styleGrid"></div>
-        <p class="note">PE 为申万指数分析日报口径（字段 pe，整体法滚动）；分位 = 近 5 年窗口内「比当前便宜」的交易日占比。估值低不等于会涨，<b>历史分位只是位置描述</b>。更完整的 7 个宽基指数 PE / PB 研究，见「研究 · 指数估值」。</p>
+        <div class="panel" id="stylePanel">
+          <div class="panel-head">
+            <div class="panel-title"><h3>申万风格指数 · PE 历史（对数纵轴）</h3><p>同一口径：申万指数分析日报「市盈率(倍)」· 周频 · 悬停看当天四条线的 PE</p></div>
+          </div>
+          <div class="panel-body">
+            <div class="legend" id="styleLegend" style="padding:0 8px 8px"></div>
+            <div class="chart" id="styleChart"></div>
+          </div>
+          <div class="panel-foot"><span class="src">申万宏源研究 · 指数分析日报（字段 pe，整体法滚动）· 周频降采样 · 2000-01 起</span><span id="styleFoot"></span></div>
+          <p class="note">四条线：<b>大盘</b>（大市值）、<b>中盘</b>、<b>小盘</b>、<b>新股</b>（新上市股票）。纵轴为<b>对数刻度</b>：新股指数 PE 可以到几百倍，线性刻度会把另外三条线压平。<br>四种风格盈利结构不同，<b>绝对 PE 不能直接比谁更便宜</b> —— 先看各自在自己历史中的位置：分位 = 所选窗口内「比当前便宜」的交易日占比。估值低不等于会涨，<b>历史分位只是位置描述</b>。更完整的 7 个宽基指数 PE / PB 研究，见「研究 · 指数估值」。</p>
+        </div>
       </section>
 
       <footer class="method">
@@ -225,4 +237,5 @@
 <script src="assets/market.js"></script>
 </body>
 </html>
+
 

@@ -496,23 +496,92 @@
   /* =====================================================================
      06 风格估值
      ===================================================================== */
-  (function styleGrid() {
+  /* =====================================================================
+     06 风格估值 —— 4 条风格线一张图（对数纵轴；旧版 A股·今日 的 4 指数图，套新样式）
+     ===================================================================== */
+  (function styleChart() {
     var S = M.style;
-    var box = $('#styleGrid');
-    box.innerHTML = S.indices.map(function (x) {
-      var st = S.stats['5y'][x.code] || {};
-      return '<a class="sty" href="valuation.html" aria-label="' + esc(x.name) + ' 估值，前往指数估值研究">' +
-        '<h4>' + esc(x.name) + '<span>PE · 5年</span></h4>' +
-        '<div class="pe"><b>' + (x.last_pe != null ? x.last_pe.toFixed(1) : '—') + '</b><small>倍</small></div>' +
-        '<div class="spark" id="sty-' + x.code + '"></div>' +
-        '<div class="pbar" style="background:linear-gradient(90deg,var(--down-soft),var(--surface-3) 50%,var(--up-soft))"><i style="left:' + (st.pctl != null ? st.pctl : 50) + '%"></i></div>' +
-        '<div class="meta"><span>5年分位 <b>' + (st.pctl != null ? st.pctl + '%' : '—') + '</b></span><span>区间 <b>' + (st.low != null ? st.low.toFixed(1) : '—') + '–' + (st.high != null ? st.high.toFixed(1) : '—') + '</b></span></div>' +
-        '</a>';
-    }).join('');
-    S.indices.forEach(function (x) {
-      var arr = (S.series[x.code] || []).slice(-260);
-      AtlasChart.spark($('#sty-' + x.code), arr, { color: CK.accent, height: 44, area: true });
-    });
+    var host = $('#styleChart');
+    if (!S || !host) return;
+    var pal = AtlasChart.palette();
+    var colorOf = {};
+    S.indices.forEach(function (x, i) { colorOf[x.code] = pal[[0, 1, 3, 4][i] || i]; });
+    var RANGES = [['1y', '近 1 年'], ['3y', '近 3 年'], ['5y', '近 5 年'], ['all', '全部历史']];
+    var RM = { '1y': 12, '3y': 36, '5y': 60, 'all': 0 };
+    var RL = { '1y': '近 1 年', '3y': '近 3 年', '5y': '近 5 年', 'all': '全部' };
+    var TICKS = [3, 5, 8, 10, 15, 20, 30, 50, 75, 100, 150, 200, 300, 500, 800, 1200];
+    var hidden = {}, range = '5y';
+
+    segHTML('styleRange', RANGES, range);
+
+    function renderLegend() {
+      var st = (S.stats[range] || {});
+      $('#styleLegend').innerHTML = S.indices.map(function (x) {
+        var s = st[x.code] || {};
+        var on = !hidden[x.code];
+        return '<button type="button" class="lg' + (on ? '' : ' off') + '" data-code="' + x.code + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+          '<i style="background:' + colorOf[x.code] + '"></i>' + esc(x.short) +
+          ' <b>' + (x.last_pe != null ? x.last_pe.toFixed(1) : '—') + '</b> 倍' +
+          ' <span style="color:var(--ink-4);font-weight:400">· ' + RL[range] + ' ' + (s.pctl != null ? s.pctl + '%' : '—') + '</span></button>';
+      }).join('');
+      $$('#styleLegend .lg').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var c = b.getAttribute('data-code');
+          if (hidden[c]) delete hidden[c];
+          else {
+            if (Object.keys(hidden).length + 1 >= S.indices.length) return Atlas.toast('至少保留一条风格线');
+            hidden[c] = 1;
+          }
+          renderLegend(); renderStyle();
+        });
+      });
+    }
+
+    function renderStyle() {
+      var start = cutIndex(S.dates, RM[range]);
+      var ds = S.dates.slice(start);
+      var vmin = Infinity, vmax = -Infinity;
+      var vis = S.indices.filter(function (x) { return !hidden[x.code]; });
+      var series = vis.map(function (x) {
+        var arr = S.series[x.code].slice(start);
+        var vals = arr.map(function (v) {
+          if (v == null || !(v > 0)) return null;
+          if (v < vmin) vmin = v; if (v > vmax) vmax = v;
+          return Math.log10(v);
+        });
+        return { name: x.short, values: vals, color: colorOf[x.code], width: 1.8, axis: 'l' };
+      });
+      if (!isFinite(vmin)) { host.innerHTML = '<div class="warn">这个时间范围内没有可画的数据。</div>'; return; }
+      var lo = Math.log10(vmin * 0.94), hi = Math.log10(vmax * 1.06);
+      var tv = TICKS.filter(function (t) { return t >= vmin * 0.94 && t <= vmax * 1.06; }).map(Math.log10);
+      if (tv.length < 2) tv = [lo, hi];
+      AtlasChart.line(host, {
+        height: 340, pad: { t: 16, r: 14, b: 26, l: 50 },
+        x: ds, xLabels: ds.map(function (d) { return d.slice(0, 7); }), xTicks: 6,
+        series: series,
+        yLeft: {
+          min: lo, max: hi, tickValues: tv, ticks: tv.length,
+          fmt: function (v) { var x = Math.pow(10, v); return x >= 10 ? x.toFixed(0) : x.toFixed(1); }
+        },
+        endLabels: true,
+        tip: function (i) {
+          var d = ds[i];
+          var rows = S.indices.map(function (x) {
+            var v = S.series[x.code][start + i];
+            return '<div class="tr"><span class="lbl" style="' + (hidden[x.code] ? 'opacity:.45' : '') + '"><i class="sw" style="background:' + colorOf[x.code] + '"></i>' + esc(x.short) + '</span><b>' + (v == null ? '—' : v.toFixed(2) + ' 倍') + '</b></div>';
+          }).join('');
+          return '<div class="th">' + d + '</div>' + rows;
+        }
+      });
+      var st = S.stats[range] || {};
+      var n0 = (st[S.indices[0].code] || {}).n;
+      var foot = $('#styleFoot');
+      if (foot) foot.textContent = RL[range] + ' · 分位 = 窗口内低于当前值的交易日占比' + (n0 ? '（' + n0 + ' 个交易日）' : '');
+    }
+
+    segClick('styleRange', function (v) { range = v; renderLegend(); renderStyle(); });
+    renderLegend();
+    renderStyle();
   })();
 
   document.addEventListener('atlas:theme', function () { /* charts are re-rendered by app.js refreshAll */ });

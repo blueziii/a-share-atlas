@@ -348,10 +348,9 @@ for x in today.get("sectors") or []:
 # --------------------------------------------------------------------------- #
 style_dates = style["dates"]
 sidx = style["indices"]
-# 取最近 10 年（≈2440 交易日）降采样到周（每 5 个交易日一个点）
+# 全历史（2000-01 起）降采样到周（每 5 个交易日一个点）→ 风格估值 4 线一张图用
 n = len(style_dates)
-start_i = max(0, n - 2440)
-keep = list(range(start_i, n, 5))
+keep = list(range(0, n, 5))
 if keep[-1] != n - 1:
     keep.append(n - 1)
 style_pe = {"dates": [style_dates[i] for i in keep],
@@ -359,7 +358,9 @@ style_pe = {"dates": [style_dates[i] for i in keep],
                          "last_pe": x["last_pe"]} for x in sidx],
             "series": {x["code"]: [style["series"][x["code"]][i] for i in keep] for x in sidx},
             "stats": {k: {c: style["stats"][k][c] for c in style["stats"][k]} for k in ("1y", "3y", "5y", "all")},
-            "latest_date": style["latest_date"], "source": style["source"]}
+            "latest_date": style["latest_date"], "source": style["source"],
+            "freq": "weekly（每 5 个交易日取 1 点）", "start": style_dates[0]}
+assert len(style_pe["dates"]) == len(keep) and style_pe["dates"][-1] == style_dates[-1]
 
 # --------------------------------------------------------------------------- #
 # 6. ETF：5 年份额（周）+ 近 10 日结构
