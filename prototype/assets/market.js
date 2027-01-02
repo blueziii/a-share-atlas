@@ -57,10 +57,12 @@
     var sSeries = (M.index_series['sh000001'] || {}).close || [];
     var recent = sSeries.slice(-60);
     var t = M.temp;
+    var ru = t.up_ratio.slice(-60), rm = t.median_pct.slice(-60);
+    if (t.today && t.today.panel) { ru[ru.length - 1] = t.today.panel.up_ratio; rm[rm.length - 1] = t.today.panel.median_pct; }
     var vals = [
       { k: '上证指数', v: F.num(sh.price, 2), chg: sh.pct, sub: '成交 ' + (sh.amount_yi != null ? sh.amount_yi.toFixed(0) + ' 亿' : '—'), spark: recent, color: CK.accent },
-      { k: '个股涨跌中位数', v: F.pct(M.breadth.median_pct, 2), chg: null, sub: '全市场 ' + M.breadth.n.toLocaleString() + ' 只', spark: t.median_pct.slice(-60), color: CK.ink3 },
-      { k: '上涨家数占比', v: (M.breadth.up / M.breadth.n * 100).toFixed(1) + '%', chg: null, sub: '≥65 普涨 · ≤35 普跌', spark: t.up_ratio.slice(-60), color: CK.accent },
+      { k: '个股涨跌中位数', v: F.pct(M.breadth.median_pct, 2), chg: null, sub: '全市场快照 ' + M.breadth.n.toLocaleString() + ' 只', spark: rm, color: CK.ink3 },
+      { k: '上涨家数占比', v: (M.breadth.up / M.breadth.n * 100).toFixed(1) + '%', chg: null, sub: '全市场 ' + M.breadth.n.toLocaleString() + ' 只（含北交所）', spark: ru, color: CK.accent },
       { k: '全市场成交额', v: (M.breadth.amount_yi / 10000).toFixed(2), unit: '万亿', sub: '涨停 ' + M.breadth.limit_up + ' · 跌停 ' + M.breadth.limit_down, spark: null, color: CK.amber }
     ];
     var html = vals.map(function (d, i) {
@@ -170,26 +172,43 @@
   function renderTemp() {
     var start = cutIndex(T.dates, +tempRange);
     var dates = T.dates.slice(start);
+    var lastI = dates.length - 1;
+    var todayPanel = (T.today && T.today.panel) ? T.today.panel : null;
+    var todayVals = dates.map(function (_, i) { return (i === lastI && todayPanel) ? todayPanel.up_ratio : null; });
     AtlasChart.line($('#tempChart'), {
       height: 300, pad: { t: 14, r: 16, b: 26, l: 44 },
       x: dates, xLabels: dates.map(function (d) { return d.slice(0, 7); }), xTicks: 6,
       series: [
-        { name: '当日上涨占比', values: T.up_ratio.slice(start), color: CK.ink3, opacity: .5, width: .8, axis: 'l' },
-        { name: '20日均线', values: T.up_ratio_ma20.slice(start), color: CK.accent, area: true, areaOpacity: .13, width: 2.0, axis: 'l' }
+        { name: '当日上涨占比', values: T.up_ratio.slice(start), color: CK.ink3, opacity: .5, width: .8, axis: 'l', noEnd: true },
+        { name: '20日均线', values: T.up_ratio_ma20.slice(start), color: CK.accent, area: true, areaOpacity: .13, width: 2.0, axis: 'l', noEnd: true },
+        { name: '今日快照（同口径）', values: todayVals, color: CK.up, width: 0, axis: 'l', endR: 4.5 }
       ],
       yLeft: { min: 0, max: 100, fmt: function (v) { return v + '%'; }, ticks: 5 },
       hlines: [
-        { value: 65, label: '65% 普涨线', color: CK.up, dash: '4 4' },
-        { value: 35, label: '35% 普跌线', color: CK.down, dash: '4 4' }
+        { value: 65, label: '65% 经验阈值', color: CK.up, dash: '4 4' },
+        { value: 35, label: '35% 经验阈值', color: CK.down, dash: '4 4' }
       ],
+      endLabels: true,
       tip: function (i) {
         var d = dates[i];
+        if (T.today && d === T.today.date) {
+          var a = T.today.all || {};
+          return '<div class="th">' + d + ' · 今日快照</div>' +
+            '<div class="tr"><span class="lbl"><i class="sw" style="background:' + CK.up + '"></i>同口径 5,149 只</span><b>' + (todayPanel ? todayPanel.up_ratio + '%' : '—') + '</b></div>' +
+            '<div class="tr"><span class="lbl">全市场 5,586 只（含北交所）</span><b>' + (a.up_ratio != null ? a.up_ratio + '%' : '—') + '</b></div>' +
+            '<div class="tr"><span class="lbl" style="opacity:.65">今日快照未并入历史序列 / MA20</span></div>';
+        }
         return '<div class="th">' + d + '</div>' +
-          '<div class="tr"><span class="lbl"><i class="sw" style="background:' + CK.accent + '"></i>上涨家数占比</span><b>' + (T.up_ratio[start + i] == null ? '—' : T.up_ratio[start + i] + '%') + '</b></div>' +
-          '<div class="tr"><span class="lbl"><i class="sw" style="background:' + CK.amber + '"></i>20 日均线</span><b>' + (T.up_ratio_ma20[start + i] == null ? '—' : T.up_ratio_ma20[start + i] + '%') + '</b></div>' +
+          '<div class="tr"><span class="lbl"><i class="sw" style="background:' + CK.ink3 + '"></i>上涨家数占比（5,149 只）</span><b>' + (T.up_ratio[start + i] == null ? '—' : T.up_ratio[start + i] + '%') + '</b></div>' +
+          '<div class="tr"><span class="lbl"><i class="sw" style="background:' + CK.accent + '"></i>20 日均线</span><b>' + (T.up_ratio_ma20[start + i] == null ? '—' : T.up_ratio_ma20[start + i] + '%') + '</b></div>' +
           '<div class="tr"><span class="lbl"><i class="sw" style="background:' + CK.ink3 + '"></i>涨跌中位数</span><b>' + F.pct(T.median_pct[start + i], 2) + '</b></div>';
       }
     });
+    var tp = T.today && T.today.panel, ta = T.today && T.today.all;
+    var foot = document.getElementById('tempFoot');
+    if (foot && tp && ta) {
+      foot.textContent = '历史：' + T.panel.n.toLocaleString() + ' 只 · 今日同口径：' + tp.n.toLocaleString() + ' 只 · 全市场快照：' + ta.n.toLocaleString() + ' 只（含北交所）';
+    }
   }
   segClick('tempRange', function (v) { tempRange = v; renderTemp(); });
   renderTemp();
@@ -197,10 +216,15 @@
   /* ---- thermo ---- */
   (function thermo() {
     var b = M.breadth;
-    var upPct = +(b.up / b.n * 100).toFixed(1);
-    var state = (M.insight && M.insight.label) || '';
+    var tp = (T.today && T.today.panel) || null;
+    var ta = (T.today && T.today.all) || null;
+    var upPct = tp ? +(tp.up_ratio.toFixed(1)) : +(b.up / b.n * 100).toFixed(1);
+    var state = upPct >= 65 ? '普涨' : upPct <= 35 ? '普跌' : upPct >= 55 ? '偏强' : upPct <= 45 ? '偏弱' : '分化';
     var tone = upPct >= 65 ? 'up' : upPct <= 35 ? 'down' : '';
-    var html = '<div class="panel-head"><div class="panel-title"><h3>今日温度</h3><p>上涨家数 ÷ 全市场家数</p></div><span class="chip ' + tone + '">' + esc(state) + '</span></div>' +
+    var lu = tp ? tp.limit_up : b.limit_up, ld = tp ? tp.limit_down : b.limit_down;
+    var med = tp ? tp.median_pct : b.median_pct;
+    var u = tp ? tp.up : b.up, dd = tp ? tp.down : b.down, ff = tp ? tp.flat : b.flat;
+    var html = '<div class="panel-head"><div class="panel-title"><h3>今日温度</h3><p>今日快照 ∩ 日线面板 · 5,149 只同口径</p></div><span class="chip ' + tone + '">' + esc(state) + '</span></div>' +
       '<div style="padding:4px 18px 0">' +
       '<div class="big"><b class="' + tone + '">' + upPct + '</b><span>% 上涨占比</span></div>' +
       '<div class="meter">' +
@@ -215,11 +239,12 @@
       '<div class="tickrow"><span>0 普跌</span><span>35%</span><span>65%</span><span>100 普涨</span></div>' +
       '</div>' +
       '<div class="thermo-stats">' +
-      '<div><span>涨停</span><b class="up">' + b.limit_up + '</b></div>' +
-      '<div><span>跌停</span><b class="down">' + b.limit_down + '</b></div>' +
-      '<div><span>涨跌中位</span><b class="' + cls(b.median_pct) + '">' + F.pct(b.median_pct, 2) + '</b></div>' +
+      '<div><span>涨停</span><b class="up">' + lu + '</b></div>' +
+      '<div><span>跌停</span><b class="down">' + ld + '</b></div>' +
+      '<div><span>涨跌中位</span><b class="' + cls(med) + '">' + F.pct(med, 2) + '</b></div>' +
       '</div>' +
-      '<p class="muted" style="margin-top:10px;font-size:11.5px">上涨 ' + b.up.toLocaleString() + ' · 平 ' + b.flat + ' · 下跌 ' + b.down.toLocaleString() + ' · 成交 ' + (b.amount_yi / 10000).toFixed(2) + ' 万亿</p>' +
+      '<p class="muted" style="margin-top:10px;font-size:11.5px">同口径 5,149 只：上涨 ' + u.toLocaleString() + ' · 平 ' + ff + ' · 下跌 ' + dd.toLocaleString() + ' · 全市场成交 ' + (b.amount_yi / 10000).toFixed(2) + ' 万亿</p>' +
+      (ta ? '<p class="muted" style="margin-top:6px;font-size:11px;line-height:1.65;border-top:1px dashed var(--line);padding-top:6px">全市场快照 ' + ta.n.toLocaleString() + ' 只（含北交所 361 只）：上涨占比 <b>' + ta.up_ratio + '%</b>，涨停 ' + ta.limit_up + ' / 跌停 ' + ta.limit_down + '。两个口径的差异来自股票池，<b>不并入同一条曲线、也不进 20 日均线</b>。</p>' : '') +
       '</div>';
     $('#thermo').innerHTML = html;
   })();
@@ -435,7 +460,7 @@
         return '<div class="th">' + dates[i] + '</div>' +
           '<div class="tr"><span class="lbl"><i class="sw" style="background:' + CK.accent + '"></i>核心池总份额</span><b>' + E.core[k] + ' 亿份</b></div>' +
           '<div class="tr"><span class="lbl"><i class="sw" style="background:' + CK.ink3 + '"></i>上证指数</span><b>' + E.idx[k] + '</b></div>' +
-          '<div class="tr"><span class="lbl">当周估算净申赎</span><b class="' + cls(E.net[k]) + '">' + (E.net[k] > 0 ? '+' : '') + E.net[k] + ' 亿</b></div>';
+          '<div class="tr"><span class="lbl">' + (E.net[k] >= 0 ? '当周 ETF 估算净申购' : '当周 ETF 估算净赎回') + '</span><b class="' + cls(E.net[k]) + '">' + (E.net[k] > 0 ? '+' : '') + E.net[k] + ' 亿</b></div>';
       }
     });
     AtlasChart.bars($('#etfNetChart'), {
@@ -443,7 +468,7 @@
       values: E.net.slice(start), labels: dates.map(function (d) { return d.slice(5); }), labelEvery: Math.ceil(dates.length / 6),
       color: function (v) { return v >= 0 ? CK.up : CK.down; },
       yfmt: function (v) { return v; },
-      tip: function (i) { var k = start + i; return '<div class="th">' + dates[i] + ' 当周</div><div class="tr"><span class="lbl">估算净申赎</span><b>' + (E.net[k] > 0 ? '+' : '') + E.net[k] + ' 亿</b></div>'; }
+      tip: function (i) { var k = start + i; return '<div class="th">' + dates[i] + ' 当周</div><div class="tr"><span class="lbl">' + (E.net[k] >= 0 ? 'ETF 估算净申购' : 'ETF 估算净赎回') + '</span><b>' + (E.net[k] > 0 ? '+' : '') + E.net[k] + ' 亿</b></div>'; }
     });
   }
   segClick('etfRange', function (v) { etfRange = v; renderETF(); });
@@ -458,10 +483,11 @@
       var pos = g.money_yi >= 0;
       return '<div class="row"><span>' + esc(g.name) + '</span><div class="track"><i style="' + (pos ? 'left:50%;' : 'left:' + (50 - w) + '%;') + 'width:' + w.toFixed(1) + '%;background:' + (pos ? 'var(--up)' : 'var(--down)') + ';opacity:.82"></i></div><span class="v ' + cls(g.money_yi) + '">' + (g.money_yi > 0 ? '+' : '') + g.money_yi.toFixed(1) + '</span></div>';
     }).join('');
-    $('#etfStreak').textContent = '连续 ' + (re.streak_days || '—') + ' 天' + (re.streak_dir || '') + ' · 近 5 日 ' + (re.last5_money_yi > 0 ? '+' : '') + (re.last5_money_yi != null ? re.last5_money_yi : '—') + ' 亿';
-    $('#etfToday').textContent = '当日合计 ' + (re.today_money_yi > 0 ? '+' : '') + re.today_money_yi + ' 亿';
+    var dirTxt = String(re.streak_dir || '').indexOf('赎回') >= 0 ? 'ETF 估算净赎回' : 'ETF 估算净申购';
+    $('#etfStreak').textContent = dirTxt + ' · 连续 ' + (re.streak_days || '—') + ' 天 · 近 5 日 ' + (re.last5_money_yi > 0 ? '+' : '') + (re.last5_money_yi != null ? re.last5_money_yi : '—') + ' 亿';
+    $('#etfToday').textContent = '当日 ' + (re.today_money_yi >= 0 ? 'ETF 估算净申购' : 'ETF 估算净赎回') + ' ' + (re.today_money_yi > 0 ? '+' : '') + re.today_money_yi + ' 亿';
     var core = ((M.etf.national || {}).core || []).slice().sort(function (a, b) { return b.money_yi - a.money_yi; });
-    $('#etfTop').innerHTML = '<thead><tr><th>核心池 ETF</th><th>份额（亿份）</th><th>估算净申赎（亿）</th></tr></thead><tbody>' +
+    $('#etfTop').innerHTML = '<thead><tr><th>核心池 ETF</th><th>份额（亿份）</th><th>ETF 估算净申购 / 净赎回（亿元）</th></tr></thead><tbody>' +
       core.map(function (c) {
         return '<tr><td>' + esc(c.name) + '</td><td>' + c.shares_yi + '</td><td class="' + cls(c.money_yi) + '">' + (c.money_yi > 0 ? '+' : '') + c.money_yi + '</td></tr>';
       }).join('') + '</tbody>';
@@ -491,3 +517,4 @@
 
   document.addEventListener('atlas:theme', function () { /* charts are re-rendered by app.js refreshAll */ });
 })();
+

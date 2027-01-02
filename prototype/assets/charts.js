@@ -220,10 +220,11 @@
     if (cfg.endLabels) {
       series.forEach(function (s) {
         if (s.hidden || s.noEnd) return;
-        var last = null; for (var i = n - 1; i >= 0; i--) { var v = s.values[i]; if (v !== null && isFinite(v)) { last = v; break; } }
+        var last = null, li = -1;
+        for (var i = n - 1; i >= 0; i--) { var v = s.values[i]; if (v !== null && isFinite(v)) { last = v; li = i; break; } }
         if (last === null) return;
         var Y = s.axis === 'r' ? YR : YL;
-        el('circle', { cx: X(n - 1), cy: Y(last), r: 3, fill: s.color }, g);
+        el('circle', { cx: X(li), cy: Y(last), r: s.endR || 3, fill: s.color }, g);
       });
     }
 

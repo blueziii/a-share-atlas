@@ -80,18 +80,18 @@
       <section class="sec" id="sec-temp">
         <div class="sec-head">
           <span class="sec-no">02</span>
-          <div class="sec-title"><h2>市场温度</h2><p>「上涨家数占比」是市场情绪最直观的读数：越高越普涨、越低越普跌</p></div>
+          <div class="sec-title"><h2>市场温度</h2><p>「上涨家数占比」是市场情绪最直观的读数：越高越普涨、越低越普跌。65% / 35% 只是描述性经验阈值</p></div>
           <div class="sec-actions"><div class="seg" id="tempRange" role="group" aria-label="时间范围"></div></div>
         </div>
         <div class="temp-grid">
           <div class="panel hist-panel">
             <div class="panel-head">
-              <div class="panel-title"><h3>上涨家数占比 · 历史</h3><p>日频 · 2019 年以来 · 20 日均线 · 两条虚线是普涨 / 普跌阈值</p></div>
+              <div class="panel-title"><h3>上涨家数占比 · 历史</h3><p>日频 · 2019-01 起（面板 5,149 只）· 20 日均线 · 虚线 = 65% / 35% 经验阈值</p></div>
             </div>
             <div class="panel-body"><div class="chart" id="tempChart"></div></div>
-            <div class="hist-legend"><span><i style="background:var(--ink-4)"></i>当日上涨家数占比</span><span><i style="background:var(--accent)"></i>20 日均线</span><span><i style="background:var(--up)"></i>65% 普涨线</span><span><i style="background:var(--down)"></i>35% 普跌线</span></div>
-            <div class="panel-foot"><span class="src">A 股日线面板（5,149 只，等权）· 2019-01 起；最后一点为 12-31 全市场快照</span></div>
-            <p class="note">这不是预测指标。它只回答「今天的市场有多热」。<b>历史阈值固定</b>：≥65% 叫普涨、≤35% 叫普跌；20 日均线用来削掉单日噪声。历史上它<b>不能预测之后涨跌</b>（见「数据与说明」中的验证结果）。</p>
+            <div class="hist-legend"><span><i style="background:var(--ink-4)"></i>当日上涨家数占比（面板 5,149 只）</span><span><i style="background:var(--accent)"></i>20 日均线（只用面板）</span><span><i style="background:var(--up);border-radius:50%;width:8px;height:8px"></i>今日快照（同口径 5,149 只）</span><span><i style="background:var(--up)"></i>65% 经验阈值</span><span><i style="background:var(--down)"></i>35% 经验阈值</span></div>
+            <div class="panel-foot"><span class="src">A 股日线面板（5,149 只，沪深，不含北交所）· 2019-01 起</span><span id="tempFoot"></span></div>
+            <p class="note"><b>样本口径</b>：历史曲线只用日线面板 <b>5,149 只（沪深）</b>；今日点用<b>同一批 5,149 只</b>的快照（同口径，见右侧「今日温度」）。全市场快照 <b>5,586 只（含北交所 361 只）</b>另列，<b>不并入</b>这条曲线、也不进 20 日均线。<br><b>阈值</b>：65% / 35% 是<b>描述性经验阈值</b>（≥65% 称普涨、≤35% 称普跌），不是预测模型、不是概率；20 日均线只用来削掉单日噪声。历史上「上涨占比高」<b>不能预测之后涨跌</b>（见「数据与说明」中的验证结果）。</p>
           </div>
           <div class="stack">
             <div class="panel thermo" id="thermo"></div>
@@ -159,7 +159,7 @@
       <section class="sec" id="sec-etf">
         <div class="sec-head">
           <span class="sec-no">05</span>
-          <div class="sec-title"><h2>资金水位</h2><p>ETF 份额只在申购 / 赎回时变化 — 份额增加 ≈ 一级市场净买入</p></div>
+          <div class="sec-title"><h2>资金水位</h2><p>ETF 份额变化只反映一级市场申赎 — 用「份额变化 × 收盘价」估算净申购 / 净赎回（不是实际资金净流入）</p></div>
           <div class="sec-actions"><div class="seg" id="etfRange" role="group" aria-label="时间范围"></div></div>
         </div>
         <div class="flow-grid">
@@ -170,10 +170,10 @@
             </div>
             <div class="panel-body"><div class="chart" id="etfChart"></div><div class="chart" id="etfNetChart"></div></div>
             <div class="panel-foot"><span class="src">上交所 / 深交所 每日 ETF 份额 · 新浪指数 · 周频末值</span><span id="etfStreak"></span></div>
-            <p class="note">份额变化 × 当日收盘价 ≈ 当日净申赎金额（亿元）。这是<b>估算</b>，不是官方披露的「国家队买入」，也只覆盖核心池 8 只 ETF，不等于全市场资金。</p>
+            <p class="note"><b>ETF 估算净申购 / 估算净赎回</b> = Σ（当日份额 − 前一日份额）× 当日收盘价。份额变化 × 价格只是<b>估算</b>，<b>不等于实际资金净流入</b>，也不是官方披露的「国家队买入」；只覆盖核心池 8 只 ETF，不等于全市场资金。</p>
           </div>
           <div class="panel">
-            <div class="panel-head"><div class="panel-title"><h3>资金结构 · 当日</h3><p>按跟踪指数分组的估算净申购（亿元）</p></div></div>
+            <div class="panel-head"><div class="panel-title"><h3>资金结构 · 当日</h3><p>按跟踪指数分组的 ETF 估算净申购（亿元）</p></div></div>
             <div class="divbar" id="etfGroups"></div>
             <div class="panel-foot"><span class="src">份额公示日 2026-12-31</span><span id="etfToday"></span></div>
             <div style="padding:0 18px 14px"><table class="tbl" id="etfTop"></table></div>
@@ -199,7 +199,7 @@
         </div>
         <div>
           <h4>口径提醒</h4>
-          <p><b>指数快照</b>为 2026-12-31 收盘（16:19），<b>历史面板</b>最后一天是 2026-12-30；涨跌分布与涨停数为全市场快照口径；行业口径为申万一级行业指数（流通市值加权）；ETF 金额为份额变化 × 收盘价的估算。</p>
+          <p><b>指数快照</b>为 2026-12-31 收盘（16:19），<b>历史面板</b>最后一天是 2026-12-30；涨跌分布与涨停数为全市场快照口径；行业口径为申万一级行业指数（流通市值加权）；ETF 金额为「份额变化 × 收盘价」的估算（<b>不等于实际资金净流入</b>）。</p>
         </div>
         <div>
           <h4>缺失 / 不做</h4>

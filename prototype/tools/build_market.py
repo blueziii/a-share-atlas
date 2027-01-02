@@ -33,6 +33,14 @@ def wjson(name: str, obj):
     print("wrote", name, round(p.stat().st_size / 1024, 1), "KB")
 
 
+def wjs(name: str, obj):
+    """同步生成 window.ATLAS_DATA 包装（file:// 直接打开用）。"""
+    p = OUT / (name + ".js")
+    p.write_text("window.ATLAS_DATA = window.ATLAS_DATA || {};\nwindow.ATLAS_DATA['" + name + "'] = "
+                 + json.dumps(obj, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
+    print("wrote", p.name, round(p.stat().st_size / 1024, 1), "KB")
+
+
 def fnum(x):
     try:
         return float(x)
@@ -136,32 +144,132 @@ for t in range(1, T):
     ld.append(int(np.sum((rr <= -tt) & np.isfinite(tt))))
 print("series loop %.1fs" % (time.time() - t_start))
 
-# 追加 2026-12-31 快照点（面板到 12-30）
+# --------------------------------------------------------------------------- #
+# 3b. 今日快照 · 分两个口径（P4 审查修正）
+#   · 同口径（面板 universe）：从全市场快照里筛出与面板完全相同的 5,149 只（沪深），
+#     与历史 5,149 只同一个股票池 → 「今日点」与历史做公平比较；
+#   · 全市场快照：5,586 只（含北交所 361 只）→ 只作另列读数。
+#   两者都【不并入】历史序列（历史序列 / MA20 只用面板）；x 轴最后一天 = asof，
+#   所有历史数组在该天为 None。
+# --------------------------------------------------------------------------- #
+def _limit_threshold(code6: str, name: str):
+    """与 today/market.py `_limit_threshold` 完全相同的阈值口径。"""
+    nm = str(name).upper()
+    if nm.startswith(("N", "C")) and len(nm) >= 2:
+        return None                      # 新股首日/前 5 日无涨跌幅限制
+    if code6.startswith(("30", "68")):
+        return 19.5
+    if code6.startswith(("43", "83", "87", "92", "82")):
+        return 29.5
+    if "ST" in nm:
+        return 4.9
+    return 9.8
+
+
+def _stats_from_rows(rows):
+    """给定快照行 → 广度统计（up/down/flat、中位、涨跌停）。"""
+    ps = [float(r["pct"]) for r in rows if r.get("pct") is not None]
+    n = len(ps)
+    if not n:
+        return None
+    up = sum(1 for v in ps if v > 0)
+    down = sum(1 for v in ps if v < 0)
+    lu = ld = 0
+    for r in rows:
+        v = r.get("pct")
+        if v is None:
+            continue
+        th = _limit_threshold(str(r.get("code", "")).zfill(6), r.get("name", ""))
+        if th is None:
+            continue
+        if v >= th:
+            lu += 1
+        elif v <= -th:
+            ld += 1
+    return {"n": n, "up": up, "down": down, "flat": n - up - down,
+            "up_ratio": round(up / n * 100.0, 2),
+            "median_pct": round(float(np.median(ps)), 2),
+            "limit_up": lu, "limit_down": ld}
+
+
+# 历史（面板 5,149 只）：按 T 长度对齐；首日无前收 → None
+up_ratio_hist = [None] + up_ratio
+med_hist = [None] + med_pct
+lu_hist = [None] + lu
+ld_hist = [None] + ld
+
+# 20 日均线：只用历史面板（绝不含今日快照）
+ma20_hist = []
+for i in range(T):
+    seg = [x for x in up_ratio_hist[max(0, i - 19):i + 1] if x is not None]
+    ma20_hist.append(round(sum(seg) / len(seg), 1) if len(seg) >= 10 else None)
+
 b = today["breadth"]
-dates_plus = dates + [today["asof"]]
-up_ratio_plus = [None] + up_ratio
-med_plus = [None] + med_pct
-lu_plus = [None] + lu
-ld_plus = [None] + ld
-if today["asof"] not in dates:
-    dates_plus.append(today["asof"])
-    up_ratio_plus.append(b["up_ratio"] if "up_ratio" in b else round(b["up"] / b["n"] * 100, 1))
-    med_plus.append(b["median_pct"])
-    lu_plus.append(b["limit_up"])
-    ld_plus.append(b["limit_down"])
-    vol20.append(None)
-    pctl.append(None)
+asof = today["asof"]
+panel_last = dates[-1]
 
-# 20 日均线（上涨家数占比）
-ma20 = []
-for i in range(len(up_ratio_plus)):
-    seg = [x for x in up_ratio_plus[max(0, i - 19):i + 1] if x is not None]
-    ma20.append(round(sum(seg) / len(seg), 1) if len(seg) >= 10 else None)
+# 今日 · 同口径（全市场快照 ∩ 面板代码 = 5,149 只）
+snap_path = ROOT / "today" / "data" / "stocks_cache.json"
+snap = json.loads(snap_path.read_text(encoding="utf-8"))
+panel6 = {str(c)[-6:] for c in p.codes}
+matched = [r for r in (snap.get("rows") or []) if str(r.get("code", "")).zfill(6) in panel6]
+mp = _stats_from_rows(matched) or {}
+today_panel = dict(mp)
+today_panel.update({"date": asof, "matched": len(matched),
+                    "universe": "面板同口径（沪深 5,149 只）",
+                    "source": "全市场快照 ∩ 日线面板代码"})
+today_all = {"date": asof, "n": b["n"], "up": b["up"], "down": b["down"], "flat": b["flat"],
+             "up_ratio": round(b["up"] / b["n"] * 100.0, 2), "median_pct": b["median_pct"],
+             "limit_up": b["limit_up"], "limit_down": b["limit_down"],
+             "universe": "全市场快照（含北交所 361 只）", "source": "新浪 全市场快照"}
 
-temp = {"dates": dates_plus, "up_ratio": up_ratio_plus, "up_ratio_ma20": ma20,
-        "median_pct": med_plus, "vol20": vol20, "vol20_pctl": pctl,
-        "limit_up": lu_plus, "limit_down": ld_plus,
-        "panel_last": dates[-1], "panel_n": N}
+# 把 asof 作为 x 轴最后一个点 —— 只追加一次（原 bug：dates 先 + [asof] 又 append 一次）
+if asof > panel_last:
+    dates_all = dates + [asof]
+    up_ratio_all = up_ratio_hist + [None]
+    ma20_all = ma20_hist + [None]
+    med_all = med_hist + [None]
+    vol20_all = vol20 + [None]
+    pctl_all = pctl + [None]
+    lu_all = lu_hist + [None]
+    ld_all = ld_hist + [None]
+elif asof == panel_last:
+    dates_all, up_ratio_all, ma20_all = dates, up_ratio_hist, ma20_hist
+    med_all, vol20_all, pctl_all, lu_all, ld_all = med_hist, vol20, pctl, lu_hist, ld_hist
+    today_panel = None
+else:
+    raise AssertionError(f"快照日期 {asof} 早于面板最后交易日 {panel_last}，无法对齐")
+
+temp = {"dates": dates_all, "up_ratio": up_ratio_all, "up_ratio_ma20": ma20_all,
+        "median_pct": med_all, "vol20": vol20_all, "vol20_pctl": pctl_all,
+        "limit_up": lu_all, "limit_down": ld_all,
+        "panel": {"n": N, "start": dates[0], "last": panel_last,
+                  "universe": "A 股日线面板（沪深，不含北交所）"},
+        "today": {"date": asof, "panel": today_panel, "all": today_all},
+        "panel_last": panel_last, "panel_n": N}
+
+# ---------- 自动化断言（P4 审查要求） ----------
+_KEYS = ("dates", "up_ratio", "up_ratio_ma20", "median_pct", "vol20", "vol20_pctl",
+         "limit_up", "limit_down")
+assert len(set(dates_all)) == len(dates_all), "temp.dates 有重复日期"
+assert all(dates_all[i] < dates_all[i + 1] for i in range(len(dates_all) - 1)), "temp.dates 非严格升序"
+for k in _KEYS:
+    assert len(temp[k]) == len(dates_all), f"{k} 长度 {len(temp[k])} != dates {len(dates_all)}"
+assert dates_all[-1] == asof, f"temp 最后日期 {dates_all[-1]} != asof {asof}"
+assert dates_all[-2] == panel_last, f"temp 倒数第二天 {dates_all[-2]} != 面板最后交易日 {panel_last}"
+assert temp["up_ratio"][-2] is not None, "面板最后一天 up_ratio 为空"
+for k in ("up_ratio", "up_ratio_ma20", "median_pct", "vol20", "vol20_pctl", "limit_up", "limit_down"):
+    assert temp[k][-1] is None, f"{k} 最后一天应为 None（今日快照不并入历史序列）"
+if today_panel is not None:
+    assert today_panel["n"] == N == temp["panel"]["n"], f"同口径快照 {today_panel['n']} != 面板 {N}"
+    assert today_panel["n"] == len(matched), "matched 数不一致"
+
+print("temp OK:", len(dates_all), "dates", dates_all[0], "→", dates_all[-1],
+      "| lengths:", {k: len(temp[k]) for k in _KEYS})
+print("temp today: panel", None if today_panel is None else
+      {k: today_panel.get(k) for k in ("n", "up_ratio", "median_pct", "limit_up", "limit_down")},
+      "| all", {k: today_all.get(k) for k in ("n", "up_ratio", "median_pct", "limit_up", "limit_down")})
+
 
 # --------------------------------------------------------------------------- #
 # 4. 申万一级行业（申万宏源官方指数：markup/pe/pb/流通市值/close）
@@ -266,24 +374,86 @@ etf["national"] = {"date": nat.get("date"), "history": nat.get("history"), "grou
                    "totals": nat.get("totals"), "core": nat.get("core"), "movers": nat.get("movers"),
                    "data_status": nat.get("data_status")}
 
+# --------------------------------------------------------------------------- #
+# P4 审查修正：市场摘要只陈述读数，不推断「权重拖累」（只改原型快照文字，不动生产 today/insight.py）
+# --------------------------------------------------------------------------- #
+import copy as _copy  # noqa: E402
+
+_sh = next((x for x in (today.get("indexes") or []) if x.get("code") == "sh000001"), {})
+_med = today["breadth"].get("median_pct")
+_shp = _sh.get("pct")
+_diff = round(float(_med) - float(_shp), 2) if (_med is not None and _shp is not None) else None
+
+
+def _rewrite_insight(ins):
+    out = _copy.deepcopy(ins or {})
+    if not out:
+        return out
+    if _diff is not None:
+        obj = (f"个股涨跌中位数 {_med:+.2f}%，上证指数 {_shp:+.2f}%，两者相差 {_diff:.2f} 个百分点。"
+               "两者口径不同：中位数是全部个股（等权），上证是市值加权指数；"
+               "这个差值只说明当日两个读数不同，不能直接推断权重股拖累或大小盘风格。")
+    else:
+        obj = "个股中位数与上证指数是两个不同口径的读数，不做因果推断。"
+    s = out.get("summary") or ""
+    if "权重" in s or "个股中位数比上证" in s:
+        first = s.split("；")[0]
+        tail = ""
+        for mk in ("20日波动", "20 日波动", "核心池 ETF"):
+            i = s.find(mk)
+            if i >= 0:
+                tail = " " + s[i:]
+                break
+        out["summary"] = first + "；" + obj + tail
+    for it in out.get("inferences") or []:
+        if it.get("title") == "指数与个股":
+            it["text"] = obj
+            it["basis"] = f"上证 {_shp:+.2f}% vs 中位数 {_med:+.2f}%（两个口径并列，不做因果推断）"
+    unc = out.get("uncertainty") or []
+    for i, u in enumerate(unc):
+        if "ETF 份额为" in u:
+            unc[i] = ("涨跌家数、涨跌中位数是全市场快照口径；ETF 估算净申购/净赎回 = 份额变化 × 当日收盘价 的估算，"
+                      "不等于实际资金净流入，也不是「国家队」实盘。")
+    return out
+
+
+def _etf_words(x):
+    x = x.replace("持续净申购", "估算净申购（连续）").replace("持续净赎回", "估算净赎回（连续）")
+    x = x.replace("净申购", "估算净申购").replace("净赎回", "估算净赎回")
+    return x.replace("估算估算", "估算")
+
+
+insight_view = _rewrite_insight(today.get("insight"))
+regime_view = _copy.deepcopy(today.get("regime") or {})
+if regime_view.get("summary"):
+    regime_view["summary"] = _etf_words(regime_view["summary"])
+if isinstance(regime_view.get("etf"), dict) and regime_view["etf"].get("state"):
+    regime_view["etf"]["state"] = _etf_words(regime_view["etf"]["state"])
+
+# 防回归：摘要 / 推断里不能再出现「权重拖住」类无依据推断
+_blob = json.dumps(insight_view, ensure_ascii=False)
+assert "权重拖住" not in _blob and "强于权重" not in _blob, "insight 仍含权重拖累推断"
+
 quality = today.get("data_quality") or {}
 market = {
     "meta": {"asof": today["asof"], "asof_time": today["asof_time"], "built_at": today["built_at"],
-             "panel_last": dates[-1], "snapshot_n": today["breadth"]["n"],
+             "panel_last": panel_last, "panel_n": N, "snapshot_n": today["breadth"]["n"],
+             "insight_note": "P4 修正：原「个股/中小盘强于权重，指数被权重拖住」推断已改为只陈述中位数与上证指数的差值，不做因果推断",
              "quality": {"overall": quality.get("overall"), "label": quality.get("overall_label"),
                          "modules": {k: {"status": v.get("status"), "label": v.get("label"),
                                          "detail": v.get("detail"), "data_date": v.get("data_date")}
                                      for k, v in (quality.get("modules") or {}).items()}}},
-    "insight": today.get("insight"),
+    "insight": insight_view,
     "breadth": {k: today["breadth"].get(k) for k in
                 ("n", "up", "down", "flat", "limit_up", "limit_down", "median_pct", "amount_yi", "dist")},
     "gainers": today["breadth"].get("gainers"), "losers": today["breadth"].get("losers"),
     "indexes": today["indexes"], "index_series": index_series,
     "temp": temp, "sectors": sectors, "industry_hist": ind_hist,
     "rotation": today.get("rotation_obs"), "vol_env": today.get("vol_env"),
-    "regime": today.get("regime"), "etf": etf, "style": style_pe,
+    "regime": regime_view, "etf": etf, "style": style_pe,
 }
 wjson("market.json", market)
+wjs("market", market)
 print("market build %.1fs" % (time.time() - t0))
 
 
