@@ -580,7 +580,31 @@ def api_relative():
         s0 += 1
     aligned = s0 < len(dates)
     if not aligned:
-        s0 = 0          # 找不到共同起点 → 不回退，保留各自缺口（不强行归一）
+        # P5 复审修正：找不到共同起点时，**不允许**把每条曲线各自归一化后继续展示
+        # （否则不同日期的起点会被当成同一基准，产生误导性的相对走势）。
+        # 明确返回不可比较状态 + 原因，前端不得当作有效相对走势。
+        cov = {
+            "stock": any(v is not None for v in stock),
+            "market": any(v is not None for v in market_s),
+            "hs300": (hs_v is not None and any(v is not None for v in hs_v)),
+            "industry": (ind_v is not None and any(v is not None for v in ind_v)),
+        }
+        return jsonify({
+            "ok": False, "comparable": False, "aligned": False, "common_start": None,
+            "reason": "no_common_start",
+            "error": "找不到共同交易日起点：个股 / 等权全市场 / 沪深300 / 申万行业 没有同一交易日同时有收盘价，"
+                     "无法做相对走势比较。",
+            "code": code, "name": str(p.names[j]), "market_kind": market,
+            "range": {"months": months, "start": dates[0], "end": dates[-1]},
+            "coverage": cov,
+            "dates": None,
+            "stock": None, "market": None, "hs300": None, "industry": None,
+            "names": {"stock": str(p.names[j]), "market": "等权全市场（panel.mkt）",
+                      "hs300": "沪深300" if cov["hs300"] else None,
+                      "industry": ind_name},
+            "unit": "起点=100（首个共同交易日收盘价 = 100）",
+            "note": "无共同起点：不输出相对走势，也不对各序列分别归一化。",
+        }), 200
 
     dates = dates[s0:]
     stock = stock[s0:]
@@ -608,11 +632,11 @@ def api_relative():
                   "hs300": "沪深300" if hs_v is not None else None,
                   "industry": ind_name},
         "unit": "起点=100（首个共同交易日收盘价 = 100）",
-        "aligned": bool(aligned),
-        "common_start": dates[0] if aligned else None,
+        "aligned": True,
+        "comparable": True,
+        "common_start": dates[0],
         "note": "hs300 为新浪指数日线；行业为申万一级行业指数（流通市值加权）；全市场为等权全市场（panel.mkt）。"
-                "只做走势对比，不构成买卖信号。"
-                + ("" if aligned else "（找不到四条序列共同有值的起点：未对齐，缺口按 null 保留）"),
+                "只做走势对比，不构成买卖信号。",
     }
     if hs_v is not None and len(hs_v) != len(dates):
         out["hs300"] = None

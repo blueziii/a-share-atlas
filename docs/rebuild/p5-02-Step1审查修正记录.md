@@ -113,3 +113,37 @@ python tests/run_tests.py
 （`git diff --stat`：8 files changed, 433 insertions(+), 90 deletions(-) + 本记录文件。）
 
 **未改**：`ssim/`、前端静态、`compare/`、`app.py`、`main`；未进入 Step 2。
+
+---
+
+## 8. 补充修正（2027-01-02）：`/stock/api/relative` 无共同起点 → 不可比较错误态
+
+**复审发现**：`api_relative()` 找不到共同起点时 `aligned=False`，但随后 `s0=0` 回退，`norm()` 仍分别用每条曲线自己的首个有效值归一化为 100 → 把不同日期当成同一基准，产生误导性的相对走势。
+
+**修复**（`stock/app.py`）：
+- `aligned = s0 < len(dates)`；**`aligned` 为 false 时直接返回不可比较错误态**，不再进入 `norm()`。
+- 错误态：HTTP 200，`ok:false`、`comparable:false`、`aligned:false`、`common_start:null`、`reason:"no_common_start"`、`error:"找不到共同交易日起点：…无法做相对走势比较。"`，并带 `coverage:{stock,market,hs300,industry}`（哪些序列本来有值）与 `names`；**`dates / stock / market / hs300 / industry` 全为 `null`**（不输出任何归一化曲线）。
+- 正常有共同起点时不变：`aligned:true`、`comparable:true`、`common_start`=首个共同交易日，`norm()` 仍以该日收盘价为 100（算法/口径未改）。
+- 测试 `test_relative_no_common_start` 改为断言错误态 + 无任何归一化序列（防止「多条各自归一化、首值均为 100」的误导结果）；
+  正常共同起点 / 沪深300缺失 / 行业缺失 / months 边界 4 个测试保持原来的断言并继续通过。
+
+**无共同起点时的实际响应示例**（`sh600519` + 12 月，沪深300 日期改为不重叠）：
+
+```json
+{
+  "ok": false, "comparable": false, "aligned": false, "common_start": null,
+  "reason": "no_common_start",
+  "error": "找不到共同交易日起点：个股 / 等权全市场 / 沪深300 / 申万行业 没有同一交易日同时有收盘价，无法做相对走势比较。",
+  "code": "sh600519", "name": "贵州茅台", "market_kind": "cn",
+  "range": {"months": 12, "start": "2025-12-30", "end": "2026-12-30"},
+  "coverage": {"stock": true, "market": true, "hs300": false, "industry": true},
+  "dates": null, "stock": null, "market": null, "hs300": null, "industry": null,
+  "names": {"stock": "贵州茅台", "market": "等权全市场（panel.mkt）", "hs300": null, "industry": "食品饮料"},
+  "unit": "起点=100（首个共同交易日收盘价 = 100）",
+  "note": "无共同起点：不输出相对走势，也不对各序列分别归一化。"
+}
+```
+
+**正常响应（对照）**：`ok:true, comparable:true, aligned:true, common_start:"2025-12-30", range:{months:12,start:"2025-12-30",end:"2026-12-30"}, names:{stock:"贵州茅台", market:"等权全市场（panel.mkt）", hs300:"沪深300", industry:"食品饮料"}`，4 条序列等长且首值 100.0。
+
+**测试结果**：`python tests/run_tests.py` → **163 / 163 通过**；`test_p5_data_layer.py` 仍 18 个，其中 `test_relative_no_common_start` 改为新断言。

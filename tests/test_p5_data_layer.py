@@ -404,7 +404,7 @@ def test_relative_missing_industry():
 
 
 def test_relative_no_common_start():
-    """沪深300 的日期完全不重叠 → 找不到共同起点：aligned=false，hs300 全 None，接口仍 200。"""
+    """沪深300 的日期完全不重叠 → 找不到共同起点：返回不可比较错误态，绝不各自归一化。"""
     _require_panel()
     _require_files("sw_industry.json")
     mod = _stock_app()
@@ -416,13 +416,22 @@ def test_relative_no_common_start():
                      encoding="utf-8")
         mod.INDEX_HISTORY_FILE = p
         try:
-            j = _relative_get(mod, "code=sh600519&months=12")
+            r = mod.app.test_client().get("/api/relative?code=sh600519&months=12")
+            j = r.get_json()
         finally:
             mod.INDEX_HISTORY_FILE = old
-    assert j.get("ok") is True
+    assert r.status_code == 200
+    assert j.get("ok") is False and j.get("comparable") is False
     assert j.get("aligned") is False and j.get("common_start") is None
-    assert j["hs300"] is None or all(v is None for v in j["hs300"])
-    assert len(j["dates"]) == len(j["stock"]) > 20
+    assert j.get("reason") == "no_common_start"
+    assert "共同交易日起点" in (j.get("error") or "")
+    # 不能返回任何归一化序列 —— 防止「每条曲线各自归一化为 100」的误导性结果
+    for k in ("dates", "stock", "market", "hs300", "industry"):
+        assert j.get(k) is None, k
+    assert not any(isinstance(j.get(k), list) for k in ("stock", "market", "hs300", "industry"))
+    cov = j.get("coverage") or {}
+    assert cov.get("hs300") is False and cov.get("stock") is True
+    assert j["range"]["months"] == 12 and j["code"] == "sh600519"
 
 
 def test_relative_months_bounds():
