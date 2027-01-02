@@ -43,7 +43,7 @@ def test_web_app_home_and_redirects():
     assert '"/home": "/"' in app, "旧首页未做 301"
     for p in ("/research", "/watch", "/compare/about", "/szzs"):
         assert f'"{p}": "/"' in app, f"缺少旧 URL 301 映射: {p}"
-    assert '"stage": "step2c"' in app, "health 未标注 Step 2C"
+    assert '"stage": "step' in app, "health 未标注当前阶段（Step 3 起继续沿用 step* 命名）"
 
 
 def test_market_template_six_sections():

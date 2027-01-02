@@ -1,0 +1,139 @@
+{% extends "layout.html" %}
+{% block title %}个股 · 交易台 · A股图鉴 Atlas{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="eyebrow">Stock Desk · 个股交易台</div>
+  <h1 id="stkName">正在读取个股…</h1>
+  <p class="lede" id="stkLede">K 线、相对强弱、风险、技术面与财务公告全部来自真实数据接口。</p>
+  <div class="head-meta">
+    <span>快照日 <b id="stkAsOf">—</b></span>
+    <span>日线自 <b id="stkFirst">—</b> · <b id="stkDays">—</b> 根</span>
+    <span>行业 <b id="stkIndustry">—</b></span>
+    <span>代码 <b id="stkCode">—</b></span>
+  </div>
+  <div class="hero-line" id="quoteRow"><span class="pill">读取报价中…</span></div>
+  <div class="head-pills" id="headPills"></div>
+  <div class="range52-box" id="range52Box">
+    <h3>52 周价格区间 <span id="r52Meta">—</span></h3>
+    <div class="r52" id="r52"><div class="fill" id="r52Fill"></div><div class="pin" id="r52Pin"><b>现价</b></div><div class="lo" id="r52Lo"></div><div class="hi" id="r52Hi"></div></div>
+  </div>
+</header>
+
+<!-- 01 走势 · 量能 -->
+<section class="sec" id="sec-kline">
+  <div class="sec-head">
+    <span class="sec-no">01</span>
+    <div class="sec-title"><h2>走势 · 量能</h2><p>前复权日线 · 蜡烛（红涨空心 / 绿跌实心）· 均线 / 成交量 / 副指标可切换 · 十字线读数</p></div>
+    <div class="sec-actions"><span class="ui-badge" id="kBadge">前复权日线</span></div>
+  </div>
+  <div class="panel kline-panel">
+    <div class="kline-bar">
+      <div class="seg" id="kSub" role="group" aria-label="副指标"></div>
+      <div class="legend" id="maLegend" role="group" aria-label="均线开关"></div>
+      <div class="spacer"></div>
+      <span class="chip accent" data-gloss="口径">价格前复权 · 不做预测</span>
+    </div>
+    <div class="ohlc-row" id="ohlcRow"><span>移动鼠标查看 K 线读数</span></div>
+    <div class="panel-body kline"><div id="c-kline"></div></div>
+    <div class="stats-strip" id="statsStrip"></div>
+  </div>
+</section>
+
+<!-- 02 相对表现 -->
+<section class="sec" id="sec-rel">
+  <div class="sec-head">
+    <span class="sec-no">02</span>
+    <div class="sec-title"><h2>相对表现 · 与大盘和行业比</h2><p>同一起跑线（起点 = 100）的归一化对比，加上多周期收益差</p></div>
+    <div class="sec-actions"><div class="seg" id="relRange" role="group" aria-label="相对区间"></div></div>
+  </div>
+  <div class="flow-grid">
+    <div class="panel"><div id="c-rel"></div></div>
+    <div class="panel">
+      <div class="panel-head"><div class="panel-title"><h3>多周期收益差</h3><p>个股 vs 等权全市场（同一区间涨幅）· 超单位为百分点 pp</p></div></div>
+      <div class="panel-body" id="perfList"></div>
+      <div class="panel-foot"><span class="src">等权全市场 = 面板 panel.mkt</span><span>只比价格，不含基本面</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 03 风险 -->
+<section class="sec" id="sec-risk">
+  <div class="sec-head">
+    <span class="sec-no">03</span>
+    <div class="sec-title"><h2>风险 · 波动与回撤</h2><p>它过去跌起来有多深？波动有多大？两张图共用同一套组件与缺失处理</p></div>
+    <div class="sec-actions"><span class="ui-badge">区间 / 缩放由图表组件统一提供</span></div>
+  </div>
+  <div class="ui-grid">
+    <div class="panel"><div id="c-dd"></div></div>
+    <div class="panel"><div id="c-vol"></div></div>
+  </div>
+</section>
+
+<!-- 04 技术面 -->
+<section class="sec" id="sec-tech">
+  <div class="sec-head">
+    <span class="sec-no">04</span>
+    <div class="sec-title"><h2>技术面 · 三个常用读数</h2><p>点击卡片把 01 主图副指标切到对应指标；读数只是位置描述，不是买卖信号</p></div>
+  </div>
+  <div class="ui-grid" id="techGrid"></div>
+</section>
+
+<!-- 05 行业里的位置 -->
+<section class="sec" id="sec-industry">
+  <div class="sec-head">
+    <span class="sec-no">05</span>
+    <div class="sec-title"><h2>行业里的位置</h2><p id="indSub">同行里它近 20 / 60 日涨跌排第几、跑赢多少同行</p></div>
+    <div class="sec-actions"><span class="chip amber">只比价格，不含基本面</span></div>
+  </div>
+  <div class="panel"><div class="panel-body" id="indGrid"></div></div>
+</section>
+
+<!-- 06 历史相似走势 -->
+<section class="sec" id="sec-sim">
+  <div class="sec-head">
+    <span class="sec-no">06</span>
+    <div class="sec-title"><h2>历史相似走势</h2><p>历史上和最近 20 个交易日「长得像」的片段，之后 20 个交易日实际怎么走</p></div>
+    <div class="sec-actions"><a class="btn ghost" href="/research/patterns" data-soon="完整形态对比">完整形态对比 →</a><span class="chip amber" id="simBand">80% 区间 —</span></div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><div class="panel-title"><h3>相似片段 · 后来发生了什么</h3><p id="simMeta">—</p></div></div>
+    <div class="panel-body"><div class="sim-grid" id="simGrid"></div></div>
+    <div class="panel-foot"><span class="src">形态对比引擎 · 六维相似度</span><span>不是预测：只列历史上已经发生的路径</span></div>
+  </div>
+</section>
+
+<!-- 07 基本面 · 公告 -->
+<section class="sec" id="sec-fund">
+  <div class="sec-head">
+    <span class="sec-no">07</span>
+    <div class="sec-title"><h2>基本面 · 公告</h2><p>公司赚不赚钱、赚了多少，最近公告说了什么</p></div>
+    <div class="sec-actions"><div class="tabs" id="fundTabs" role="tablist"></div></div>
+  </div>
+  <div class="panel">
+    <div class="tabpane on" id="paneFin">
+      <div class="ui-grid">
+        <div class="fin-chart"><h4>营业收入（亿元）· 年报</h4><div id="c-rev"></div></div>
+        <div class="fin-chart"><h4>归母净利润（亿元）· 年报</h4><div id="c-np"></div></div>
+      </div>
+      <div class="stats-strip" id="finMetrics"></div>
+    </div>
+    <div class="tabpane" id="paneAnn"><ul class="ann-list" id="annList"></ul></div>
+  </div>
+</section>
+
+<footer class="method">
+  <div>
+    <h4>数据来源</h4>
+    <p>新浪财经（个股前复权日线 / 沪深300 指数）· A 股日线面板（等权全市场）· 申万宏源研究（申万一级行业指数与同行样本）· 东方财富（财务）· 巨潮资讯 / 上交所（公告）。</p>
+  </div>
+  <div>
+    <h4>口径提醒</h4>
+    <p><b>归一化</b>以首个共同交易日收盘价 = 100，只对所选区间有效；<b>回撤</b>为区间内最高点以来的跌幅；<b>20 日年化波动率</b>为滚动 20 日收益率标准差 × √252；行业排名只比价格，不含基本面。</p>
+  </div>
+  <div>
+    <h4>缺失 / 不做</h4>
+    <p>缺失不补零、不跨缺口连线，读数显示「—」；相似走势只列已发生路径，不给涨跌概率；不做目标价、评分、买卖信号与盈利预测。</p>
+  </div>
+</footer>
+{% endblock %}
+{% block scripts %}<script>window.ATLAS_STOCK_API = "{{ api_base }}";</script><script src="{{ asset('page-stock.js') }}"></script>{% endblock %}

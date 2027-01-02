@@ -51,6 +51,13 @@ def home():
                            page_name="今日全景", api_base="")
 
 
+@app.get("/stock/")
+def stock():
+    """Step 3 第 1 页：个股交易台（真实数据来自 /stock/api/*，由主入口挂载提供）。"""
+    return render_template("stock.html", page="stock", crumb="个股",
+                           page_name="交易台", api_base="/stock/api")
+
+
 @app.get("/kit")
 def kit():
     return render_template("kit.html", page="kit", crumb="前端地基",
@@ -65,9 +72,9 @@ def lab():
 
 @app.get("/health")
 def health():
-    return jsonify({"ok": True, "app": "atlas-v4-web", "stage": "step2c",
+    return jsonify({"ok": True, "app": "atlas-v4-web", "stage": "step3-stock",
                     "prefix": request.script_root, "home": "/",
-                    "pages": ["market", "kit", "lab"],
+                    "pages": ["market", "stock", "kit", "lab"],
                     "charts": ["line", "bars", "spark", "treemap", "bump", "kline"]})
 
 

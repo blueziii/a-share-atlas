@@ -632,29 +632,57 @@ class _ApiMount:
         return self.wsgi_app(environ, start_response)
 
 
-def make_wsgi():
-    """Step 2C 路由：默认 = 新前端（/ = 市场首页），/api = 旧数据层，/stock /compare 仍是旧 app。
+class _StockMount:
+    """Step 3：/stock/ 换成新前端个股页，但 /stock/api/* 仍由旧「看股」app 提供。
 
-    旧 Flask app 的路由、API、数据口径完全不动，只是不再当默认 app；
-    /v4 保留为旁路，kit / lab 验收页可继续访问。
+    DispatcherMiddleware 挂 /stock 时会剥掉前缀：PATH_INFO=/api/stock 正好匹配旧 app 的
+    /api/stock 路由，直接转交即可（旧路由、口径、返回体一行不改）。其余路径把 /stock 补回
+    PATH_INFO 并清掉 SCRIPT_NAME，交给 web app 的 /stock/ 路由。
+    """
+    def __init__(self, legacy, web):
+        self.legacy, self.web = legacy, web
+
+    def __call__(self, environ, start_response):
+        p = environ.get("PATH_INFO", "")
+        if p.startswith("/api/"):
+            return self.legacy(environ, start_response)
+        environ["PATH_INFO"] = "/stock" + (p if p.startswith("/") else "/" + p)
+        sn = environ.get("SCRIPT_NAME", "")
+        if sn.endswith("/stock"):
+            environ["SCRIPT_NAME"] = sn[:-6]
+        return self.web(environ, start_response)
+
+
+def make_wsgi():
+    """Step 3 路由：默认 = 新前端（/ = 市场首页），/api = 旧数据层，/stock/ = 新个股页，
+    /stock/api/* = 旧看股 API，/compare = 旧形态对比，/v4 = kit/lab 旁路。
+
+    旧 Flask app 的路由、API、数据口径完全不动。
     """
     mounts = {}
-    for prefix, fn, label in (("/compare", _mount_compare, "形态对比"),
-                              ("/stock", _mount_stock, "看股")):
-        try:
-            ss = fn()
-        except Exception as e:  # noqa: BLE001
-            print(f"[warn] 挂载 {label}({prefix}/) 失败：", e)
-            ss = None
-        if ss is not None:
-            mounts[prefix] = ss
+    try:
+        ss = _mount_compare()
+    except Exception as e:  # noqa: BLE001
+        print("[warn] 挂载 形态对比(/compare/) 失败：", e)
+        ss = None
+    if ss is not None:
+        mounts["/compare"] = ss
+    stock_legacy = None
+    try:
+        stock_legacy = _mount_stock()
+    except Exception as e:  # noqa: BLE001
+        print("[warn] 挂载 看股(/stock/) 失败：", e)
     try:
         web = _mount_web()
     except Exception as e:  # noqa: BLE001
         print("[warn] 新前端挂载失败，回退旧首页：", e)
         web = None
     if web is None:
+        if stock_legacy is not None:
+            mounts["/stock"] = stock_legacy
         return DispatcherMiddleware(app, mounts) if mounts else app
+    if stock_legacy is not None:
+        mounts["/stock"] = _StockMount(stock_legacy, web)
     mounts["/api"] = _ApiMount(app)
     mounts["/v4"] = web
     return DispatcherMiddleware(web, mounts)

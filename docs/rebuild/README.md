@@ -1,8 +1,8 @@
 # A股图鉴 · 前端从零重建 — P0–P3 交付索引
 
-> 日期：2027-01-01（P4 修正、P5 更新：2027-01-02）· 范围：**P0 审计 / P1 信息架构 / P2 三页高保真原型 / P3 设计系统与图表规范 / P4 审查修正 / P5 Step 0–2C 实施与验收**
+> 日期：2027-01-01（P4 修正、P5 更新：2027-01-02）· 范围：**P0 审计 / P1 信息架构 / P2 三页高保真原型 / P3 设计系统与图表规范 / P4 审查修正 / P5 Step 0–2C 与 Step 3 个股页实施与验收**
 > 约束：P0–P3 **未改任何生产代码**（只新增 `docs/rebuild/` 与 `prototype/`）；P5 起按 `05-后续实施计划.md` 施工。
-> **当前状态：P5 Step 0 / Step 1（数据层）/ Step 2A–2C（前端地基、图表组件、主入口切换与市场首页）已完成并通过验收（见 `p5-03`、`p5-04`）；下一步 Step 3 逐页重建，尚未开始。**
+> **当前状态：P5 Step 0 / Step 1（数据层）/ Step 2A–2C / Step 3 第 1 页（个股 `/stock/`）已完成并通过验收（见 `p5-03`~`p5-05`）；Step 3 其余页面尚未开始。**
 
 ## 交付物
 
@@ -25,6 +25,9 @@
 | [`../web/tools/acceptance.py`](../../web/tools/acceptance.py) | P5 Step 2A/2B | Playwright + Chrome 验收脚本（可复现） |
 | [`../web/tools/acceptance_market.py`](../../web/tools/acceptance_market.py) | P5 Step 2C | 市场首页验收脚本（可复现） |
 | [`../web/templates/market.html`](../../web/templates/market.html) + [`page-market.js`](../../web/assets/page-market.js) | P5 Step 2C | 正式市场首页（L1 + 6 节），只走 `AtlasChart.mount(spec)` |
+| [`p5-05-Step3个股页验收报告.md`](p5-05-Step3个股页验收报告.md) | P5 Step 3 | 个股交易台 7 节 + `/stock/` 接管；70 条浏览器断言 + 185/185 回归 + 截图证据 |
+| [`../web/tools/acceptance_stock.py`](../../web/tools/acceptance_stock.py) | P5 Step 3 | 个股页验收脚本（可复现） |
+| [`../web/templates/stock.html`](../../web/templates/stock.html) + [`page-stock.js`](../../web/assets/page-stock.js) | P5 Step 3 | 正式个股页（页头 + 7 节），12 个实例全部走 `AtlasChart.mount(spec)` |
 
 ## 一页看懂：结论
 
@@ -33,7 +36,7 @@
 3. **重建后**：五个入口，图表为页面主体；**市场**=仪表盘画布（6 节），**个股**=交易台（7 节），**估值研究**=研究台（7 指数 PE/PB + 分位带 + 5/10 年 + 横向）。
 4. **新增数据源 4 个（本轮已实测可用）**：新浪 9 指数日线；申万一级行业日线（1999 起，31 行业，含 PE/PB/流通市值）；乐咕乐股 7 指数月频 PE/PB（覆盖 2005–2026，2 个指数无 10 年）；申万风格 PB。
 5. **明确不做**：预测 / 目标价 / 北向 / 两融 / 成分股权重 / 指数自算 PE / 日频指数估值 / 中证2000 与科创50 的 10 年分位。
-6. **当前进度**：P4 已确认；Step 0 / Step 1 / Step 2A–2C 已完成并通过验收（2027-01-02）；**新前端已是主入口 `/`**（旧 `/home` 301 → `/`），市场首页 6 节全部接真实数据、走同一套图表组件；`/v4/kit`、`/v4/lab` 保留为组件验收台。下一步 Step 3 逐页重建（个股 → 估值 → 行业 → 资金 → 形态 → 自选 → 数据与说明）。
+6. **当前进度**：P4 已确认；Step 0 / Step 1 / Step 2A–2C / Step 3 第 1 页已完成并通过验收（2027-01-02）；**新前端已是主入口 `/`**（旧 `/home` 301 → `/`），市场首页 6 节与个股页 7 节全部接真实数据、走同一套图表组件；`/stock/` 已由新前端接管（`/stock/api/*` 仍由旧 app 提供，零改动）；`/v4/kit`、`/v4/lab` 保留为组件验收台。Step 3 下一步：研究·估值 → 行业 → 资金 → 形态 → 自选 → 数据与说明。
 
 ## 怎么打开原型
 

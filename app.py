@@ -4,7 +4,7 @@
     python app.py  →  http://127.0.0.1:8600/
         /          v4 市场首页（P5 Step 2C 起为主入口；旧 /home 301 → /）
         /api/*     旧数据层（P5 Step 1 新 API 也在这里）
-        /stock/    旧版：看股（单只股票 K 线 + 区间数据）
+        /stock/    v4 个股交易台（P5 Step 3 第 1 页；/stock/api/* 仍由旧看股 app 提供）
         /compare/  旧版：形态对比（历史相似行情与风险参考）
         /v4/kit、/v4/lab   新前端组件验收台
 """

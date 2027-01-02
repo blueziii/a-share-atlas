@@ -1,0 +1,430 @@
+{
+  "base": "http://127.0.0.1:8600",
+  "stage": "step3-stock",
+  "checks": 70,
+  "passed": 70,
+  "failed": 0,
+  "seconds": 54.6,
+  "results": [
+    {
+      "group": "A 路由架构",
+      "name": "/stock/ 200 且是新前端个股页",
+      "status": "PASS",
+      "detail": "status=200"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /stock/api/stock?code=sh600519 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /stock/api/relative?code=sh600519 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /stock/api/finance?code=sh600519 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /stock/api/announce?code=sh600519 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /stock/api/quotes?codes=sh600519 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /stock/api/stocks 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /compare/api/analog?period=d&code=sh600519&i0=1920&i1=1939&H=20 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /api/today 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /api/market_history 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "/v4/kit 旁路仍保留",
+      "status": "PASS",
+      "detail": "status=200"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /home 仍 301 到新市场首页",
+      "status": "PASS",
+      "detail": "301 /"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "市场首页 / 未被破坏",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "只加载 /a/* 新资源，无 /static/",
+      "status": "PASS",
+      "detail": "['/a/atlas.css', '/a/ui.js', '/a/app.js', '/a/atlas-charts.js', '/a/page-stock.js']"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "页面脚本只有 v4 四件套 + page-stock.js",
+      "status": "PASS",
+      "detail": "['/a/atlas.css', '/a/ui.js', '/a/app.js', '/a/atlas-charts.js', '/a/page-stock.js']"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧生产页 DOM id 一个未出现",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "新前端壳与个股脚本就位",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "health 标注 step3-stock 且 pages 含 stock",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "个股页 1440 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "个股页 1440 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "group": "B 首屏 7 节",
+      "name": "页头名称 / 代码 / 行业 / 快照日",
+      "status": "PASS",
+      "detail": "贵州茅台 sh600519"
+    },
+    {
+      "group": "B 首屏 7 节",
+      "name": "价格 / 涨跌 / 前收来自真实报价",
+      "status": "PASS",
+      "detail": "1,568.00 / +2.35%（36.00） / 前收 / 1,532.00 / 申万一级 · 食品饮料"
+    },
+    {
+      "group": "B 首屏 7 节",
+      "name": "5 个状态 pill",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏 7 节",
+      "name": "52 周区间尺有低 / 高 / 现价位置",
+      "status": "PASS",
+      "detail": "现价位于区间 98.4% 处 · 距高点 -0.4% · 距低点 +38.6%"
+    },
+    {
+      "group": "B 首屏 7 节",
+      "name": "01 关键数字 6 格",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏 7 节",
+      "name": "7 节齐全（01–07）",
+      "status": "PASS",
+      "detail": "['sec-kline', 'sec-rel', 'sec-risk', 'sec-tech', 'sec-industry', 'sec-sim', 'sec-fund']"
+    },
+    {
+      "group": "B 首屏 7 节",
+      "name": "12 个组件实例（同一套 mount）",
+      "status": "PASS",
+      "detail": "['kline', 'line', 'line', 'line', 'spark', 'spark', 'spark', 'bars', 'bars', 'spark', 'spark', 'spark']"
+    },
+    {
+      "group": "B 首屏 7 节",
+      "name": "覆盖 kline / line / spark / bars 四种图型",
+      "status": "PASS",
+      "detail": "['bars', 'kline', 'line', 'spark']"
+    },
+    {
+      "group": "B 首屏 7 节",
+      "name": "每图都有已绘制标记",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏 7 节",
+      "name": "图脚写来源 / 数据日期 / 口径",
+      "status": "PASS",
+      "detail": "['◈ 来源 新浪财经 · 个股前复权日线 · 数据日期 2026-12-30 · 口径 个股日', '◈ 来源 新浪财经 / 申万一级行业指数 / 面板 panel.mkt · 数据日期 202']"
+    },
+    {
+      "group": "B 首屏 7 节",
+      "name": "02 相对 4 线归一 + 多周期收益差 6 行",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏 7 节",
+      "name": "03 回撤 / 波动两图都有组件时间档",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏 7 节",
+      "name": "04 技术面三卡各带 spark",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏 7 节",
+      "name": "05 行业位置两个窗口（20/60 日）",
+      "status": "PASS",
+      "detail": "申万一级「食品饮料」122 只样本 · 近 20 / 60 日涨跌排名"
+    },
+    {
+      "group": "B 首屏 7 节",
+      "name": "06 相似走势 top3 + 候选/保留数 + 80% 区间",
+      "status": "PASS",
+      "detail": "最近 20 个交易日 · 看未来 20 个交易日 · 候选 514,904 段 → 保留 60 段 | 80% 区间 -6.6% ~ +7.8%"
+    },
+    {
+      "group": "B 首屏 7 节",
+      "name": "07 财务 5 年双柱 + 6 指标 + 10 条公告",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏 7 节",
+      "name": "公告链接指向原文",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏 7 节",
+      "name": "个股页 1440 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "B 首屏 7 节",
+      "name": "个股页 1440 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "时间切换：K 线 3m 档",
+      "status": "PASS",
+      "detail": "range=3m points=60"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "时间切换：可视窗口重算",
+      "status": "PASS",
+      "detail": "1690-1940 -> 1880-1940"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "时间切换：SVG 实际重绘",
+      "status": "PASS",
+      "detail": "svg 长度 36682 -> 1143865"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "悬停：tooltip 出现且给开/收/高/低",
+      "status": "PASS",
+      "detail": "2026-07-28开 / 收1,277.01 / 1,297.65高 / 低1,297.65 / 1,267.69成交量5,313,457.00"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "悬停：OHLC 读数行实时跟随",
+      "status": "PASS",
+      "detail": "2026-07-28 开1,277.01 高1,297.65 低1,267.69 收1,297.65 涨跌+2.37% 振幅2.36% 量531.3万"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "悬停：十字线可见",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "缩放：拖拽框选生效",
+      "status": "PASS",
+      "detail": "zoom=52-162"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "缩放：滚轮继续缩放",
+      "status": "PASS",
+      "detail": "52-162 -> 62-150"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "缩放：复位还原",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "图例：关闭后 data-hidden 记录",
+      "status": "PASS",
+      "detail": "沪深300"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "图例：可见系列 4 → 3 且少画一条线",
+      "status": "PASS",
+      "detail": "visibleSeries=3"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "缺失：相对图写出窗口内缺失点数",
+      "status": "PASS",
+      "detail": "missing=1"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "缺失：图脚写「未补零 / 未连线」",
+      "status": "PASS",
+      "detail": "◈ 来源 新浪财经 / 申万一级行业指数 / 面板 panel.mkt · 数据日期 2026-12-30 · 口径 起点=100（首个共同交易日） · 缺失 1 点（未补零 / 未连线）"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "副指标切换：SVG 出现 RSI(14)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "副指标切换：setData 不重建实例",
+      "status": "PASS",
+      "detail": "registry=12"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "副指标切换：无副图隐藏 MACD/RSI/KDJ",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "MA 开关：关掉 MA5 后少画一条线",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "技术卡点击联动主图 KDJ",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "相对区间切换：同一实例 setData 换数据",
+      "status": "PASS",
+      "detail": "243 -> 726"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "相对区间切换后图例仍可开关",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "切深色主题后不 reload",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "data-theme=dark 生效",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "refreshAll 后 12 个实例与 SVG 仍在",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "深色主题后时间切换仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "refreshAll 重绘 < 100ms",
+      "status": "PASS",
+      "detail": "11.6ms"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "个股页交互 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "个股页交互 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "group": "D 响应式",
+      "name": "个股页 1024 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "D 响应式",
+      "name": "个股页 1024 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "group": "D 响应式",
+      "name": "个股页 390 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "D 响应式",
+      "name": "个股页 390 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=390 innerWidth=390"
+    }
+  ]
+}
