@@ -40,6 +40,10 @@ import market
 import quality
 import regime
 import vol_regime
+import market_history
+import index_history
+import sw_industry
+import index_valuation
 
 ROOT = Path(__file__).resolve().parent
 if str(ROOT.parent) not in sys.path:
@@ -421,6 +425,80 @@ def api_style_pe():
     except Exception:  # noqa: BLE001
         pass
     p = style_pe.payload()
+    r = make_response(jsonify(p))
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+# =====================================================================
+# P5 · Step 1 新数据层接口（只加，不改旧字段）
+# =====================================================================
+@app.get("/api/market_history")
+def api_market_history():
+    """市场温度 / 波动历史（从日线面板复算）+ 今日同口径对照。
+
+    GET /api/market_history[?refresh=1]
+    返回：dates[], up_ratio[], up_ratio_ma20[], median_pct[], vol20[], vol20_pctl[],
+          limit_up[], limit_down[], panel{}, today{panel,all,match}, thresholds{}, note
+    """
+    try:
+        j = market_history.payload(force=(request.args.get("refresh") == "1"))
+    except Exception as e:  # noqa: BLE001
+        j = {"ok": False, "reason": f"{type(e).__name__}: {e}"}
+    r = make_response(jsonify(j))
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+@app.get("/api/index_history")
+def api_index_history():
+    """9 大指数日线（新浪，最多 1,500 根）；12h 缓存。"""
+    try:
+        index_history.refresh(force=(request.args.get("refresh") == "1"))
+    except Exception:  # noqa: BLE001
+        pass
+    p = index_history.payload()
+    r = make_response(jsonify(p))
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+@app.get("/api/industry_history")
+def api_industry_history():
+    """申万一级行业指数日线（2023-01-01 起）+ 当日快照；12h 缓存。"""
+    try:
+        sw_industry.refresh(force=(request.args.get("refresh") == "1"))
+    except Exception:  # noqa: BLE001
+        pass
+    p = sw_industry.payload()
+    r = make_response(jsonify(p))
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+@app.get("/api/industry_heat")
+def api_industry_heat():
+    """行业热力图数据：?mode=today|20d|60d（默认 today）。"""
+    mode = (request.args.get("mode") or "today").strip().lower()
+    if sw_industry.load() is None:
+        try:
+            sw_industry.refresh()
+        except Exception:  # noqa: BLE001
+            pass
+    j = sw_industry.heat_payload(mode)
+    r = make_response(jsonify(j))
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+@app.get("/api/index_valuation")
+def api_index_valuation():
+    """7 个宽基指数月度 PE/PB + 分位（乐咕乐股）；24h 缓存。"""
+    try:
+        index_valuation.refresh(force=(request.args.get("refresh") == "1"))
+    except Exception:  # noqa: BLE001
+        pass
+    p = index_valuation.payload()
     r = make_response(jsonify(p))
     r.headers["Cache-Control"] = "no-store"
     return r

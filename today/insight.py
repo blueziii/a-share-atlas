@@ -96,16 +96,19 @@ def build(j: dict | None) -> dict:
     lu, ld = _num(b.get("limit_up")), _num(b.get("limit_down"))
     amount = _num(b.get("amount_yi"))
 
-    # ---- 主要指数与个股中位数的差 ----
+    # ---- 主要指数与个股中位数：只陈述读数差，不推断权重/风格（P4 审查修正） ----
     diff_txt = ""
     if sh_pct is not None and med is not None:
         d = med - sh_pct
+        base = (f"个股涨跌中位数 {med:+.2f}%，上证指数 {sh_pct:+.2f}%，两者相差 {abs(d):.2f} 个百分点")
+        tail = ("两者口径不同：中位数是全部个股（等权），上证是市值加权指数；"
+                "这个差值只说明当日两个读数不同，不能直接推断权重股拖累或大小盘风格。")
         if d <= -0.5:
-            diff_txt = f"个股中位数比上证指数低 {abs(d):.2f} 个百分点 → 指数强于个股，权重股相对抗跌，多数个股走弱。"
+            diff_txt = base + "（中位数低于上证）。" + tail
         elif d >= 0.5:
-            diff_txt = f"个股中位数比上证指数高 {d:.2f} 个百分点 → 个股/中小盘强于权重，指数被权重拖住。"
+            diff_txt = base + "（中位数高于上证）。" + tail
         else:
-            diff_txt = "个股中位数与上证指数基本同步。"
+            diff_txt = base + "（基本同步）。" + tail
 
     # ---- 涨停 / 跌停（经验阈值，写明） ----
     limit_txt = ""
@@ -175,7 +178,7 @@ def build(j: dict | None) -> dict:
     ]
     if diff_txt:
         inferences.append({"title": "指数与个股", "text": diff_txt,
-                            "basis": f"上证 {_signed(sh_pct)}% vs 中位数 {med:+.2f}%"})
+                            "basis": f"上证 {_signed(sh_pct)}% vs 中位数 {med:+.2f}%（两个口径并列，不做因果推断）"})
     if limit_txt:
         inferences.append({"title": "涨停 / 跌停", "text": limit_txt, "basis": "经验阈值，非预测。"})
     if vol_txt:

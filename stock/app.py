@@ -192,6 +192,102 @@ def _stats(code: str) -> dict | None:
     }
 
 
+# =====================================================================
+# P5 · 个股指标序列（daysig）—— 与 _stats 同口径
+# =====================================================================
+def _indicator_series(code: str) -> dict | None:
+    """日线指标全序列：ma5/10/20/60, macd{dif,dea,hist}, rsi14, kdj{k,d,j}, vol20, drawdown。
+    与 _stats() 的末值口径完全一致（只把“最后一个值”铺成对齐全长序列）。
+    """
+    market = _market(code)
+    try:
+        p = panel_mod.load("d", market)
+    except Exception:  # noqa: BLE001
+        return None
+    j = p.pos.get(code)
+    if j is None:
+        return None
+    C = np.asarray(p.C[:, j], dtype=float)
+    H = np.asarray(p.H[:, j], dtype=float)
+    L = np.asarray(p.L[:, j], dtype=float)
+    ok = np.isfinite(C)
+    valid = np.where(ok)[0]
+    if len(valid) < 2:
+        return None
+    T = len(C)
+    closes = C[ok]
+    HH = H[ok]
+    LL = L[ok]
+    m = len(closes)
+
+    def expand(vals, nd=3):
+        out = [None] * T
+        for k in range(m):
+            v = vals[k]
+            if v is not None and np.isfinite(v):
+                out[int(valid[k])] = round(float(v), nd)
+        return out
+
+    # MA
+    ma = {}
+    for n in (5, 10, 20, 60):
+        arr = np.full(m, np.nan)
+        if m >= n:
+            cs = np.concatenate([[0.0], np.cumsum(closes)])
+            arr[n - 1:] = (cs[n:] - cs[:-n]) / n
+        ma[f"ma{n}"] = expand(arr, 2)
+
+    # MACD(12,26,9)（与 _stats 相同的 _ema）
+    e12, e26 = _ema(closes, 12), _ema(closes, 26)
+    dif = e12 - e26
+    dea = _ema(dif, 9)
+    hist = (dif - dea) * 2
+    macd = {"dif": expand(dif, 3), "dea": expand(dea, 3), "hist": expand(hist, 3)}
+
+    # RSI14（与 _stats 完全相同：最近 15 根收盘 → 14 个差分的简单均值）
+    rsi = np.full(m, np.nan)
+    diff = np.diff(closes)
+    for i in range(14, m):
+        d = diff[i - 14:i]
+        gain = float(np.mean(np.where(d > 0, d, 0.0)))
+        loss = float(np.mean(np.where(d < 0, -d, 0.0)))
+        if loss > 0:
+            rsi[i] = 100.0 - 100.0 / (1.0 + gain / loss)
+        elif gain > 0:
+            rsi[i] = 100.0
+    rsi14 = expand(rsi, 1)
+
+    # KDJ(9,3,3)
+    k = np.full(m, np.nan); d_ = np.full(m, np.nan); j_ = np.full(m, np.nan)
+    kk, dd = 50.0, 50.0
+    for i in range(m):
+        lo9 = float(np.nanmin(LL[max(0, i - 8):i + 1]))
+        hi9 = float(np.nanmax(HH[max(0, i - 8):i + 1]))
+        rsv = (closes[i] - lo9) / (hi9 - lo9) * 100.0 if hi9 > lo9 else 50.0
+        kk = 2.0 / 3.0 * kk + 1.0 / 3.0 * rsv
+        dd = 2.0 / 3.0 * dd + 1.0 / 3.0 * kk
+        k[i], d_[i], j_[i] = kk, dd, 3 * kk - 2 * dd
+    kdj = {"k": expand(k, 1), "d": expand(d_, 1), "j": expand(j_, 1)}
+
+    # 20 日年化波动率
+    vol = np.full(m, np.nan)
+    if m > 20:
+        lr = np.diff(np.log(closes))
+        for i in range(20, m):
+            seg = lr[i - 20:i]
+            if len(seg) == 20:
+                vol[i] = float(np.std(seg) * math.sqrt(252.0) * 100.0)
+    vol20 = expand(vol, 1)
+
+    # 回撤（从历史最高点）
+    run = np.maximum.accumulate(closes)
+    ddv = (closes / run - 1.0) * 100.0
+    drawdown = expand(ddv, 1)
+
+    return {"ma5": ma["ma5"], "ma10": ma["ma10"], "ma20": ma["ma20"], "ma60": ma["ma60"],
+            "macd": macd, "rsi14": rsi14, "kdj": kdj, "vol20": vol20, "drawdown": drawdown}
+
+
 @app.after_request
 def _no_cache(resp):
     if request.path.startswith("/api/") or request.path in ("/", "/index.html") or request.path.endswith((".js", ".css")):
@@ -360,8 +456,153 @@ def api_stock():
         "l": _num_arr(p.L[:, j]), "c": _num_arr(C), "v": _num_arr(p.V[:, j]),
         "T": p.T, "first": first, "last": last, "last_date": p.dates[last],
         "stats": st,
+        "series": _indicator_series(code) if period == "d" else None,
         "industry": _industry_brief(code),
     })
+
+
+# =====================================================================
+# P5 · 个股相对强弱：个股 vs 等权全市场 vs 沪深300 vs 申万行业（归一化 起点=100）
+# =====================================================================
+def _load_json(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _date_cut(dates, months):
+    if not months:
+        return 0
+    last = str(dates[-1]).split("-")
+    y, m, dd = int(last[0]), int(last[1]), int(last[2])
+    total = y * 12 + (m - 1) - months
+    cy, cm = divmod(total, 12)
+    cut = "%04d-%02d-%02d" % (cy, cm + 1, dd)
+    for i, d in enumerate(dates):
+        if str(d) >= cut:
+            return i
+    return 0
+
+
+@app.get("/api/relative")
+def api_relative():
+    """个股 vs 等权全市场 vs 沪深300 vs 申万行业的归一化序列（起点=100）。
+
+    GET /api/relative?code=sh600519&months=12
+    数据：日线面板（个股 / p.mkt 等权全市场）· today/data/index_history.json（sh000300）·
+          today/data/sw_industry.json（申万一级行业 close，流通市值加权）。
+    行业：读 data/industry.json 的 sw1，再按名称对到申万一级行业指数（与行业地图同一口径）。
+    """
+    code = (request.args.get("code") or "").strip()
+    if not code:
+        return jsonify({"ok": False, "error": "缺少 code"}), 400
+    try:
+        months = int(request.args.get("months") or 12)
+    except (TypeError, ValueError):
+        months = 12
+    months = max(0, min(120, months))
+    market = _market(code)
+    try:
+        p = panel_mod.load("d", market)
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e)}), 400
+    j = p.pos.get(code)
+    if j is None:
+        return jsonify({"ok": False, "error": "没有这只股票：%s" % code}), 404
+    dates_all = [str(d) for d in p.dates]
+    C = np.asarray(p.C[:, j], dtype=float)
+    mkt = np.asarray(p.mkt, dtype=float)
+    start = _date_cut(dates_all, months)
+    last_i = len(dates_all) - 1
+    # 最末有效日（停牌则回退）
+    while last_i > 0 and not np.isfinite(C[last_i]):
+        last_i -= 1
+    dates = dates_all[start:last_i + 1]
+    n = len(dates)
+    if n < 2:
+        return jsonify({"ok": False, "error": "该区间数据不足"}), 200
+
+    stock = [float(x) if np.isfinite(x) else None for x in C[start:last_i + 1]]
+    market_s = [float(x) if np.isfinite(x) else None for x in mkt[start:last_i + 1]]
+
+    # 沪深300（仅 A 股）
+    hs = None
+    if market == "cn":
+        ih = _load_json(ROOT / "today" / "data" / "index_history.json") or {}
+        for it in ih.get("indices") or []:
+            if it.get("code") == "sh000300":
+                hs = {d: v for d, v in zip(it.get("dates") or [], it.get("close") or [])}
+                break
+        if hs is None and "sh000300" in (ih.get("series") or {}):      # 兼容旧结构
+            s = ih["series"]["sh000300"]
+            ds = ih.get("dates") or []
+            hs = {d: v for d, v in zip(ds, s)}
+    hs_v = [hs.get(d) if hs else None for d in dates] if hs else None
+
+    # 申万一级行业（按名称）
+    ind_name = None
+    ind_v = None
+    if market == "cn":
+        info = _industry_map().get(code) or {}
+        sw1 = info.get("sw1")
+        if sw1:
+            sw = _load_json(ROOT / "today" / "data" / "sw_industry.json") or {}
+            cid = None
+            for it in sw.get("indices") or []:
+                if it.get("name") == sw1:
+                    cid = it.get("code"); break
+            if cid:
+                dlist = sw.get("dates") or []
+                arr = (sw.get("close") or {}).get(cid) or []
+                mp = {d: v for d, v in zip(dlist, arr)}
+                ind_v = [mp.get(d) for d in dates]
+                ind_name = sw1
+
+    # 共同起点：对存在的序列，从 start 起找第一根都有值的
+    def _ok(i):
+        return (stock[i] is not None and market_s[i] is not None and
+                (hs_v is None or hs_v[i] is not None) and
+                (ind_v is None or ind_v[i] is not None))
+    s0 = 0
+    while s0 < len(dates) and not _ok(s0):
+        s0 += 1
+    if s0 >= len(dates):
+        s0 = 0          # 找不到共同起点 → 不回退，保留各自缺口（不强行归一）
+
+    dates = dates[s0:]
+    stock = stock[s0:]
+    market_s = market_s[s0:]
+    hs_v = hs_v[s0:] if hs_v is not None else None
+    ind_v = ind_v[s0:] if ind_v is not None else None
+
+    def norm(arr):
+        if arr is None or not arr:
+            return None
+        base = arr[0]
+        if base is None or not (base > 0):
+            return [None] * len(arr)
+        return [round(v / base * 100.0, 2) if v is not None else None for v in arr]
+
+    out = {
+        "ok": True, "code": code, "name": str(p.names[j]), "market": market,
+        "asof": dates[-1], "range": {"months": months, "start": dates[0], "end": dates[-1]},
+        "dates": dates,
+        "stock": norm(stock),
+        "market": norm(market_s),
+        "hs300": norm(hs_v),
+        "industry": norm(ind_v),
+        "names": {"stock": str(p.names[j]), "market": "等权全市场（panel.mkt）",
+                  "hs300": "沪深300" if hs_v is not None else None,
+                  "industry": ind_name},
+        "unit": "起点=100（首个共同交易日收盘价 = 100）",
+        "note": "hs300 为新浪指数日线；行业为申万一级行业指数（流通市值加权）；全市场为等权全市场（panel.mkt）。"
+                "只做走势对比，不构成买卖信号。",
+    }
+    if hs_v is not None and len(hs_v) != len(dates):
+        out["hs300"] = None
+    return jsonify(out)
 
 
 # =====================================================================

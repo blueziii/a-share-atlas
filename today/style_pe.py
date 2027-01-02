@@ -101,9 +101,12 @@ def clean_pe(v):
     return None if x <= 0 else round(x, 4)
 
 
-def _fetch(code: str, start: str, end: str) -> dict:
-    """一个指数、一段日期 → [(date, pe)]。分页 500/页。出错抛异常。"""
-    out, page = [], 1
+def _fetch(code: str, start: str, end: str) -> tuple:
+    """一个指数、一段日期 → (pe_rows, pb_rows)，每个是 [[date, value]]。分页 500/页。出错抛异常。
+
+    P5：同一接口的 `pb` 字段也读出来（只加字段，不改 PE 口径）。
+    """
+    pe_out, pb_out, page = [], [], 1
     while True:
         p = {"page": page, "page_size": PAGE, "index_type": "风格指数", "start_date": start,
              "end_date": end, "type": "DAY", "swindexcode": code}
@@ -113,15 +116,14 @@ def _fetch(code: str, start: str, end: str) -> dict:
         rows = d.get("results") or []
         for x in rows:
             dd = str(x.get("bargaindate") or "")[:10]
-            pe = x.get("pe")
-            pe = clean_pe(pe)
             if dd:
-                out.append([dd, pe])
+                pe_out.append([dd, clean_pe(x.get("pe"))])
+                pb_out.append([dd, clean_pe(x.get("pb"))])
         total = int(d.get("count") or 0)
-        if len(rows) < PAGE or len(out) >= total:
+        if len(rows) < PAGE or (total and len(pe_out) >= total):
             break
         page += 1
-    return out
+    return pe_out, pb_out
 
 
 def _merge(rows: list, new_rows: list) -> int:
@@ -161,20 +163,24 @@ def refresh(force: bool = False) -> dict:
     for code, nm, short, desc in INDICES:
         idx = st["indices"].setdefault(code, {"code": code, "name": nm, "short": short, "desc": desc, "rows": []})
         rows = idx.get("rows") or []
-        if not rows:
+        pb_rows = idx.get("pb_rows") or []
+        if not rows or not pb_rows:
             start = "1999-01-01"
         else:
-            last = rows[-1][0] if rows else "1999-01-01"
+            last = min(rows[-1][0], pb_rows[-1][0])
             try:
                 start = (datetime.strptime(last, "%Y-%m-%d") - timedelta(days=10)).strftime("%Y-%m-%d")
             except Exception:  # noqa: BLE001
                 start = "1999-01-01"
         try:
-            new = _fetch(code, start, end)
-            ch = _merge(rows, new)
+            new_pe, new_pb = _fetch(code, start, end)
+            ch = _merge(rows, new_pe)
+            chb = _merge(pb_rows, new_pb)
             idx["rows"] = rows
+            idx["pb_rows"] = pb_rows
             idx["last_fetch"] = _now()
             idx["changed"] = ch
+            idx["changed_pb"] = chb
             idx["error"] = ""
         except Exception as e:  # noqa: BLE001
             idx["error"] = str(e)[:160]
@@ -211,52 +217,72 @@ def pctl(vals: list, x: float) -> float | None:
     return round(n / m * 100, 1)
 
 
-def payload() -> dict:
-    st = load()
-    if st is None:
-        return {"ok": False, "error": "风格估值数据还没有准备好（请稍后重试）"}
-    idxs = st.get("indices") or {}
-    all_dates = sorted({r[0] for c in CODES if c in idxs for r in (idxs[c].get("rows") or [])})
-    if not all_dates:
-        return {"ok": False, "error": "风格估值数据为空"}
-    latest = all_dates[-1]
-    series, meta = {}, []
-    for code, nm, short, desc in INDICES:
-        idx = idxs.get(code) or {}
-        mp = {r[0]: r[1] for r in (idx.get("rows") or [])}
-        arr = [mp.get(d) for d in all_dates]
-        series[code] = arr
-        last_i = len(all_dates) - 1
-        while last_i >= 0 and arr[last_i] is None:
-            last_i -= 1
-        meta.append({"code": code, "name": "申万" + nm if not nm.startswith("申万") else nm, "short": short,
-                     "desc": desc, "last_date": all_dates[last_i] if last_i >= 0 else None,
-                     "last_pe": arr[last_i] if last_i >= 0 else None})
-    # 统计：每个时间窗口、每条线各自算（只用它自己的历史）
-    pos = {d: i for i, d in enumerate(all_dates)}
+def _stats_for(dates: list, series: dict) -> dict:
+    """每个时间窗口、每条线各自算（只用它自己的历史）。"""
+    latest = dates[-1]
+    pos = {d: i for i, d in enumerate(dates)}
     stats = {}
     for rk, days in RANGES.items():
-        wd = _window(all_dates, latest, days)
+        wd = _window(dates, latest, days)
         ixs = [pos[d] for d in wd]
         per = {}
         for code in CODES:
-            s = series[code]
-            vals = [s[i] for i in ixs if s[i] is not None]
+            s = series.get(code) or []
+            vals = [s[i] for i in ixs if i < len(s) and s[i] is not None]
             cur = cur_date = None
             for i in reversed(ixs):
-                if s[i] is not None:
-                    cur, cur_date = s[i], all_dates[i]
+                if i < len(s) and s[i] is not None:
+                    cur, cur_date = s[i], dates[i]
                     break
             if not vals or cur is None:
                 per[code] = None
                 continue
             hv, lv = max(vals), min(vals)
-            hd = next(all_dates[i] for i in ixs if s[i] == hv)
-            ld = next(all_dates[i] for i in ixs if s[i] == lv)
+            hd = next(dates[i] for i in ixs if i < len(s) and s[i] == hv)
+            ld = next(dates[i] for i in ixs if i < len(s) and s[i] == lv)
             per[code] = {"latest": cur, "date": cur_date, "pctl": pctl(vals, cur), "high": hv, "low": lv,
                          "high_date": hd, "low_date": ld, "n": len(vals)}
         stats[rk] = per
+    return stats
+
+
+def payload() -> dict:
+    st = load()
+    if st is None:
+        return {"ok": False, "error": "风格估值数据还没有准备好（请稍后重试）"}
+    idxs = st.get("indices") or {}
+    all_dates = sorted(
+        {r[0] for c in CODES if c in idxs for r in (idxs[c].get("rows") or [])}
+        | {r[0] for c in CODES if c in idxs for r in (idxs[c].get("pb_rows") or [])}
+    )
+    if not all_dates:
+        return {"ok": False, "error": "风格估值数据为空"}
+    latest = all_dates[-1]
+    series, series_pb, meta = {}, {}, []
+    for code, nm, short, desc in INDICES:
+        idx = idxs.get(code) or {}
+        mp = {r[0]: r[1] for r in (idx.get("rows") or [])}
+        arr = [mp.get(d) for d in all_dates]
+        series[code] = arr
+        mpb = {r[0]: r[1] for r in (idx.get("pb_rows") or [])}
+        arrb = [mpb.get(d) for d in all_dates] if mpb else [None] * len(all_dates)
+        series_pb[code] = arrb
+        last_i = len(all_dates) - 1
+        while last_i >= 0 and arr[last_i] is None:
+            last_i -= 1
+        last_ib = len(all_dates) - 1
+        while last_ib >= 0 and arrb[last_ib] is None:
+            last_ib -= 1
+        meta.append({"code": code, "name": "申万" + nm if not nm.startswith("申万") else nm, "short": short,
+                     "desc": desc, "last_date": all_dates[last_i] if last_i >= 0 else None,
+                     "last_pe": arr[last_i] if last_i >= 0 else None,
+                     "last_pb": arrb[last_ib] if last_ib >= 0 else None})
+    stats = _stats_for(all_dates, series)
+    stats_pb = _stats_for(all_dates, series_pb)
     return {"ok": True, "updated": st.get("updated"), "source": st.get("source") or SOURCE,
             "last_error": st.get("last_error") or "", "dates": all_dates, "series": series,
-            "indices": meta, "stats": stats, "ranges": ["1y", "3y", "5y", "all"],
-            "latest_date": latest, "note": "PE 为申万指数分析日报口径（字段 pe，整体法滚动）；分位 = 窗口内低于当前 PE 的交易日占比。历史估值位置不代表未来涨跌，不是买卖信号。"}
+            "series_pb": series_pb, "indices": meta, "stats": stats, "stats_pb": stats_pb,
+            "ranges": ["1y", "3y", "5y", "all"], "latest_date": latest,
+            "field_labels": {"pe": "市盈率(倍)", "pb": "市净率(倍)"},
+            "note": "PE/PB 为申万指数分析日报口径（字段 pe / pb，整体法滚动）；分位 = 窗口内低于当前值的交易日占比。"
+                    "历史估值位置不代表未来涨跌，不是买卖信号。"}

@@ -31,3 +31,4 @@
 
 双击 `prototype/index.html`（数据已内嵌为 `data/*.js`）。或 `python -m http.server 8610 -d prototype`。
 截图在 `prototype/shots/`（桌面全页 + 首屏 + 移动端 + 深色首屏）。
+
