@@ -66,7 +66,7 @@ def _sig() -> str:
         files.append(Path(panel_mod.panel_path("d", "cn")))
     except Exception:  # noqa: BLE001
         pass
-    items = []
+    items = [("schema", 2)]          # 结构/口径变更时 bump → 旧缓存自动失效
     for f in files:
         try:
             st = f.stat()
@@ -79,28 +79,75 @@ def _sig() -> str:
 # --------------------------------------------------------------------------- #
 # 股票代码集合一致性（P5 用户意见：补充股票代码集合一致性校验）
 # --------------------------------------------------------------------------- #
-def stock_code_consistency(snapshot_rows: list, panel_codes) -> dict:
-    """比较「全市场快照」与「日线面板」的股票代码集合。
+def _code6(v) -> str:
+    """把各种写法归一到 6 位股票代码：600000 / sh600000 / SH600000 / 600000.SH / 1 → 000001。"""
+    s = str(v if v is not None else "").strip().lower()
+    if not s:
+        return ""
+    if s.startswith(("sh", "sz", "bj")) and len(s) > 2:
+        s = s[2:]
+    elif "." in s:
+        s = s.split(".", 1)[0]
+    s = s.strip()
+    if not s.isdigit():
+        return ""
+    s = s.zfill(6) if len(s) <= 6 else s[-6:]
+    return s if len(s) == 6 else ""
 
-    - snapshot_n / panel_n：两侧各自的代码数（6 位，去重）
-    - matched：交集数
-    - only_snapshot：只在快照里（例如北交所 361 只 + 未进面板的新股 / 长期停牌）
-    - only_panel：只在面板里（正常应为 0；>0 说明快照不完整或面板有退市残留）
+
+def dedupe_snapshot_rows(rows: list) -> tuple:
+    """按规范化 6 位代码去重（保留第一条）。
+
+    返回 (unique_rows, duplicate_count, duplicate_codes, invalid_count)
+    · duplicate_count = 多出来的重复行数（3 条同一代码 → 2）
+    · duplicate_codes = 有重复的代码样例（最多 20 个）
+    · invalid_count   = 代码无法解析的行数
     """
-    snap6 = set()
-    for r in snapshot_rows or []:
-        c = str(r.get("code") or "").strip()
-        if c:
-            snap6.add(c.zfill(6))
-    panel6 = {str(c)[-6:].zfill(6) for c in (panel_codes or [])}
+    seen, out, extra, invalid = set(), [], {}, 0
+    for r in rows or []:
+        c = _code6((r or {}).get("code"))
+        if not c:
+            invalid += 1
+            continue
+        if c in seen:
+            extra[c] = extra.get(c, 0) + 1
+            continue
+        seen.add(c)
+        out.append(r)
+    dup_codes = sorted(extra.keys())[:20]
+    return out, sum(extra.values()), dup_codes, invalid
+
+
+def stock_code_consistency(snapshot_rows: list, panel_codes) -> dict:
+    """比较「全市场快照」与「日线面板」的股票代码集合（P5 审查加强）。
+
+    - snapshot_n / panel_n：两侧各自去重后的 6 位代码数
+    - matched：交集数；only_snapshot / only_panel：两侧独有数
+    - duplicate_count / duplicate_codes：快照里的重复代码（重复行数与样例）
+    - invalid_count：无法解析成 6 位代码的行数
+    - complete：只有 only_panel==0 且 duplicate_count==0 且 invalid_count==0 才为 True
+    """
+    rows = snapshot_rows or []
+    uniq, dup_count, dup_codes, invalid = dedupe_snapshot_rows(rows)
+    snap6 = {_code6((r or {}).get("code")) for r in uniq}
+    snap6.discard("")
+    panel6 = set()
+    for c in panel_codes or []:
+        c6 = _code6(c)
+        if c6:
+            panel6.add(c6)
     matched = snap6 & panel6
     return {
+        "snapshot_rows": len(rows),
         "snapshot_n": len(snap6),
         "panel_n": len(panel6),
         "matched": len(matched),
         "only_snapshot": len(snap6 - panel6),
         "only_panel": len(panel6 - snap6),
-        "complete": len(panel6 - snap6) == 0,     # 面板的每一只都在快照里
+        "duplicate_count": dup_count,
+        "duplicate_codes": dup_codes,
+        "invalid_count": invalid,
+        "complete": (len(panel6 - snap6) == 0 and dup_count == 0 and invalid == 0),
     }
 
 
@@ -141,9 +188,15 @@ def _today_snapshot(p) -> dict | None:
     if not asof:
         return None
 
-    match = stock_code_consistency(rows, p.codes)
-    panel6 = {str(c)[-6:].zfill(6) for c in p.codes}
-    matched = [r for r in rows if str(r.get("code") or "").strip().zfill(6) in panel6]
+    raw_rows = rows
+    # 重复代码不能参与统计：先按规范化代码去重（保留第一条）
+    rows, dup_count, dup_codes, invalid = dedupe_snapshot_rows(raw_rows)
+    if not rows:
+        return None
+    match = stock_code_consistency(raw_rows, p.codes)
+    panel6 = {_code6(c) for c in p.codes}
+    panel6.discard("")
+    matched = [r for r in rows if _code6(r.get("code")) in panel6]
     b_all = _brief_breadth(market_mod.compute_breadth(rows))
     b_panel = _brief_breadth(market_mod.compute_breadth(matched)) if matched else None
     return {
@@ -151,6 +204,8 @@ def _today_snapshot(p) -> dict | None:
         "panel": b_panel,
         "all": b_all,
         "match": match,
+        "dedupe": {"duplicate_count": dup_count, "duplicate_codes": dup_codes,
+                   "invalid_count": invalid, "rows_after": len(rows)},
     }
 
 
@@ -328,3 +383,4 @@ if __name__ == "__main__":
     print({k: (len(v) if isinstance(v, list) else v) for k, v in j.items() if k in ("ok", "asof", "dates")})
     print("panel", j.get("panel"))
     print("today", json.dumps(j.get("today"), ensure_ascii=False)[:400])
+

@@ -7,6 +7,7 @@ import os
 import sys
 import time
 import traceback
+import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -19,7 +20,7 @@ def main(keyword: str = "") -> int:
                   if f.startswith("test_") and f.endswith(".py"))
     if keyword:
         mods = [m for m in mods if keyword in m]
-    passed = failed = 0
+    passed = failed = skipped = 0
     fails = []
     t00 = time.time()
     for m in mods:
@@ -41,13 +42,19 @@ def main(keyword: str = "") -> int:
                 fn()
                 print(f"  PASS {m}.{name}  ({time.time() - t0:.1f}s)")
                 passed += 1
+            except unittest.SkipTest as e:
+                print(f"  SKIP {m}.{name}: {e}")
+                skipped += 1
             except Exception as e:  # noqa: BLE001
                 print(f"  FAIL {m}.{name}: {e}")
                 traceback.print_exc()
                 failed += 1
                 fails.append(f"{m}.{name}")
     print("=" * 56)
-    print(f"通过 {passed} / 失败 {failed}，用时 {time.time() - t00:.0f}s")
+    if skipped:
+        print(f"通过 {passed} / 跳过 {skipped} / 失败 {failed}，用时 {time.time() - t00:.0f}s")
+    else:
+        print(f"通过 {passed} / 失败 {failed}，用时 {time.time() - t00:.0f}s")
     if fails:
         print("失败的：", ", ".join(fails))
     return 0 if failed == 0 else 1

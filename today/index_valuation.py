@@ -194,6 +194,8 @@ def refresh(force: bool = False) -> dict:
             pm = {str(r["date"])[:10]: r for r in pe_rows}
             bm = {str(r["date"])[:10]: r for r in pb_rows}
             dates = sorted(set(pm) | set(bm))
+            assert dates == sorted(set(dates)), "index_valuation 日期非升序/有重复: " + ix["name"]
+            assert len(set(dates)) == len(dates)
             d = {
                 "key": ix["key"], "name": ix["name"], "code": ix["code"], "full": ix["full"],
                 "dates": dates,

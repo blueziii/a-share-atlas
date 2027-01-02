@@ -116,6 +116,15 @@ def refresh(force: bool = False) -> dict:
                "stale": bool(old), "ts": time.time()}
         return out
 
+    missing_close = 0
+    for it in indices:
+        ds = it.get("dates") or []
+        cl = it.get("close") or []
+        assert len(ds) == len(cl), "index_history 长度不一致: " + str(it.get("code"))
+        assert len(set(ds)) == len(ds), "index_history 日期重复: " + str(it.get("code"))
+        assert all(ds[k] < ds[k + 1] for k in range(len(ds) - 1)), "index_history 日期非升序: " + str(it.get("code"))
+        missing_close += sum(1 for v in cl if v is None)
+
     all_last = max(i["end"] for i in indices)
     all_first = min(i["start"] for i in indices)
     out = {
@@ -125,6 +134,8 @@ def refresh(force: bool = False) -> dict:
         "coverage": {"start": all_first, "end": all_last, "n_indices": len(indices),
                      "max_bars": max(i.get("n") or len(i.get("dates") or []) for i in indices)},
         "indices": indices, "missing": missing, "stale": False, "note": NOTE,
+        "quality": {"dates_unique": True, "dates_ascending": True, "lengths_ok": True,
+                    "missing_close": missing_close},
     }
     save(out)
     return {"ok": True, "cached": False, "asof": all_last, "missing": missing}

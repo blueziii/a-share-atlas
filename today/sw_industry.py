@@ -218,6 +218,17 @@ def refresh(force: bool = False) -> dict:
         pe[c] = [_clean_pos((m.get(d) or {}).get("pe")) for d in dates]
         pb[c] = [_clean_pos((m.get(d) or {}).get("pb")) for d in dates]
 
+    assert len(dates) == len(set(dates)) and dates == sorted(dates), "sw_industry 日期非升序/有重复"
+    for c in codes:
+        assert len(close[c]) == len(pe[c]) == len(pb[c]) == len(dates), "sw_industry 数组长度不一致: " + str(c)
+        assert all(v is None or v > 0 for v in (pe[c] or [])), "sw_industry PE 出现 <=0 的非法值: " + str(c)
+        assert all(v is None or v > 0 for v in (pb[c] or [])), "sw_industry PB 出现 <=0 的非法值: " + str(c)
+    missing_values = {
+        "close": sum(1 for c in codes for v in (close[c] or []) if v is None),
+        "pe": sum(1 for c in codes for v in (pe[c] or []) if v is None),
+        "pb": sum(1 for c in codes for v in (pb[c] or []) if v is None),
+    }
+
     st = {
         "ok": True, "asof": asof, "generated_at": _now(), "ts": time.time(),
         "source": {"name": "申万宏源研究 · 指数分析（日报表）", "url": API,
@@ -231,6 +242,8 @@ def refresh(force: bool = False) -> dict:
         "missing": [],
         "stale": False,
         "note": NOTE,
+        "quality": {"dates_unique": True, "dates_ascending": True, "lengths_ok": True,
+                    "missing_values": missing_values},
     }
     if not dates or not codes:
         st["ok"] = False

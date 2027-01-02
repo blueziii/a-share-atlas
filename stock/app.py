@@ -61,6 +61,27 @@ def _ema(a: np.ndarray, span: int) -> np.ndarray:
     return out
 
 
+def _kdj_full(closes, HH, LL):
+    """标准 KDJ(9,3,3)：从序列起点（k=d=50）递推，返回 k/d/j 三条全序列。
+
+    P5 修正：`_stats()` 与 `_indicator_series()` 共用这一个函数，口径完全一致。
+    之前 `_stats()` 只从最后 60 根开始、`_indicator_series()` 从 0 开始，两套算法。
+    """
+    m = len(closes)
+    k = np.full(m, np.nan)
+    d = np.full(m, np.nan)
+    j = np.full(m, np.nan)
+    kk, dd = 50.0, 50.0
+    for i in range(m):
+        lo9 = float(np.nanmin(LL[max(0, i - 8):i + 1]))
+        hi9 = float(np.nanmax(HH[max(0, i - 8):i + 1]))
+        rsv = (closes[i] - lo9) / (hi9 - lo9) * 100.0 if hi9 > lo9 else 50.0
+        kk = 2.0 / 3.0 * kk + 1.0 / 3.0 * rsv
+        dd = 2.0 / 3.0 * dd + 1.0 / 3.0 * kk
+        k[i], d[i], j[i] = kk, dd, 3.0 * kk - 2.0 * dd
+    return k, d, j
+
+
 def _stats(code: str) -> dict | None:
     market = _market(code)
     try:
@@ -148,19 +169,12 @@ def _stats(code: str) -> dict | None:
                 "hist": round(float((dif[-1] - dea[-1]) * 2), 3)}
     kdj = {"k": None, "d": None, "j": None}
     if len(closes) >= 9:
-        # 标准 KDJ(9,3,3)，从最后 60 根开始迭代足够收敛
+        # 与 _indicator_series 共用 _kdj_full（同一函数 → 末值必然一致）
         HH = H[idx[0]:t + 1][valid_seg]
         LL = L[idx[0]:t + 1][valid_seg]
-        m = len(closes)
-        k, d = 50.0, 50.0
-        for i in range(max(0, m - 60), m):
-            lo9 = float(np.nanmin(LL[max(0, i - 8):i + 1]))
-            hi9 = float(np.nanmax(HH[max(0, i - 8):i + 1]))
-            rsv = (closes[i] - lo9) / (hi9 - lo9) * 100.0 if hi9 > lo9 else 50.0
-            k = 2.0 / 3.0 * k + 1.0 / 3.0 * rsv
-            d = 2.0 / 3.0 * d + 1.0 / 3.0 * k
-        kdj = {"k": round(float(k), 1), "d": round(float(d), 1),
-               "j": round(float(3 * k - 2 * d), 1)}
+        ks, ds, js = _kdj_full(closes, HH, LL)
+        kdj = {"k": round(float(ks[-1]), 1), "d": round(float(ds[-1]), 1),
+               "j": round(float(js[-1]), 1)}
     avgv = float(np.nanmean(V[max(0, t - 19):t + 1])) if np.isfinite(V[max(0, t - 19):t + 1]).any() else None
     vol_ratio = round(float(V[t] / avgv), 2) if avgv and avgv > 0 and np.isfinite(V[t]) else None
     mkt5, mkt20, mkt60 = mkt_ret(5), mkt_ret(20), mkt_ret(60)
@@ -257,17 +271,9 @@ def _indicator_series(code: str) -> dict | None:
             rsi[i] = 100.0
     rsi14 = expand(rsi, 1)
 
-    # KDJ(9,3,3)
-    k = np.full(m, np.nan); d_ = np.full(m, np.nan); j_ = np.full(m, np.nan)
-    kk, dd = 50.0, 50.0
-    for i in range(m):
-        lo9 = float(np.nanmin(LL[max(0, i - 8):i + 1]))
-        hi9 = float(np.nanmax(HH[max(0, i - 8):i + 1]))
-        rsv = (closes[i] - lo9) / (hi9 - lo9) * 100.0 if hi9 > lo9 else 50.0
-        kk = 2.0 / 3.0 * kk + 1.0 / 3.0 * rsv
-        dd = 2.0 / 3.0 * dd + 1.0 / 3.0 * kk
-        k[i], d_[i], j_[i] = kk, dd, 3 * kk - 2 * dd
-    kdj = {"k": expand(k, 1), "d": expand(d_, 1), "j": expand(j_, 1)}
+    # KDJ(9,3,3) —— 与 _stats 共用 _kdj_full（同一口径）
+    kk, dd, jj = _kdj_full(closes, HH, LL)
+    kdj = {"k": expand(kk, 1), "d": expand(dd, 1), "j": expand(jj, 1)}
 
     # 20 日年化波动率
     vol = np.full(m, np.nan)
@@ -464,6 +470,10 @@ def api_stock():
 # =====================================================================
 # P5 · 个股相对强弱：个股 vs 等权全市场 vs 沪深300 vs 申万行业（归一化 起点=100）
 # =====================================================================
+INDEX_HISTORY_FILE = ROOT / "today" / "data" / "index_history.json"
+SW_INDUSTRY_FILE = ROOT / "today" / "data" / "sw_industry.json"
+
+
 def _load_json(path):
     try:
         with open(path, encoding="utf-8") as fh:
@@ -530,7 +540,7 @@ def api_relative():
     # 沪深300（仅 A 股）
     hs = None
     if market == "cn":
-        ih = _load_json(ROOT / "today" / "data" / "index_history.json") or {}
+        ih = _load_json(INDEX_HISTORY_FILE) or {}
         for it in ih.get("indices") or []:
             if it.get("code") == "sh000300":
                 hs = {d: v for d, v in zip(it.get("dates") or [], it.get("close") or [])}
@@ -548,7 +558,7 @@ def api_relative():
         info = _industry_map().get(code) or {}
         sw1 = info.get("sw1")
         if sw1:
-            sw = _load_json(ROOT / "today" / "data" / "sw_industry.json") or {}
+            sw = _load_json(SW_INDUSTRY_FILE) or {}
             cid = None
             for it in sw.get("indices") or []:
                 if it.get("name") == sw1:
@@ -568,7 +578,8 @@ def api_relative():
     s0 = 0
     while s0 < len(dates) and not _ok(s0):
         s0 += 1
-    if s0 >= len(dates):
+    aligned = s0 < len(dates)
+    if not aligned:
         s0 = 0          # 找不到共同起点 → 不回退，保留各自缺口（不强行归一）
 
     dates = dates[s0:]
@@ -597,8 +608,11 @@ def api_relative():
                   "hs300": "沪深300" if hs_v is not None else None,
                   "industry": ind_name},
         "unit": "起点=100（首个共同交易日收盘价 = 100）",
+        "aligned": bool(aligned),
+        "common_start": dates[0] if aligned else None,
         "note": "hs300 为新浪指数日线；行业为申万一级行业指数（流通市值加权）；全市场为等权全市场（panel.mkt）。"
-                "只做走势对比，不构成买卖信号。",
+                "只做走势对比，不构成买卖信号。"
+                + ("" if aligned else "（找不到四条序列共同有值的起点：未对齐，缺口按 null 保留）"),
     }
     if hs_v is not None and len(hs_v) != len(dates):
         out["hs300"] = None
