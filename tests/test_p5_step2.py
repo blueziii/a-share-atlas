@@ -74,7 +74,9 @@ def test_web_app_routes_and_mount():
         assert r in app, f"web/app.py 缺少路由 {r}"
     assert "DispatcherMiddleware" not in app, "web/app.py 应是可独立挂载的 app"
     today = _text(ROOT / "today" / "app.py")
-    assert '("/v4", _mount_web' in today, "新前端未旁路挂载到 /v4"
+    # Step 2C 起新前端是默认 app，/v4 保留为旁路；旧 app 只承接 /api
+    assert 'mounts["/v4"] = web' in today, "新前端未保留 /v4 旁路挂载"
+    assert "DispatcherMiddleware(web, mounts)" in today, "新前端未切到主入口"
     # 旧路由 / API 一个都不能少
     for old in ('@app.get("/home")', '@app.get("/api/today")',
                 '@app.get("/api/market_history")', '@app.get("/api/index_history")',

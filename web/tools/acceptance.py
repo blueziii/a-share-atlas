@@ -157,7 +157,11 @@ def test_architecture(browser):
     # 旧版仍在（旁路挂载，没动旧代码）
     ctx, pg, errs = new_page(browser)
     r = pg.goto("http://127.0.0.1:8600/home", wait_until="domcontentloaded")
-    check(G, "旧 /home 仍可访问（旁路挂载未破坏旧页）", r.status == 200, f"status={r.status}")
+    # Step 2C 起 /home 按 05 §2 做 301 → /（新市场首页）；这里验证重定向后是新壳而不是旧页
+    check(G, "旧 /home 301 到新市场首页（Step 2C 路由切换）",
+          r.status == 200 and pg.url.rstrip("/") == "http://127.0.0.1:8600" and
+          js(pg, "document.body.dataset.shell") == "atlas-v4",
+          f"status={r.status} url={pg.url} shell={js(pg, 'document.body.dataset.shell')}")
     ctx.close()
 
 

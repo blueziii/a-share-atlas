@@ -22,6 +22,7 @@ HERE = Path(__file__).resolve().parent
 ASSETS = HERE / "assets"
 
 app = Flask(__name__, template_folder=str(HERE / "templates"))
+app.jinja_env.auto_reload = True   # 开发期改模板即时生效（零构建，不依赖 debug 模式）
 
 
 def asset(name: str) -> str:
@@ -45,8 +46,9 @@ def static_asset(name: str):
 
 @app.get("/")
 def home():
-    # Step 2C 才会在这里建「市场首页」；地基阶段指向组件验收页，不冒充市场页。
-    return redirect(url("/kit"), code=302)
+    """Step 2C：v4 新前端成为主入口，/ 就是真正的市场首页。"""
+    return render_template("market.html", page="market", crumb="市场",
+                           page_name="今日全景", api_base="")
 
 
 @app.get("/kit")
@@ -63,17 +65,28 @@ def lab():
 
 @app.get("/health")
 def health():
-    return jsonify({"ok": True, "app": "atlas-v4-web", "stage": "step2a-2b",
-                    "prefix": request.script_root,
+    return jsonify({"ok": True, "app": "atlas-v4-web", "stage": "step2c",
+                    "prefix": request.script_root, "home": "/",
+                    "pages": ["market", "kit", "lab"],
                     "charts": ["line", "bars", "spark", "treemap", "bump", "kline"]})
 
 
-# 旧 URL → 新路由的 301 映射（地基阶段先注册，Step 2C/3 逐页落地）
-_REDIRECTS = {"/home": "/", "/compare/about": "/lab", "/research": "/lab"}
+# 旧 URL → 新路由的 301 映射（05 §2；Step 3 逐页落地后把占位目标换成真实页面）
+_REDIRECTS = {
+    "/home": "/",                 # 旧首页 → 新市场首页
+    "/index.html": "/",
+    "/market.html": "/",
+    "/research": "/",             # 旧「我的研究」→ 占位到新首页（/watch 属 Step 3）
+    "/watch": "/",                # 旧「我的关注」→ 占位到新首页
+    "/compare/about": "/",       # 旧形态对比说明 → 占位到新首页
+    "/szzs": "/",                 # 旧形态对比短链
+}
 
 
 @app.get("/<path:rest>")
 def legacy_redirect(rest: str):
+    if rest.startswith("szzs/"):        # 旧形态对比短链（含子路径）
+        return redirect(url("/"), code=301)
     target = _REDIRECTS.get("/" + rest)
     if not target:
         return jsonify({"ok": False, "error": "not found", "path": "/" + rest}), 404

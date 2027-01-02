@@ -3,7 +3,7 @@
   "checks": 62,
   "passed": 62,
   "failed": 0,
-  "seconds": 18.7,
+  "seconds": 18.4,
   "results": [
     {
       "group": "1 架构独立",
@@ -133,9 +133,9 @@
     },
     {
       "group": "1 架构独立",
-      "name": "旧 /home 仍可访问（旁路挂载未破坏旧页）",
+      "name": "旧 /home 301 到新市场首页（Step 2C 路由切换）",
       "status": "PASS",
-      "detail": "status=200"
+      "detail": "status=200 url=http://127.0.0.1:8600/ shell=atlas-v4"
     },
     {
       "group": "2 图表可用",

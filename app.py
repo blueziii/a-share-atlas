@@ -2,9 +2,11 @@
 """A股图鉴 · A-SHARE ATLAS — 单一项目入口。
 
     python app.py  →  http://127.0.0.1:8600/
-        /home      功能一：A股·今日（今日全景）
-        /stock/    功能：看股（单只股票 K 线 + 区间数据）
-        /compare/  功能二：形态对比（历史相似行情与风险参考）
+        /          v4 市场首页（P5 Step 2C 起为主入口；旧 /home 301 → /）
+        /api/*     旧数据层（P5 Step 1 新 API 也在这里）
+        /stock/    旧版：看股（单只股票 K 线 + 区间数据）
+        /compare/  旧版：形态对比（历史相似行情与风险参考）
+        /v4/kit、/v4/lab   新前端组件验收台
 """
 from __future__ import annotations
 
@@ -21,7 +23,7 @@ from werkzeug.serving import run_simple  # noqa: E402
 
 if __name__ == "__main__":
     _kick()                    # 启动后台先抓一份今日行情
-    print("A股图鉴 · A股·今日  →  http://127.0.0.1:8600/home")
+    print("A股图鉴 · v4 市场首页 →  http://127.0.0.1:8600/")
     print("A股图鉴 · 看股     →  http://127.0.0.1:8600/stock/")
     print("A股图鉴 · 形态对比 →  http://127.0.0.1:8600/compare/")
     run_simple("127.0.0.1", 8600, make_wsgi(), threaded=True)

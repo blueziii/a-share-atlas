@@ -1,0 +1,127 @@
+{% extends "layout.html" %}
+{% block title %}市场 · 今日全景 · A股图鉴 Atlas{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="eyebrow">Market Pulse · 今日 A 股</div>
+  <h1 id="h1line">正在读取今日市场…</h1>
+  <p class="lede" id="lede">首屏一句话、四个读数与六节图表全部来自真实数据接口；加载完成后这里会给出当日总结。</p>
+  <div class="head-meta">
+    <span>数据截至 <b id="asofMeta">—</b> 收盘（<b id="asofTime">—</b>）</span>
+    <span>历史面板 <b id="panelMeta">—</b></span>
+    <span>指数 / 行业 / 估值 / 资金 四类数据 · <b id="dq">读取中</b></span>
+  </div>
+  <div class="hero-line" id="heroFacts"></div>
+</header>
+
+<div class="readouts" id="readouts" aria-label="今日关键读数"></div>
+
+<!-- 01 指数脉搏 -->
+<section class="sec" id="sec-index">
+  <div class="sec-head">
+    <span class="sec-no">01</span>
+    <div class="sec-title"><h2>指数脉搏</h2><p>九大主要指数放在同一起跑线上 — 谁的走势更强，一眼看出；点右侧指数行可增删对比线</p></div>
+    <div class="sec-actions"><span class="ui-badge ok" id="idxCount">加载中…</span></div>
+  </div>
+  <div class="index-layout">
+    <div class="panel"><div id="m-index"></div></div>
+    <div class="panel index-list" id="idxList" aria-label="主要指数快照"></div>
+  </div>
+</section>
+
+<!-- 02 市场温度 -->
+<section class="sec" id="sec-temp">
+  <div class="sec-head">
+    <span class="sec-no">02</span>
+    <div class="sec-title"><h2>市场温度</h2><p>「上涨家数占比」是市场情绪最直观的读数：越高越普涨、越低越普跌。65% / 35% 只是描述性经验阈值</p></div>
+  </div>
+  <div class="temp-grid">
+    <div class="panel"><div id="m-temp"></div></div>
+    <div class="stack">
+      <div class="panel thermo" id="thermo"></div>
+      <div class="panel"><div id="m-hist"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 03 波动 · 风险水位 -->
+<section class="sec" id="sec-vol">
+  <div class="sec-head">
+    <span class="sec-no">03</span>
+    <div class="sec-title"><h2>波动 · 风险水位</h2><p>20 日年化波动率有多高？它在过去 5 年里处于什么位置？</p></div>
+  </div>
+  <div class="panel">
+    <div id="m-vol"></div>
+    <div style="padding:4px 18px 14px"><div class="rot-stage" id="volGrades"></div></div>
+    <p class="note" id="volNote"></p>
+  </div>
+</section>
+
+<!-- 04 行业地图 -->
+<section class="sec" id="sec-ind">
+  <div class="sec-head">
+    <span class="sec-no">04</span>
+    <div class="sec-title"><h2>行业地图</h2><p>申万一级 31 个行业：面积 = 流通市值，颜色 = 涨跌幅。谁在吸金，一眼看到</p></div>
+    <div class="sec-actions"><div class="seg" id="heatPick" role="group" aria-label="涨跌口径"></div></div>
+  </div>
+  <div class="g-12">
+    <div class="panel">
+      <div id="m-heat"></div>
+      <div class="heat-scale"><span>跌</span><span class="bar"></span><span>涨</span><span id="heatRange" style="margin-left:auto"></span></div>
+    </div>
+    <div class="stack">
+      <div class="panel">
+        <div class="panel-head"><div class="panel-title"><h3>领涨 / 领跌</h3><p id="rankSub">按当前热力口径排序</p></div></div>
+        <div class="rank-list" id="rankList"></div>
+      </div>
+      <div class="panel rot-card" id="rotCard"></div>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:14px"><div id="m-bump"></div></div>
+</section>
+
+<!-- 05 资金水位 -->
+<section class="sec" id="sec-etf">
+  <div class="sec-head">
+    <span class="sec-no">05</span>
+    <div class="sec-title"><h2>资金水位</h2><p>ETF 份额变化只反映一级市场申赎 — 用「份额变化 × 收盘价」估算净申购 / 净赎回（不是实际资金净流入）</p></div>
+  </div>
+  <div class="flow-grid">
+    <div class="panel">
+      <div id="m-etf"></div>
+      <div id="m-net"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><div class="panel-title"><h3>资金结构 · 当日</h3><p>按跟踪指数分组的 ETF 估算净申购（亿元）</p></div></div>
+      <div class="divbar" id="etfGroups"></div>
+      <div class="panel-foot"><span class="src" id="etfToday">份额公示日 —</span></div>
+      <div style="padding:0 18px 14px"><table class="tbl" id="etfTop"></table></div>
+    </div>
+  </div>
+</section>
+
+<!-- 06 风格估值 -->
+<section class="sec" id="sec-style">
+  <div class="sec-head">
+    <span class="sec-no">06</span>
+    <div class="sec-title"><h2>风格估值</h2><p>申万四条风格线（大盘 / 中盘 / 小盘 / 新股）的 PE 历史 — 4 个指数放在同一张图里，看各自的历史位置</p></div>
+    <div class="sec-actions"><span class="ui-badge" id="styleBadge">整体法滚动 PE</span></div>
+  </div>
+  <div class="panel"><div id="m-style"></div></div>
+</section>
+
+<footer class="method">
+  <div>
+    <h4>数据来源</h4>
+    <p>新浪财经（指数 / 全市场快照）· 上交所 / 深交所（ETF 份额）· 申万宏源研究（申万一级行业指数、风格指数估值）· 乐咕乐股（指数月度 PE/PB）· A 股日线面板（2019 起，5,149 只，等权全市场）。</p>
+  </div>
+  <div>
+    <h4>口径提醒</h4>
+    <p><b>指数快照</b>为当日收盘，<b>历史面板</b>可能晚一天；涨跌分布与涨停数为全市场快照口径；行业口径为申万一级行业指数（流通市值加权）；ETF 金额为「份额变化 × 收盘价」的估算（<b>不等于实际资金净流入</b>）。</p>
+  </div>
+  <div>
+    <h4>缺失 / 不做</h4>
+    <p>缺失的数据不补零、不画连续线；没有「市场温度」官方指数，本页的「温度」明确指上涨家数占比；不提供涨跌预测、目标价或买卖建议。</p>
+  </div>
+</footer>
+{% endblock %}
+{% block scripts %}<script src="{{ asset('page-market.js') }}"></script>{% endblock %}

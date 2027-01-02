@@ -599,20 +599,48 @@ def _mount_stock():
     return mod.app
 
 
+_WEB_APP = None
+
+
 def _mount_web():
-    """P5 Step 2A/2B：把 v4 新前端挂到 /v4（旁路验证，不动任何旧路由 / API / 口径）。"""
+    """P5 Step 2C：v4 新前端成为主入口（同一实例同时挂 /v4 旁路，供 kit/lab 复验）。"""
+    global _WEB_APP
+    if _WEB_APP is not None:
+        return _WEB_APP
     web_dir = ROOT.parent / "web"
     spec = importlib.util.spec_from_file_location("atlas_web_app", str(web_dir / "app.py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    return mod.app
+    _WEB_APP = mod.app
+    return _WEB_APP
+
+
+class _ApiMount:
+    """把 /api/* 交回旧 app。
+
+    DispatcherMiddleware 挂 /api 时会把 PATH_INFO 去掉前缀（/api/today → /today），
+    而旧 app 的路由自带 /api 前缀；这里把 PATH_INFO 还原，旧路由/口径一行不改。
+    """
+    def __init__(self, wsgi_app):
+        self.wsgi_app = wsgi_app
+
+    def __call__(self, environ, start_response):
+        environ["PATH_INFO"] = "/api" + environ.get("PATH_INFO", "")
+        sn = environ.get("SCRIPT_NAME", "")
+        if sn.endswith("/api"):
+            environ["SCRIPT_NAME"] = sn[:-4]
+        return self.wsgi_app(environ, start_response)
 
 
 def make_wsgi():
+    """Step 2C 路由：默认 = 新前端（/ = 市场首页），/api = 旧数据层，/stock /compare 仍是旧 app。
+
+    旧 Flask app 的路由、API、数据口径完全不动，只是不再当默认 app；
+    /v4 保留为旁路，kit / lab 验收页可继续访问。
+    """
     mounts = {}
     for prefix, fn, label in (("/compare", _mount_compare, "形态对比"),
-                              ("/stock", _mount_stock, "看股"),
-                              ("/v4", _mount_web, "新前端 v4")):
+                              ("/stock", _mount_stock, "看股")):
         try:
             ss = fn()
         except Exception as e:  # noqa: BLE001
@@ -620,9 +648,16 @@ def make_wsgi():
             ss = None
         if ss is not None:
             mounts[prefix] = ss
-    if not mounts:
-        return app
-    return DispatcherMiddleware(app, mounts)
+    try:
+        web = _mount_web()
+    except Exception as e:  # noqa: BLE001
+        print("[warn] 新前端挂载失败，回退旧首页：", e)
+        web = None
+    if web is None:
+        return DispatcherMiddleware(app, mounts) if mounts else app
+    mounts["/api"] = _ApiMount(app)
+    mounts["/v4"] = web
+    return DispatcherMiddleware(web, mounts)
 
 
 if __name__ == "__main__":

@@ -17,17 +17,18 @@
       <span class="brand-text"><b>A股图鉴</b><span>ATLAS · V4</span></span>
     </a>
     <nav class="nav" aria-label="主导航">
-      <a href="{{ url('/kit') }}" data-nav="kit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16"/><path d="M7 15l3-4 3 2 4-6"/></svg>组件地基<em>Kit</em></a>
-      <a href="{{ url('/lab') }}" data-nav="lab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5 20 20"/></svg>真实数据<em>Lab</em></a>
-      <a href="#" data-soon="市场首页" data-nav="market"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>市场<em>Market</em></a>
-      <a href="#" data-soon="研究·估值" data-nav="valuation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg>估值研究<em>Research</em></a>
+      <a href="{{ url('/') }}" data-nav="market"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16"/><path d="M7 15l3-4 3 2 4-6"/></svg>市场<em>Market</em></a>
       <a href="#" data-soon="个股" data-nav="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 3v4M8 17v4M16 5v3M16 16v4"/><rect x="6" y="7" width="4" height="10" rx="1"/><rect x="14" y="8" width="4" height="8" rx="1"/></svg>个股<em>Stock</em></a>
+      <a href="#" data-soon="研究·估值" data-nav="valuation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5 20 20"/></svg>研究<em>Research</em></a>
+      <a href="#" data-soon="自选" data-nav="watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 4l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.6-4.8 2.6.9-5.4L4.2 9.7l5.4-.8z"/></svg>自选<em>Watch</em></a>
+      <a href="#" data-soon="数据与说明" data-nav="data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg>数据与说明<em>Data</em></a>
     </nav>
     <div class="rail-foot">
-      <div class="rail-status"><span class="dot ok"></span>v4 前端地基 · Step 2A/B<br><b>零依赖 SVG</b> · 不加载旧 CSS</div>
+      <div class="rail-status"><span class="dot ok"></span><span id="railStatus">v4 正式前端 · Step 2C</span><br><b>零依赖 SVG</b> · 不加载旧 CSS</div>
       <div class="rail-actions">
         <button class="btn icon" id="themeBtn" type="button" aria-label="切换明暗主题" aria-pressed="false">☾ 夜</button>
         <a class="btn ghost" href="{{ url('/kit') }}">组件</a>
+        <a class="btn ghost" href="{{ url('/lab') }}">数据</a>
       </div>
     </div>
   </aside>
@@ -38,19 +39,20 @@
         <div class="crumb">{{ crumb|default('前端地基') }} <i>/</i> <b>{{ page_name|default('组件体系') }}</b></div>
         <div class="top-actions">
           <label class="searchbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5 20 20"/></svg><input type="search" placeholder="搜索股票 / 指数" aria-label="搜索"><kbd>/</kbd></label>
-          <span class="datechip"><span class="dot ok"></span><span id="asofChip">v4 · Step 2</span></span>
+          <span class="datechip"><span class="dot ok"></span><span id="asofChip">v4 · Step 2C</span></span>
         </div>
       </div>
       {% block content %}{% endblock %}
       <footer class="page-foot" style="margin:44px 0 26px;padding-top:14px;border-top:1px solid var(--line);font-size:11.5px;color:var(--ink-4);display:flex;gap:14px;flex-wrap:wrap">
-        <span>A股图鉴 · v4 前端地基</span><span>设计系统 atlas.css / 组件 atlas-charts.js / shell layout.html</span>
-        <span>Step 2A · 2B 验收页；市场首页重建属 Step 2C，尚未开始</span>
+        <span>A股图鉴 · v4 正式前端</span><span>设计系统 atlas.css / 组件 atlas-charts.js / shell layout.html</span>
+        <span>不做预测 · 不补零 · 不造口径不明的指数</span>
       </footer>
     </div>
   </main>
 </div>
 
 <div class="tabbar" aria-label="移动端导航">
+  <a href="{{ url('/') }}" data-nav="market">市场</a>
   <a href="{{ url('/kit') }}">组件</a><a href="{{ url('/lab') }}">数据</a>
   <button type="button" id="themeBtnMobile" class="btn icon">☾ 夜</button>
 </div>
