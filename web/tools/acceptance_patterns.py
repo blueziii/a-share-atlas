@@ -302,12 +302,16 @@ def test_interactions(browser):
     pg.locator(f"{BAND} svg").scroll_into_view_if_needed()
     pg.wait_for_timeout(250)
     bb = pg.query_selector(f"{BAND} svg").bounding_box()
-    pg.mouse.move(bb["x"] + bb["width"] * .5, bb["y"] + bb["height"] * .5)
+    pg.mouse.move(bb["x"] + bb["width"] * .88, bb["y"] + bb["height"] * .5)   # 落在未来区
     pg.wait_for_timeout(220)
     tip = js(pg, "(function(){var e=document.querySelector('#atlas-tip');return {on:e.classList.contains('on'),text:e.textContent};})()")
-    check(G, "悬停：区间 tooltip 给上界/下界/medoid",
+    check(G, "悬停：未来区 tooltip 给上界/下界/medoid",
           tip["on"] and "区间上界" in tip["text"] and "区间下界" in tip["text"] and "medoid" in tip["text"],
           tip["text"][:100])
+    pg.mouse.move(bb["x"] + bb["width"] * .2, bb["y"] + bb["height"] * .5)   # 落在历史区
+    pg.wait_for_timeout(220)
+    tip2 = js(pg, "(function(){var e=document.querySelector('#atlas-tip');return {on:e.classList.contains('on'),text:e.textContent};})()")
+    check(G, "悬停：历史区 tooltip 给已发生收盘", tip2["on"] and "已发生" in tip2["text"], tip2["text"][:80])
     wb2 = pg.query_selector(f"{BAND} .chart-canvas-wrap").bounding_box()
     y2 = wb2["y"] + wb2["height"] * .5
     pg.mouse.move(wb2["x"] + wb2["width"] * .25, y2)
@@ -320,19 +324,35 @@ def test_interactions(browser):
     pg.wait_for_timeout(250)
     check(G, "缩放：复位还原", attr("zoom", BAND) == "none")
     n_before = js(pg, f"document.querySelectorAll('{BAND} svg path').length")
+    vs_before = int(attr("visibleSeries", BAND))
     pg.click(f'{BAND} [data-legend^="medoid"]')
     pg.wait_for_timeout(300)
-    check(G, "图例：关 medoid 后可见系列减少且少画线",
-          int(attr("visibleSeries", BAND)) < 4 and
+    check(G, "图例：关 medoid 后可见系列减 1 且少画线",
+          int(attr("visibleSeries", BAND)) == vs_before - 1 and
           js(pg, f"document.querySelectorAll('{BAND} svg path').length") < n_before,
-          f"visibleSeries={attr('visibleSeries', BAND)}")
+          f"visibleSeries {vs_before} -> {attr('visibleSeries', BAND)}")
     pg.click(f'{BAND} [data-legend^="medoid"]')
     pg.wait_for_timeout(220)
 
-    # ⑧ 缺失一致性：数据完整 → missing=0 且图脚不伪造缺失
-    check(G, "缺失一致性：区间带完整数据 missing=0", attr("missing", BAND) == "0",
+    # ⑧ 合并图 = 历史 + 未来同一时间轴；拼接断段用 missingNote 解释，不误报数据缺失
+    L = int(js(pg, "document.body.dataset.patL")); H = int(js(pg, "document.body.dataset.patH"))
+    check(G, "合并图：历史+未来同一时间轴（点数 = L+H）",
+          attr("points", BAND) == str(L + H), f"points={attr('points', BAND)} L+H={L + H}")
+    check(G, "合并图：含已发生收盘与未来区间阴影",
+          "选窗收盘" in pg.inner_text(f"{BAND} .chart-legend") and
+          js(pg, f"document.querySelectorAll('{BAND} svg path[fill]:not([fill=\"none\"])').length") >= 1)
+    check(G, "合并图：断段说明为视图拼接而非数据缺失",
+          "视图拼接分段" in pg.inner_text(f"{BAND} .chart-foot"),
+          pg.inner_text(f"{BAND} .chart-foot")[-90:])
+    pg.click('#pBandView button[data-v="rel"]')
+    pg.wait_for_timeout(400)
+    check(G, "仅未来视图：完整数据 missing=0", attr("missing", BAND) == "0",
           f"missing={attr('missing', BAND)}")
-    check(G, "缺失一致性：图脚不伪造「缺失」", "缺失" not in pg.inner_text(f"{BAND} .chart-foot"))
+    check(G, "仅未来视图：图脚不伪造「缺失」", "缺失" not in pg.inner_text(f"{BAND} .chart-foot"))
+    pg.click('#pBandView button[data-v="merge"]')
+    pg.wait_for_timeout(400)
+    check(G, "视图切换：回到合并图且 setData 不重建实例",
+          js(pg, "document.body.dataset.patBandView") == "merge")
 
     # ⑨ 搜索选股
     pg.fill("#pQ", "600519")

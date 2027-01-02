@@ -37,7 +37,7 @@
 | [`p5-08-Step3资金页验收报告.md`](p5-08-Step3资金页验收报告.md) | P5 Step 3 | 资金研究五节（日/周/月份额、估算净申购、连续天数、分组、观察池）；86 条浏览器断言 + 205/205 回归 + 截图证据 |
 | [`../web/tools/acceptance_flow.py`](../../web/tools/acceptance_flow.py) | P5 Step 3 | 资金页验收脚本（可复现） |
 | [`../web/templates/flow.html`](../../web/templates/flow.html) + [`page-flow.js`](../../web/assets/page-flow.js) | P5 Step 3 | 正式资金页（01~05 五节），5 个实例全走 `AtlasChart.mount(spec)`，估算口径严格隔离 |
-| [`p5-09-Step3形态页验收报告.md`](p5-09-Step3形态页验收报告.md) | P5 Step 3 | 形态核心研究台（选窗/六维/扫描/80%区间带/风险/多周期/行业）+ 组件 bands 能力；75 条浏览器断言 + 212/212 回归；回放/档案/更新仍在旧版 |
+| [`p5-09-Step3形态页验收报告.md`](p5-09-Step3形态页验收报告.md) | P5 Step 3 | 形态核心研究台（选窗/六维/扫描/**合并走势图=历史+未来可能路径+80%区间**/风险/多周期/行业）+ 组件 bands/missingNote 能力；80 条浏览器断言 + 212/212 回归；回放/档案/更新仍在旧版 |
 | [`../web/tools/acceptance_patterns.py`](../../web/tools/acceptance_patterns.py) | P5 Step 3 | 形态页验收脚本（可复现） |
 | [`../web/templates/patterns.html`](../../web/templates/patterns.html) + [`page-patterns.js`](../../web/assets/page-patterns.js) | P5 Step 3 | 正式形态页（01~05 五节），13 实例覆盖 kline/spark/bars/line；旧 `/compare/` 保留全能力不 301 |
 

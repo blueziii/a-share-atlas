@@ -963,7 +963,7 @@
     if (spec.asof) foot.push('数据日期 ' + esc(spec.asof));
     if (spec.scope) foot.push('口径 ' + esc(spec.scope));
     if (spec.unit) foot.push('单位 ' + esc(spec.unit));
-    if (missing.miss) foot.push('缺失 ' + missing.miss + ' 点（未补零 / 未连线）');
+    if (missing.miss) foot.push(spec.missingNote || ('缺失 ' + missing.miss + ' 点（未补零 / 未连线）'));
     var insuff = Array.prototype.filter.call(inst.rangeBox.children, function (b) { return b.dataset.reason === 'insufficient_history'; });
     if (insuff.length) foot.push('历史不足：' + insuff.length + ' 档窗口超出可用 ' + dataLen(spec) + ' 点');
     inst.foot.innerHTML = foot.join(' · ');

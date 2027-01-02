@@ -34,8 +34,11 @@
     var state = {
       period: (Q.period === 'd' || Q.period === 'm') ? Q.period : 'w',
       code: Q.code || 'sh600519', name: '', H: 0, L: 0,
-      sel: { i0: 0, i1: 0 }, T: 0, panel: null, stocks: [], charts: {}
+      sel: { i0: 0, i1: 0 }, T: 0, panel: null, stocks: [], charts: {},
+      bandView: 'merge', trend: null
     };
+    UI.seg('#pBandView', [{ key: 'merge', label: '合并走势 + 区间' }, { key: 'rel', label: '仅未来相对%' }],
+      function (k) { state.bandView = k; drawBand(); }, 'merge');
 
     /* ---------- 工具条 ---------- */
     UI.seg('#pPeriod', PERIODS, function (k) { state.period = k; loadOverview(); }, state.period);
@@ -218,41 +221,100 @@
       document.body.dataset.patReady = '1';
     }
 
-    /* ---------- 03 区间带 ---------- */
+    /* ---------- 03 区间带：合并图（历史+未来）/ 仅未来相对% ---------- */
     function renderBand(T) {
+      state.trend = T;
+      drawBand();
+    }
+    function drawBand() {
+      var T = state.trend;
       if (!T || T.error || !T.band || !(T.band.points || []).length) { fail('#p-band', (T && T.error) || '区间暂不可用'); return; }
       var B = T.band, P = T.path || {}, base = B.price;
       var steps = B.points.map(function (p) { return p.step; });
       function rel(v) { return finite(v) && base ? +((v / base - 1) * 100).toFixed(2) : null; }
-      var hi = B.points.map(function (p) { return rel(p.hi); });
-      var lo = B.points.map(function (p) { return rel(p.lo); });
-      var med = (P.main || []).map(function (p) { return rel(p.price); });
+      var hiAbs = B.points.map(function (p) { return p.hi; });
+      var loAbs = B.points.map(function (p) { return p.lo; });
+      var medAbs = (P.main || []).map(function (p) { return p.price; });
       var alts = (P.alts || []).slice(0, 3);
-      var ss = [{ name: 'medoid（最典型·紫）', color: 'var(--violet)', width: 2.2, values: med }];
-      alts.forEach(function (a, k) {
-        ss.push({ name: '备选 ' + (k + 1), color: mk(k + 4), width: 1, opacity: .55, dash: '4 3',
-                  values: a.map(function (p) { return rel(p.price); }) });
-      });
-      if (state.charts.band) state.charts.band.destroy();
-      state.charts.band = CH.mount('#p-band', {
-        type: 'line', title: '未来 ' + B.horizon + ' ' + UNIT[state.period] + ' · 80% 参考区间（相对选窗终点 %）',
-        subtitle: '阴影 = 相似片段后续路径分位带 · 紫线 = medoid · 灰虚线 = 备选路径',
-        height: 320, x: steps, xLabels: steps.map(function (s) { return '+' + s; }), xTicks: 8,
-        series: ss, bands: [{ hi: hi, lo: lo, color: 'var(--violet)', opacity: .12 }],
-        hlines: [{ value: 0, label: '选窗终点 0%' }],
-        yLeft: { fmt: function (v) { return num(v, 0) + '%'; }, ticks: 5 },
-        legend: true, zoom: true, endLabels: true,
-        tip: function (j, vx, a) {
-          var k = a + j, p = B.points[k] || {};
-          return '<div class="th">+' + steps[k] + ' ' + UNIT[state.period] + '</div>' +
-            '<div class="tr"><span class="lbl">区间上界</span><b>' + pct(hi[k]) + '</b></div>' +
-            '<div class="tr"><span class="lbl">区间下界</span><b>' + pct(lo[k]) + '</b></div>' +
-            '<div class="tr"><span class="lbl"><span class="sw" style="background:var(--violet)"></span>medoid</span><b>' + pct(med[k]) + '</b></div>';
-        },
-        source: '相似片段后续路径统计', asof: B.as_of,
-        scope: '名义 ' + num(B.nominal_cov, 0) + '% · 实测覆盖 ' + num(B.measured_cov_pct, 1) + '% · ' + (P.n_scen || 0) + ' 条路径',
-        note: '区间是「已经发生」的相似后续路径的分位带，不是预测；实测覆盖率与名义 80% 可能不同。'
-      });
+      var hi = hiAbs.map(rel), lo = loAbs.map(rel), med = medAbs.map(rel);
+      var merge = state.bandView === 'merge' && state.panel;
+      var spec;
+      if (merge) {
+        /* 合并图：左 = 选窗已发生收盘，右 = 未来可能路径 + 80% 区间（同一时间轴、绝对价格） */
+        var O = state.panel, s = state.sel;
+        var histC = (O.c || []).slice(s.i0, s.i1 + 1), histD = (O.dates || []).slice(s.i0, s.i1 + 1);
+        var L = histC.length, Hn = B.horizon, N = L + Hn;
+        var xs = [], xl = [];
+        for (var i = 0; i < L; i++) { xs.push(i); xl.push(String(histD[i] || '').slice(5)); }
+        for (var k = 1; k <= Hn; k++) { xs.push(L - 1 + k); xl.push('+' + k); }
+        function fut(arr) {
+          var out = new Array(N).fill(null);
+          out[L - 1] = base;
+          (arr || []).forEach(function (v, q) { if (q < Hn) out[L + q] = v; });
+          return out;
+        }
+        var ss = [{ name: '选窗收盘（已发生）', color: mk(0), width: 1.8, area: true, areaOpacity: .08,
+                    values: histC.concat(new Array(Hn).fill(null)) },
+                  { name: 'medoid（最典型·紫）', color: 'var(--violet)', width: 2.2, values: fut(medAbs) }];
+        alts.forEach(function (a, q) {
+          ss.push({ name: '备选 ' + (q + 1), color: mk(q + 4), width: 1, opacity: .55, dash: '4 3',
+                    values: fut((a || []).map(function (p) { return p.price; })) });
+        });
+        spec = {
+          type: 'line', title: state.name + ' · 选窗走势 + 未来 ' + Hn + ' ' + UNIT[state.period] + ' 可能路径与 80% 区间',
+          subtitle: '左半 = 已发生收盘 · 右半阴影 = 80% 参考区间 · 紫线 = medoid · 灰虚线 = 备选 · 不是预测',
+          height: 360, x: xs, xLabels: xl, xTicks: 9,
+          series: ss, bands: [{ hi: fut(hiAbs), lo: fut(loAbs), color: 'var(--violet)', opacity: .12 }],
+          hlines: [{ value: base, label: '现价 ' + num(base, 2) + ' · 区间轴' }],
+          vbands: [{ from: L - 1, to: N - 1, color: 'var(--ink-4)', opacity: .05 }],
+          yLeft: { fmt: function (v) { return num(v, 0); }, ticks: 5 },
+          legend: true, zoom: true, endLabels: true,
+          tip: function (j, vx, a) {
+            var k = a + j;
+            if (k < L) {
+              return '<div class="th">' + esc(histD[k] || '') + '（已发生）</div>' +
+                '<div class="tr"><span class="lbl">收盘</span><b>' + num(histC[k], 2) + '</b></div>';
+            }
+            var q = k - L, st = steps[q];
+            return '<div class="th">+' + st + ' ' + UNIT[state.period] + '（参考）</div>' +
+              '<div class="tr"><span class="lbl">区间上界</span><b>' + num(hiAbs[q], 2) + ' / ' + pct(hi[q]) + '</b></div>' +
+              '<div class="tr"><span class="lbl">区间下界</span><b>' + num(loAbs[q], 2) + ' / ' + pct(lo[q]) + '</b></div>' +
+              '<div class="tr"><span class="lbl"><span class="sw" style="background:var(--violet)"></span>medoid</span><b>' + num(medAbs[q], 2) + ' / ' + pct(med[q]) + '</b></div>';
+          },
+          source: '历史面板 + 相似片段后续路径统计', asof: B.as_of,
+          scope: '名义 ' + num(B.nominal_cov, 0) + '% · 实测覆盖 ' + num(B.measured_cov_pct, 1) + '% · ' + (P.n_scen || 0) + ' 条路径',
+          missingNote: '历史 / 未来为视图拼接分段（非数据缺口）；真实缺口不补零、不连线',
+          note: '右半是「已经发生」的相似后续路径的分位带与典型路径，不是预测；实测覆盖率与名义 80% 可能不同，区间外仍可能发生。'
+        };
+      } else {
+        var ss2 = [{ name: 'medoid（最典型·紫）', color: 'var(--violet)', width: 2.2, values: med }];
+        alts.forEach(function (a, q) {
+          ss2.push({ name: '备选 ' + (q + 1), color: mk(q + 4), width: 1, opacity: .55, dash: '4 3',
+                     values: (a || []).map(function (p) { return rel(p.price); }) });
+        });
+        spec = {
+          type: 'line', title: '未来 ' + B.horizon + ' ' + UNIT[state.period] + ' · 80% 参考区间（相对选窗终点 %）',
+          subtitle: '阴影 = 相似片段后续路径分位带 · 紫线 = medoid · 灰虚线 = 备选路径',
+          height: 320, x: steps, xLabels: steps.map(function (s) { return '+' + s; }), xTicks: 8,
+          series: ss2, bands: [{ hi: hi, lo: lo, color: 'var(--violet)', opacity: .12 }],
+          hlines: [{ value: 0, label: '选窗终点 0%' }],
+          yLeft: { fmt: function (v) { return num(v, 0) + '%'; }, ticks: 5 },
+          legend: true, zoom: true, endLabels: true,
+          tip: function (j, vx, a) {
+            var k = a + j;
+            return '<div class="th">+' + steps[k] + ' ' + UNIT[state.period] + '</div>' +
+              '<div class="tr"><span class="lbl">区间上界</span><b>' + pct(hi[k]) + '</b></div>' +
+              '<div class="tr"><span class="lbl">区间下界</span><b>' + pct(lo[k]) + '</b></div>' +
+              '<div class="tr"><span class="lbl"><span class="sw" style="background:var(--violet)"></span>medoid</span><b>' + pct(med[k]) + '</b></div>';
+          },
+          source: '相似片段后续路径统计', asof: B.as_of,
+          scope: '名义 ' + num(B.nominal_cov, 0) + '% · 实测覆盖 ' + num(B.measured_cov_pct, 1) + '% · ' + (P.n_scen || 0) + ' 条路径',
+          note: '区间是「已经发生」的相似后续路径的分位带，不是预测；实测覆盖率与名义 80% 可能不同。'
+        };
+      }
+      if (state.charts.band) state.charts.band.setData(spec);
+      else state.charts.band = CH.mount('#p-band', spec);
+      document.body.dataset.patBandView = state.bandView;
       $('#pBandBadge').textContent = '名义 ' + num(B.nominal_cov, 0) + '% · 实测 ' + num(B.measured_cov_pct, 1) + '%';
       $('#pBandStats').innerHTML =
         '<div><span>名义覆盖率</span><b>' + num(B.nominal_cov, 0) + '%</b></div>' +

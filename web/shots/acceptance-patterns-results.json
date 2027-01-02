@@ -1,10 +1,10 @@
 {
   "base": "http://127.0.0.1:8600",
   "stage": "step3-patterns",
-  "checks": 75,
-  "passed": 75,
+  "checks": 80,
+  "passed": 80,
   "failed": 0,
-  "seconds": 62.7,
+  "seconds": 65.2,
   "results": [
     {
       "group": "A 路由架构",
@@ -112,7 +112,7 @@
       "group": "A 路由架构",
       "name": "只加载 /a/* 新资源，无 /static/ 与旧 compare 静态",
       "status": "PASS",
-      "detail": "['/a/atlas.css', '/a/atlas-charts.js', '/a/app.js', '/a/ui.js', '/a/page-patterns.js', '/compare/api/stocks', '/compare/api/overview', '/compare/api/trend', '/compare/api/analog']"
+      "detail": "['/a/atlas.css', '/a/atlas-charts.js', '/a/app.js', '/a/ui.js', '/a/page-patterns.js', '/compare/api/stocks', '/compare/api/overview', '/compare/api/analog', '/compare/api/trend']"
     },
     {
       "group": "A 路由架构",
@@ -250,7 +250,7 @@
       "group": "B 首屏数据",
       "name": "主图图脚写来源 / 数据日期 / 口径",
       "status": "PASS",
-      "detail": "['◈ 来源 A 股 + 美股历史面板 · 数据日期 2026-12-30 · 口径 周线 · ', '◈ 来源 相似片段后续路径统计 · 数据日期 2026-12-30 · 口径 名义 80% ', '◈ 来源 相似片段后续路径统计 · 数据日期 2026-12-30 · 口径 样本 384 ']"
+      "detail": "['◈ 来源 A 股 + 美股历史面板 · 数据日期 2026-12-30 · 口径 周线 · ', '◈ 来源 历史面板 + 相似片段后续路径统计 · 数据日期 2026-12-30 · 口径 ', '◈ 来源 相似片段后续路径统计 · 数据日期 2026-12-30 · 口径 样本 384 ']"
     },
     {
       "group": "B 首屏数据",
@@ -344,15 +344,21 @@
     },
     {
       "group": "C 图表可用",
-      "name": "悬停：区间 tooltip 给上界/下界/medoid",
+      "name": "悬停：未来区 tooltip 给上界/下界/medoid",
       "status": "PASS",
-      "detail": "+13 周区间上界+14.63%区间下界-10.79%medoid-9.35%"
+      "detail": "+18 周（参考）区间上界1833.21 / +16.91%区间下界1373.23 / -12.42%medoid1486.34 / -5.21%"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "悬停：历史区 tooltip 给已发生收盘",
+      "status": "PASS",
+      "detail": "2026-04-10（已发生）收盘1396.30"
     },
     {
       "group": "C 图表可用",
       "name": "缩放：区间带拖拽框选生效",
       "status": "PASS",
-      "detail": "zoom=5-18"
+      "detail": "zoom=17-56"
     },
     {
       "group": "C 图表可用",
@@ -362,19 +368,43 @@
     },
     {
       "group": "C 图表可用",
-      "name": "图例：关 medoid 后可见系列减少且少画线",
+      "name": "图例：关 medoid 后可见系列减 1 且少画线",
       "status": "PASS",
-      "detail": "visibleSeries=3"
+      "detail": "visibleSeries 5 -> 4"
     },
     {
       "group": "C 图表可用",
-      "name": "缺失一致性：区间带完整数据 missing=0",
+      "name": "合并图：历史+未来同一时间轴（点数 = L+H）",
+      "status": "PASS",
+      "detail": "points=78 L+H=78"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "合并图：含已发生收盘与未来区间阴影",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "合并图：断段说明为视图拼接而非数据缺失",
+      "status": "PASS",
+      "detail": "统计 · 数据日期 2026-12-30 · 口径 名义 80% · 实测覆盖 82.4% · 30 条路径 · 历史 / 未来为视图拼接分段（非数据缺口）；真实缺口不补零、不连线"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "仅未来视图：完整数据 missing=0",
       "status": "PASS",
       "detail": "missing=0"
     },
     {
       "group": "C 图表可用",
-      "name": "缺失一致性：图脚不伪造「缺失」",
+      "name": "仅未来视图：图脚不伪造「缺失」",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "视图切换：回到合并图且 setData 不重建实例",
       "status": "PASS",
       "detail": ""
     },
@@ -418,7 +448,7 @@
       "group": "C 图表可用",
       "name": "refreshAll 重绘 < 100ms",
       "status": "PASS",
-      "detail": "5.9ms"
+      "detail": "8.0ms"
     },
     {
       "group": "C 图表可用",

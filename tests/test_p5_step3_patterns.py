@@ -34,6 +34,11 @@ def test_line_renderer_bands_capability():
     assert "flush()" in seg and "seg.length >= 2" in seg, "bands 未按缺失断段"
     assert "clean(bd.hi || [])" in s and "clean(bd.lo || [])" in s, "bands 未参与左轴范围"
     assert "if (spec.bands) cfg.bands = spec.bands.map" in s, "sliceCfg 未对 bands 切片"
+    # 合并图的历史/未来拼接断段不是数据缺失，页面可用 missingNote 解释
+    assert "spec.missingNote ||" in s, "syncUI 缺 missingNote 自定义断段说明"
+    p = _text(WEB / "assets" / "page-patterns.js")
+    assert "missingNote:" in p and "视图拼接分段" in p, "合并图未解释拼接断段"
+    assert "bandView" in p and "merge" in p, "缺合并/仅未来视图切换"
 
 
 def test_patterns_route_and_legacy_preserved():
