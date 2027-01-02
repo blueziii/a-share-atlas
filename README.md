@@ -1,6 +1,6 @@
 # A股图鉴 · A-SHARE ATLAS
 
-> **v4 重建进行中（P5 Step 3 个股页，2027-01-02）**：`python app.py` 后 **`http://127.0.0.1:8600/` 已是新版市场首页**、**`/stock/` 已是新版个股交易台**（`web/`，独立设计系统 + 图表组件），旧 `/home` 301 到 `/`；旧数据层仍在 `/api/*` 与 `/stock/api/*`，`/compare/` 仍是旧版页面，`/v4/kit`、`/v4/lab` 是组件验收台。下文与 `docs/` 中关于「纸本晨报」五入口的描述是 **v3 旧版档案**，完整 README 更新在 P5 收尾时进行；重建进度与验收证据见 [`docs/rebuild/README.md`](docs/rebuild/README.md) 和 [`p5-05-Step3个股页验收报告.md`](docs/rebuild/p5-05-Step3个股页验收报告.md)。
+> **v4 重建进行中（P5 Step 3 估值页，2027-01-02）**：`python app.py` 后 **`http://127.0.0.1:8600/` 已是新版市场首页**、**`/stock/` 已是新版个股交易台**、**`/research/valuation` 已是新版指数估值研究**（`web/`，独立设计系统 + 图表组件），旧 `/home` 301 到 `/`、`/research` 301 到估值页；旧数据层仍在 `/api/*` 与 `/stock/api/*`，`/compare/` 仍是旧版页面，`/v4/kit`、`/v4/lab` 是组件验收台。下文与 `docs/` 中关于「纸本晨报」五入口的描述是 **v3 旧版档案**，完整 README 更新在 P5 收尾时进行；重建进度与验收证据见 [`docs/rebuild/README.md`](docs/rebuild/README.md) 和 [`p5-06-Step3估值页验收报告.md`](docs/rebuild/p5-06-Step3估值页验收报告.md)。
 
 一个本地 **A 股 + 美股** 研究项目：**一个 Flask 进程、五个入口（今日 / 看股 / 形态对比 / 我的关注 / 我的研究）、一套视觉**。
 

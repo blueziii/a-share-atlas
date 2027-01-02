@@ -1,0 +1,127 @@
+{% extends "layout.html" %}
+{% block title %}指数估值研究 · 研究 · A股图鉴 Atlas{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="eyebrow">Research · Index Valuation</div>
+  <h1>指数估值，<em>在历史里找位置</em></h1>
+  <p class="lede">7 个主要指数的 <b>PE / PB 历史</b>（月度 · 月末）。当前贵不贵，不看绝对值，看它在<b>自己过去 5 年 / 10 年</b>里排第几。<span class="muted">估值低不等于会涨 — 这是位置描述，不是买卖信号。</span></p>
+  <div class="head-meta">
+    <span>数据源 <b id="vSource">—</b></span>
+    <span>样本 <b id="vFreq">—</b></span>
+    <span>历史 <b id="vHist">—</b></span>
+    <span>主口径 <b>PE(TTM) · 整体法</b></span>
+    <span>数据截至 <b id="vAsOf">—</b></span>
+  </div>
+  <div class="head-pills" id="vHeadPills"></div>
+</header>
+
+<!-- 01 估值主面板 -->
+<section class="sec" id="sec-val">
+  <div class="sec-head">
+    <span class="sec-no">01</span>
+    <div class="sec-title"><h2>一个指数，一段自己的历史</h2><p>左侧换指数、右上换指标与分位窗口；大数、分位尺、5 年 / 10 年两箱、分位阴影带与曲线同步重算</p></div>
+    <div class="sec-actions"><span class="ui-badge" id="vBadge">月度 · 月末</span></div>
+  </div>
+
+  <div class="val-layout">
+    <aside class="val-list" id="vList" aria-label="指数列表"></aside>
+
+    <div class="val-main">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><h3 id="vTitle">—</h3><p id="vSub">—</p></div>
+          <div class="sec-actions">
+            <div class="seg" id="vMetric" role="group" aria-label="估值指标"></div>
+            <div class="seg" id="vWin" role="group" aria-label="分位窗口"></div>
+          </div>
+        </div>
+
+        <div class="val-hero">
+          <div class="val-big">
+            <div class="lab"><span id="vLab">—</span><span class="chip" id="vChip" data-gloss="历史分位">—</span></div>
+            <div class="val"><b id="vBig">—</b><span>倍</span></div>
+            <div class="say" id="vSay">—</div>
+            <div class="ruler" id="ruler">
+              <div class="track" id="rulerTrack"><i id="rulerMark" style="left:50%"></i></div>
+              <div class="ticks"><span>0%</span><span>20%</span><span>40%</span><span>60%</span><span>80%</span><span>100%</span></div>
+              <div class="tl"><span>← 历史便宜</span><span>当前所处历史分位</span><span>历史贵 →</span></div>
+            </div>
+          </div>
+          <div class="win-compare" id="vCompare"></div>
+        </div>
+
+        <div class="panel-body">
+          <div id="c-val"></div>
+          <div id="c-price"></div>
+          <div id="c-pctl"></div>
+        </div>
+        <div class="panel-foot">
+          <span class="src" id="vFoot">乐咕乐股 · 月度（月末）· 非官方口径，见下方「口径」</span>
+          <span>阴影 = 所评分位窗口的 20%–80% 分位区间；缺口不补零、不连线</span>
+        </div>
+      </div>
+
+      <!-- 横向比较 -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><h3>横向比较 · 7 个指数各自的历史位置</h3><p>同一个指标下，各指数当前估值在自身历史中的分位 — 点行切换上方主图</p></div>
+          <div class="legend" id="vCrossLegend">
+            <span class="lg"><i class="pill" style="background:var(--accent)"></i>5 年分位</span>
+            <span class="lg"><i class="pill" style="background:var(--amber)"></i>10 年分位</span>
+          </div>
+        </div>
+        <div class="panel-body" style="padding-bottom:14px"><div class="cross-rows" id="vCross"></div></div>
+        <div class="panel-foot"><span class="src">分位 = 窗口内「严格低于当前值」的月份占比；样本不足 12 个月不给分位</span><span>点击某一行切换上方主图</span></div>
+      </div>
+
+      <!-- 数据覆盖与口径 -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><h3>数据覆盖与口径</h3><p>每个指数从哪一年开始有数据、能不能算 5 年 / 10 年分位 — 缺就写缺</p></div>
+        </div>
+        <div class="panel-body" style="padding:0 18px 6px"><div id="vCov"></div></div>
+        <dl class="def-list" id="vDefs">
+          <dt>PE(TTM)</dt><dd>滚动市盈率，取接口字段 <b>addTtmPe</b>（整体法：总市值 ÷ 近 12 个月净利润）。</dd>
+          <dt>PE(静态)</dt><dd>静态市盈率，字段 <b>addLyrPe</b>（上一完整年度净利润）。</dd>
+          <dt>等权 PE</dt><dd>字段 <b>ttmPe</b>（等权滚动市盈率），与整体法不同：小市值股票权重更高。</dd>
+          <dt>PB</dt><dd>市净率，字段 <b>addPb</b>（整体法：总市值 ÷ 净资产）。</dd>
+          <dt>分位</dt><dd>窗口内「严格低于当前值」的月份占比；样本 &lt; 12 个月不给分位，不硬编。</dd>
+          <dt>采样</dt><dd><b>月度（月末）</b>，不是日频。不能用来判断某一天的高估低估值，只适合看长期区间。</dd>
+          <dt>待核实</dt><dd>指数成分股口径（是否用当期成分回溯）、亏损公司处理方式未随接口披露 → 上线前需向数据源核实；本页不把它们写成已核实。</dd>
+        </dl>
+        <p class="note warn" id="vWarn">覆盖限制读取中…</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 02 风格 PE 对照（不同来源 / 不同频率，明确不混算） -->
+<section class="sec" id="sec-style">
+  <div class="sec-head">
+    <span class="sec-no">02</span>
+    <div class="sec-title"><h2>另一套口径：申万风格 PE</h2><p>日频 · 申万指数分析日报口径，与上方乐咕月度口径<b>来源不同、频率不同、不与上方分位混算</b></p></div>
+    <div class="sec-actions"><span class="ui-badge" id="vStyleBadge">日频 · 4 条风格线</span></div>
+  </div>
+  <div class="ui-grid">
+    <div class="panel"><div class="panel-body"><div id="v-style"></div></div></div>
+    <div class="panel"><div class="panel-body"><div id="v-style-pctl"></div></div></div>
+  </div>
+  <p class="note">口径隔离：本节的 PE 来自申万指数分析日报（日频、整体法滚动），上方 01 节来自乐咕乐股（月度月末）；两者的分位各自在自己的样本内计算，<b>不并线、不互相补全、不合成同一个分位</b>。新股指数 PE 可以到几百倍，主图用对数纵轴避免压平另外三条线。</p>
+</section>
+
+<footer class="method">
+  <div>
+    <h4>数据来源</h4>
+    <p>乐咕乐股（legulegu.com）指数市盈率 / 市净率接口，经 akshare 的 <code>stock_index_pe_lg</code> / <code>stock_index_pb_lg</code> 同源调用；申万风格 PE 取自申万指数分析日报。均为新数据层 <code>/api/index_valuation</code> 与 <code>/api/style_pe</code>。</p>
+  </div>
+  <div>
+    <h4>口径提醒</h4>
+    <p>PE / PB 均为<b>整体法（加权）</b>口径（addTtmPe / addPb）；「等权」是另一条线。分位按所评选窗口重算，窗口外不借用数据。<b>月度样本</b>；不足 10 年就写「历史不足」。</p>
+  </div>
+  <div>
+    <h4>不做什么</h4>
+    <p>不做预测、不给目标点位、不说「低估就该买」。历史上估值可以长期停留在低位或高位；估值分位只回答「现在在历史里的相对位置」。</p>
+  </div>
+</footer>
+{% endblock %}
+{% block scripts %}<script src="{{ asset('page-valuation.js') }}"></script>{% endblock %}

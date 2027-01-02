@@ -210,7 +210,7 @@ main { min-width: 0; padding: 0 clamp(18px, 3.2vw, 40px) 88px; }
 .page-head { padding: 30px 0 8px; position: relative; }
 .eyebrow { display: inline-flex; align-items: center; gap: 9px; font-family: var(--mono); font-size: 10.5px; letter-spacing: .26em; text-transform: uppercase; color: var(--accent); }
 .eyebrow::before { content: ""; width: 22px; height: 2px; background: var(--accent); }
-.page-head h1 { margin-top: 14px; font-size: clamp(32px, 4.4vw, 54px); line-height: 1.06; font-weight: 800; letter-spacing: -.015em; }
+.page-head h1 { margin-top: 14px; font-size: clamp(32px, 4.4vw, 54px); line-height: 1.06; font-weight: 800; letter-spacing: -.015em; text-wrap: balance; }
 .page-head h1 em { font-style: normal; color: var(--accent); }
 .page-head .lede { margin-top: 14px; max-width: 860px; font-size: clamp(15px, 1.25vw, 17px); line-height: 1.65; color: var(--ink-2); }
 .page-head .lede b { color: var(--ink); font-weight: 600; }

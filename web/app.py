@@ -58,6 +58,20 @@ def stock():
                            page_name="交易台", api_base="/stock/api")
 
 
+@app.get("/research/valuation")
+def valuation():
+    """Step 3 第 2 页：指数估值研究（真实数据来自新数据层 /api/index_valuation）。"""
+    return render_template("valuation.html", page="valuation", crumb="研究 / 指数估值",
+                           page_name="估值研究", api_base="")
+
+
+@app.get("/research/")
+@app.get("/research")
+def research_index():
+    """研究中心首页：当前已落地估值页，其余子页待 Step 3 后续逐页重建。"""
+    return redirect(url("/research/valuation"), code=301)
+
+
 @app.get("/kit")
 def kit():
     return render_template("kit.html", page="kit", crumb="前端地基",
@@ -72,9 +86,9 @@ def lab():
 
 @app.get("/health")
 def health():
-    return jsonify({"ok": True, "app": "atlas-v4-web", "stage": "step3-stock",
+    return jsonify({"ok": True, "app": "atlas-v4-web", "stage": "step3-valuation",
                     "prefix": request.script_root, "home": "/",
-                    "pages": ["market", "stock", "kit", "lab"],
+                    "pages": ["market", "stock", "valuation", "kit", "lab"],
                     "charts": ["line", "bars", "spark", "treemap", "bump", "kline"]})
 
 
@@ -83,7 +97,7 @@ _REDIRECTS = {
     "/home": "/",                 # 旧首页 → 新市场首页
     "/index.html": "/",
     "/market.html": "/",
-    "/research": "/",             # 旧「我的研究」→ 占位到新首页（/watch 属 Step 3）
+    "/research": "/research/valuation",  # 旧「我的研究」→ 研究中心估值页（静态路由优先）
     "/watch": "/",                # 旧「我的关注」→ 占位到新首页
     "/compare/about": "/",       # 旧形态对比说明 → 占位到新首页
     "/szzs": "/",                 # 旧形态对比短链

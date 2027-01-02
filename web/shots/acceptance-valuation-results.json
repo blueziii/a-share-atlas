@@ -1,0 +1,556 @@
+{
+  "base": "http://127.0.0.1:8600",
+  "stage": "step3-valuation",
+  "checks": 91,
+  "passed": 91,
+  "failed": 0,
+  "seconds": 19.5,
+  "results": [
+    {
+      "group": "A 路由架构",
+      "name": "/research/valuation 200 且是估值页（静态路由优先于 <path:rest> 兜底）",
+      "status": "PASS",
+      "detail": "status=200"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "/research 301 到研究中心估值页",
+      "status": "PASS",
+      "detail": "301 /research/valuation"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "/research/ 301 到研究中心估值页",
+      "status": "PASS",
+      "detail": "301 /research/valuation"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /api/index_valuation 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /api/style_pe 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /api/today 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /api/market_history 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /api/index_history 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /stock/api/stock?code=sh600519 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /v4/kit 旁路仍保留",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "市场首页 / 未被破坏",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /home 仍 301 到新市场首页",
+      "status": "PASS",
+      "detail": "301 /"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "health 标注 step3-valuation 且 pages 含 valuation",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "只加载 /a/* 新资源，无 /static/",
+      "status": "PASS",
+      "detail": "['/a/atlas.css', '/a/atlas-charts.js', '/a/ui.js', '/a/app.js', '/a/page-valuation.js']"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "页面脚本只有 v4 四件套 + page-valuation.js",
+      "status": "PASS",
+      "detail": "['/a/atlas.css', '/a/atlas-charts.js', '/a/ui.js', '/a/app.js', '/a/page-valuation.js']"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧生产页 DOM id 一个未出现",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "新前端壳与估值脚本就位",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "侧栏「研究」是真实链接而非占位",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "估值页 1440 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "估值页 1440 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "页头数据源 / 频率 / 历史 / 主口径 / 截至日",
+      "status": "PASS",
+      "detail": "数据源 / 乐咕乐股 legulegu.com / 样本 / 月度（月末） / 历史 / 2005-01 起（各指数起点不同） / 主口径 / PE(TTM) · 整体法 / 数据截至 / 2026-12-31"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "4 个页头状态 pill",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "左侧 7 个指数，每条有 PE 与 5 年分位",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "指标控件 4 档（PE/静态/等权/PB）",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "分位窗口控件 3 档（5y/10y/all）",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "大数 = 沪深300 当前 PE 12.93 倍",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "状态 chip = 偏高位",
+      "status": "PASS",
+      "detail": "偏高位"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "一句话写明 75.4% 分位与同期区间",
+      "status": "PASS",
+      "detail": "当前 PE(TTM) 12.93 倍，近 5 年分位 75.4% — 比该窗口内 75.4% 的月份贵、24.6% 的月份便宜。 同期区间 9.61 – 13.85（最低 2022-10-31 / 最高 2026-04-"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "分位尺标记落在 75.4%",
+      "status": "PASS",
+      "detail": "75.4%"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "5 年 / 10 年两箱各自给出分位与 20/50/80",
+      "status": "PASS",
+      "detail": "近 5 年 / PE(TTM) / 12.93 / 分位 75.4% / 20/50/80 分位 10.97 / 11.72 / 13.04 · 61 个月 / 近 10 年 / PE(TTM) / 12.93 / 分位 67.5% / 20/50/80 分位 11.25 / 12.26 / 1"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "横向比较 7 行哑铃，当前行高亮",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "覆盖表 7 行，且中证2000 / 科创50 的 10 年分位写「历史不足」",
+      "status": "PASS",
+      "detail": "['中证2000', '中证2000', '科创50']"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "覆盖警示点名中证2000 与 科创50",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "口径定义表 7 项",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "两节齐全（01 估值主面板 / 02 风格 PE 对照）",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "5 个组件实例（同一套 AtlasChart.mount）",
+      "status": "PASS",
+      "detail": "['line', 'line', 'line', 'line', 'bars']"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "覆盖 line / bars 两种图型",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "每图都有已绘制标记",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "图脚写来源 / 数据日期 / 口径",
+      "status": "PASS",
+      "detail": "['◈ 来源 乐咕乐股 legulegu.com · 数据日期 2026-12-31 · 口径 ', '◈ 来源 乐咕乐股 legulegu.com · 数据日期 2026-12-31 · 口径 ']"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "主图 4 条系列（指标 + p50/p80/p20）",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "主图有 20–80 分位阴影带",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "02 节 4 条风格线（对数纵轴）",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "02 节 4 根分位柱",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "口径隔离：明确不与上方月度分位混算",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "估值页 1440 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "估值页 1440 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "时间切换：主图 1y 档",
+      "status": "PASS",
+      "detail": "range=1y points=12"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "时间切换：可视窗口重算",
+      "status": "PASS",
+      "detail": "201-261 -> 249-261"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "时间切换：SVG 实际重绘",
+      "status": "PASS",
+      "detail": "svg 长度 3854 -> 15823"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "三张月度图时间范围联动",
+      "status": "PASS",
+      "detail": "price=all pctl=all"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "缺失：全部历史档写出窗口内缺失点数",
+      "status": "PASS",
+      "detail": "missing=23"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "缺失：图脚写「未补零 / 未连线」",
+      "status": "PASS",
+      "detail": "◈ 来源 乐咕乐股 legulegu.com · 数据日期 2026-12-31 · 口径 滚动 60 个月 · 严格低于当前值占比 · 单位 % · 缺失 23 点（未补零 / 未连线）"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "缺失：path 只画有效点（不补零、不连线）",
+      "status": "PASS",
+      "detail": "点数=261 缺失=23 命令=238"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "缺失：起点右移，最早 23 个月样本不足被跳过",
+      "status": "PASS",
+      "detail": "起点 x=111.8（绘图区左界 46）"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "悬停：tooltip 出现且给 PE / 滚动 5 年分位 / 月末收盘",
+      "status": "PASS",
+      "detail": "2016-11-30 月末PE(TTM)12.75 倍PE 滚动 5 年分位86.7%指数月末收盘3538"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "悬停：十字线可见",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "缩放：拖拽框选生效",
+      "status": "PASS",
+      "detail": "zoom=56-174"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "缩放：滚轮继续缩放",
+      "status": "PASS",
+      "detail": "56-174 -> 68-162"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "缩放：复位还原",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "图例：关闭后 data-hidden 记录",
+      "status": "PASS",
+      "detail": "中位线 p50"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "图例：可见系列 4 → 3 且少画一条线",
+      "status": "PASS",
+      "detail": "visibleSeries=3"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "指标切换：大数换成 PB 值",
+      "status": "PASS",
+      "detail": "1.36"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "指标切换：标题与主图标题都跟随",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "指标切换：横向比较按 PB 重算",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "指标切换：setData 不重建实例",
+      "status": "PASS",
+      "detail": "registry=5 id=c1"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "分位窗口：一句话改用 10 年分位 67.5%",
+      "status": "PASS",
+      "detail": "当前 PE(TTM) 12.93 倍，近 10 年分位 67.5% — 比该窗口内 67.5% 的月份贵、32.5% 的月份便宜。 同期区间 9.61 – 15.95（最低 202"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "分位窗口：分位尺标记重算",
+      "status": "PASS",
+      "detail": "75.4% -> 67.5%"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "分位窗口：主图分位带重算（SVG 重绘）",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "分位窗口：5 年 / 10 年两箱仍在",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "横向比较：点行切换主图指数",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "横向比较：setData 不重建实例",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "历史不足：左侧切到中证2000",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "历史不足：主图时间档禁用超窗口的档位",
+      "status": "PASS",
+      "detail": "['5y', '10y']"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "历史不足：禁用档标注 insufficient_history 并写明可用点数",
+      "status": "PASS",
+      "detail": "['历史不足：可用 41 点，该窗口需要 60 点', '历史不足：可用 41 点，该窗口需要 120 点']"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "历史不足：图脚写明「历史不足：N 档窗口超出可用」",
+      "status": "PASS",
+      "detail": "◈ 来源 乐咕乐股 legulegu.com · 数据日期 2026-12-31 · 口径 月度 · 月末 · PE(TTM) · 整体法 · 单位 倍 · 历史不足：2 档窗口超出可用 41 点"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "历史不足：10 年窗口下 chip 写「历史不足」",
+      "status": "PASS",
+      "detail": "历史不足"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "历史不足：一句话写「不计算、不硬编分位」",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "历史不足：两箱写「历史不足」而非数字",
+      "status": "PASS",
+      "detail": "近 5 年 / PE(TTM) / — / 历史不足 / 中证2000 仅 3.4 年数据，无法计算 近 5 年 分位 / 近 10 年 / PE(TTM) / — / 历史不足 / 中证2000 仅 3.4 年数据，无法计算 近 10 年 分位"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "历史不足：主图不画分位带 / 只留指标线一条",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "历史不足：切到 10 年窗口后时间切换仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "切深色主题后不 reload",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "data-theme=dark 生效",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "refreshAll 后 5 个实例与 SVG 仍在",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "深色主题后时间切换仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "refreshAll 重绘 < 100ms",
+      "status": "PASS",
+      "detail": "6.9ms"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "估值页交互全流程 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "估值页交互全流程 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "group": "D 响应式",
+      "name": "估值页 1024 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "D 响应式",
+      "name": "估值页 1024 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "group": "D 响应式",
+      "name": "估值页 390 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "D 响应式",
+      "name": "估值页 390 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=390 innerWidth=390"
+    }
+  ]
+}

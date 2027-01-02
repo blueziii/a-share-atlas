@@ -4,7 +4,7 @@
   "checks": 76,
   "passed": 76,
   "failed": 0,
-  "seconds": 19.8,
+  "seconds": 18.4,
   "results": [
     {
       "group": "A 主入口",
@@ -15,12 +15,6 @@
     {
       "group": "A 主入口",
       "name": "旧 /home 301 → /",
-      "status": "PASS",
-      "detail": "status=301 location=/"
-    },
-    {
-      "group": "A 主入口",
-      "name": "旧 /research 301 到新入口",
       "status": "PASS",
       "detail": "status=301 location=/"
     },
@@ -41,6 +35,12 @@
       "name": "旧 /szzs/abc 301 到新入口",
       "status": "PASS",
       "detail": "status=301 location=/"
+    },
+    {
+      "group": "A 主入口",
+      "name": "旧 /research 301 到估值页",
+      "status": "PASS",
+      "detail": "status=301 location=/research/valuation"
     },
     {
       "group": "A 主入口",
@@ -400,7 +400,7 @@
       "group": "C 图表可用",
       "name": "性能：一次范围切换重绘 < 100ms",
       "status": "PASS",
-      "detail": "1.3ms"
+      "detail": "1.0ms"
     },
     {
       "group": "C 图表可用",

@@ -133,9 +133,9 @@ def test_entry_routing(browser):
                  json.dumps(old_ids, ensure_ascii=False) + ".includes(e.id))"))
     check(G, "新前端壳与个股脚本就位",
           js(pg, "!!window.AtlasChart && !!window.AtlasUI && !!window.Atlas && document.body.dataset.page==='stock'"))
-    check(G, "health 标注 step3-stock 且 pages 含 stock",
-          "step3-stock" in http_status("/health")[2].decode() and
-          "stock" in http_status("/health")[2].decode())
+    health = http_status("/health")[2].decode()
+    check(G, "health 标注 Step 3 阶段且 pages 含 stock",
+          "step3-" in health and "stock" in health)
     no_errors(pg, errs, "个股页 1440", G)
     ctx.close()
 

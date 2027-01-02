@@ -108,9 +108,12 @@ def test_entry_routing(browser):
     check(G, "/ 直接返回市场首页 200", code == 200 and b"Market Pulse" in body, f"status={code}")
     code, loc, _ = http_status("/home")
     check(G, "旧 /home 301 → /", code == 301 and loc == "/", f"status={code} location={loc}")
-    for p in ("/research", "/watch", "/szzs", "/szzs/abc"):
+    for p in ("/watch", "/szzs", "/szzs/abc"):
         c, l, _ = http_status(p)
         check(G, f"旧 {p} 301 到新入口", c == 301 and l == "/", f"status={c} location={l}")
+    # Step 3 第 2 页起 /research 不再是占位，升级为研究中心估值页
+    c, l, _ = http_status("/research")
+    check(G, "旧 /research 301 到估值页", c == 301 and l == "/research/valuation", f"status={c} location={l}")
     # /compare/* 仍由旧形态对比 app 承接；按 05 §2 的完整 301 随 Step 3 逐页落地
     c, _, _ = http_status("/compare/about")
     check(G, "旧 /compare/about 仍可访问（Step 3 才换 301）", c == 200, f"status={c}")
