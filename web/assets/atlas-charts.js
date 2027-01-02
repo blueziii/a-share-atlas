@@ -145,6 +145,11 @@
       clean(s.values).forEach(function (v) { if (v !== null) (s.axis === 'r' ? rv : lv).push(v); });
     });
     (cfg.hlines || []).forEach(function (h) { if (h.axis !== 'r') lv.push(h.value); });
+    // 区间带上下界也参与左轴范围，避免带画出轴外
+    (cfg.bands || []).forEach(function (bd) {
+      clean(bd.hi || []).forEach(function (v) { if (v !== null) lv.push(v); });
+      clean(bd.lo || []).forEach(function (v) { if (v !== null) lv.push(v); });
+    });
     var lExt = extent(lv); var rExt = extent(rv);
     var lPct = cfg.yLeft && cfg.yLeft.percent;
     var lMin = cfg.yLeft && cfg.yLeft.min !== undefined ? cfg.yLeft.min : undefined;
@@ -185,6 +190,24 @@
     (cfg.vbands || []).forEach(function (b) {
       var x0 = X(b.from), x1 = X(b.to);
       el('rect', { x: x0, y: pad.t, width: Math.max(1, x1 - x0), height: ih, fill: b.color || C.accent, opacity: b.opacity || 0.06 }, g);
+    });
+
+    // 区间带：上下界之间的填充（如 80% 参考区间）；缺失处断段，不补零、不跨缺口连线
+    (cfg.bands || []).forEach(function (bd) {
+      var hi = bd.hi || [], lo = bd.lo || [], seg = [];
+      function flush() {
+        if (seg.length >= 2) {
+          var d = '';
+          seg.forEach(function (i, k) { d += (k ? 'L' : 'M') + X(i).toFixed(1) + ',' + YL(hi[i]).toFixed(1); });
+          for (var k = seg.length - 1; k >= 0; k--) d += 'L' + X(seg[k]).toFixed(1) + ',' + YL(lo[seg[k]]).toFixed(1);
+          el('path', { d: d + 'Z', fill: bd.color || C.accent, opacity: bd.opacity !== undefined ? bd.opacity : .10, stroke: 'none' }, g);
+        }
+        seg = [];
+      }
+      for (var i = 0; i < hi.length; i++) {
+        if (isNum(hi[i]) && isNum(lo[i])) seg.push(i); else flush();
+      }
+      flush();
     });
 
     // hlines
@@ -725,6 +748,9 @@
         var key = spec.type === 'bump' ? 'ranks' : 'values';
         o[key] = sliceArr(s[key], a, b);
         return o;
+      });
+      if (spec.bands) cfg.bands = spec.bands.map(function (bd) {
+        return { hi: sliceArr(bd.hi, a, b), lo: sliceArr(bd.lo, a, b), color: bd.color, opacity: bd.opacity };
       });
     } else if (spec.type === 'bars') {
       cfg.values = sliceArr(spec.values, a, b);

@@ -1,8 +1,8 @@
 # A股图鉴 · 前端从零重建 — P0–P3 交付索引
 
-> 日期：2027-01-01（P4 修正、P5 更新：2027-01-02）· 范围：**P0 审计 / P1 信息架构 / P2 三页高保真原型 / P3 设计系统与图表规范 / P4 审查修正 / P5 Step 0–2C 与 Step 3 个股页、估值页、行业页、资金页实施与验收**
+> 日期：2027-01-01（P4 修正、P5 更新：2027-01-02）· 范围：**P0 审计 / P1 信息架构 / P2 三页高保真原型 / P3 设计系统与图表规范 / P4 审查修正 / P5 Step 0–2C 与 Step 3 个股页、估值页、行业页、资金页、形态页核心研究台实施与验收**
 > 约束：P0–P3 **未改任何生产代码**（只新增 `docs/rebuild/` 与 `prototype/`）；P5 起按 `05-后续实施计划.md` 施工。
-> **当前状态：P5 Step 0 / Step 1（数据层）/ Step 2A–2C / Step 3 第 1–4 页（个股 `/stock/`、估值 `/research/valuation`、行业 `/research/industry`、资金 `/research/flow`）已完成并通过验收（见 `p5-03`~`p5-08`）；Step 3 其余页面尚未开始。**
+> **当前状态：P5 Step 0 / Step 1（数据层）/ Step 2A–2C / Step 3 第 1–5 页（个股 `/stock/`、估值 `/research/valuation`、行业 `/research/industry`、资金 `/research/flow`、形态 `/research/patterns` 核心研究台）已完成并通过验收（见 `p5-03`~`p5-09`）；形态页回放/档案/更新/CSV 仍在旧 `/compare/`（下一轮迁移后才 301），`/watch/`、`/data/`、`/research/regimes` 尚未开始。**
 
 ## 交付物
 
@@ -37,6 +37,9 @@
 | [`p5-08-Step3资金页验收报告.md`](p5-08-Step3资金页验收报告.md) | P5 Step 3 | 资金研究五节（日/周/月份额、估算净申购、连续天数、分组、观察池）；86 条浏览器断言 + 205/205 回归 + 截图证据 |
 | [`../web/tools/acceptance_flow.py`](../../web/tools/acceptance_flow.py) | P5 Step 3 | 资金页验收脚本（可复现） |
 | [`../web/templates/flow.html`](../../web/templates/flow.html) + [`page-flow.js`](../../web/assets/page-flow.js) | P5 Step 3 | 正式资金页（01~05 五节），5 个实例全走 `AtlasChart.mount(spec)`，估算口径严格隔离 |
+| [`p5-09-Step3形态页验收报告.md`](p5-09-Step3形态页验收报告.md) | P5 Step 3 | 形态核心研究台（选窗/六维/扫描/80%区间带/风险/多周期/行业）+ 组件 bands 能力；75 条浏览器断言 + 212/212 回归；回放/档案/更新仍在旧版 |
+| [`../web/tools/acceptance_patterns.py`](../../web/tools/acceptance_patterns.py) | P5 Step 3 | 形态页验收脚本（可复现） |
+| [`../web/templates/patterns.html`](../../web/templates/patterns.html) + [`page-patterns.js`](../../web/assets/page-patterns.js) | P5 Step 3 | 正式形态页（01~05 五节），13 实例覆盖 kline/spark/bars/line；旧 `/compare/` 保留全能力不 301 |
 
 ## 一页看懂：结论
 
@@ -45,7 +48,7 @@
 3. **重建后**：五个入口，图表为页面主体；**市场**=仪表盘画布（6 节），**个股**=交易台（7 节），**估值研究**=研究台（7 指数 PE/PB + 分位带 + 5/10 年 + 横向）。
 4. **新增数据源 4 个（本轮已实测可用）**：新浪 9 指数日线；申万一级行业日线（1999 起，31 行业，含 PE/PB/流通市值）；乐咕乐股 7 指数月频 PE/PB（覆盖 2005–2026，2 个指数无 10 年）；申万风格 PB。
 5. **明确不做**：预测 / 目标价 / 北向 / 两融 / 成分股权重 / 指数自算 PE / 日频指数估值 / 中证2000 与科创50 的 10 年分位。
-6. **当前进度**：P4 已确认；Step 0 / Step 1 / Step 2A–2C / Step 3 第 1–4 页已完成并通过验收（2027-01-02）；**新前端已是主入口 `/`**（旧 `/home` 301 → `/`），市场首页 6 节、个股页 7 节、估值页 2 节、行业页 5 节、资金页 5 节全部接真实数据、走同一套图表组件；`/stock/` 已由新前端接管（`/stock/api/*` 仍由旧 app 提供，零改动）；`/research/valuation`、`/research/industry`、`/research/flow` 为正式静态路由（`/research` 301 到估值页），市场热力块点击跳行业页、资金节「去资金研究」跳资金页；`/v4/kit`、`/v4/lab` 保留为组件验收台。Step 3 下一步：形态 → 自选 → 数据与说明。
+6. **当前进度**：P4 已确认；Step 0 / Step 1 / Step 2A–2C / Step 3 第 1–5 页已完成并通过验收（2027-01-02）；**新前端已是主入口 `/`**（旧 `/home` 301 → `/`），市场首页 6 节、个股页 7 节、估值页 2 节、行业页 5 节、资金页 5 节、形态页 5 节全部接真实数据、走同一套图表组件；`/stock/` 已由新前端接管（`/stock/api/*` 仍由旧 app 提供，零改动）；`/research/valuation|industry|flow|patterns` 为正式静态路由（`/research` 301 到估值页），市场热力块跳行业页、资金节跳资金页；**旧 `/compare/` 保留全部能力（回放/档案/更新/CSV）不 301**，待迁移完成后再 301；`/v4/kit`、`/v4/lab` 保留为组件验收台。Step 3 下一步：形态页剩余能力迁移 → 自选 → 数据与说明。
 
 ## 怎么打开原型
 

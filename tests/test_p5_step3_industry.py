@@ -32,7 +32,7 @@ def test_industry_route_and_deep_link():
     assert 'sw=request.args.get("sw", "").strip()' in app, "缺少 ?sw= 深链支持"
     assert app.index('@app.get("/research/industry")') < app.index('@app.get("/<path:rest>")')
     assert '"stage": "step3-' in app, "health 未随 Step 3 推进"
-    assert '"pages": ["market", "stock", "valuation", "industry", "flow", "kit", "lab"]' in app
+    assert '"pages": ["market", "stock", "valuation", "industry", "flow", "patterns", "kit", "lab"]' in app
     layout = _text(WEB / "templates" / "layout.html")
     assert 'href="{{ url(\'/research/valuation\') }}" data-nav="valuation"' in layout
 

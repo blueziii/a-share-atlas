@@ -714,6 +714,10 @@ main { min-width: 0; padding: 0 clamp(18px, 3.2vw, 40px) 88px; }
 .research-nav a.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .research-nav span.soon { color: var(--ink-4); border-style: dashed; cursor: not-allowed; }
 .ui-empty { padding: 18px; text-align: center; font-size: 12.5px; color: var(--ink-4); border: 1px dashed var(--line); border-radius: var(--radius); background: var(--surface-2); }
+/* 列表内嵌 spark：只留画布，隐藏组件外壳（Step 3 形态页） */
+.match-row .spark.atlas-chart { padding: 0; border: 0; box-shadow: none; background: transparent; }
+.match-row .spark .chart-bar, .match-row .spark .chart-legend, .match-row .spark .chart-head,
+.match-row .spark .chart-foot, .match-row .spark .chart-note { display: none; }
 
 @media (max-width: 640px) {
   .method { grid-template-columns: 1fr; gap: 14px; }

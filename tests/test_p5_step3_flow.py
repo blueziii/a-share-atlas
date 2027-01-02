@@ -30,8 +30,8 @@ def test_flow_route_and_research_nav():
     assert '@app.get("/research/flow")' in app, "资金页未正式注册静态路由"
     assert 'render_template("flow.html"' in app
     assert app.index('@app.get("/research/flow")') < app.index('@app.get("/<path:rest>")')
-    assert '"stage": "step3-flow"' in app
-    assert '"pages": ["market", "stock", "valuation", "industry", "flow", "kit", "lab"]' in app
+    assert '"stage": "step3-' in app, "health 未随 Step 3 推进"
+    assert '"pages": ["market", "stock", "valuation", "industry", "flow", "patterns", "kit", "lab"]' in app
     for tpl in ("valuation.html", "industry.html", "flow.html"):
         s = _text(WEB / "templates" / tpl)
         assert 'class="research-nav"' in s, f"{tpl} 缺研究子页导航"

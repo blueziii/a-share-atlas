@@ -45,7 +45,7 @@ def test_web_app_stock_route_and_nav():
     layout = _text(WEB / "templates" / "layout.html")
     assert '@app.get("/stock/")' in app and 'render_template("stock.html"' in app
     assert '"stage": "step3-' in app, "health 阶段未随 Step 3 推进"
-    assert '"pages": ["market", "stock", "valuation", "industry", "flow", "kit", "lab"]' in app
+    assert '"pages": ["market", "stock", "valuation", "industry", "flow", "patterns", "kit", "lab"]' in app
     assert 'href="{{ url(\'/stock/\') }}" data-nav="stock"' in layout, "侧栏个股入口仍是占位"
     assert 'data-soon="个股"' not in layout
     assert 'href="{{ url(\'/stock/\') }}" data-nav="stock"' in layout.split('class="tabbar"')[1], \

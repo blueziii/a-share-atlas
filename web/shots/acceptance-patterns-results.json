@@ -1,0 +1,460 @@
+{
+  "base": "http://127.0.0.1:8600",
+  "stage": "step3-patterns",
+  "checks": 75,
+  "passed": 75,
+  "failed": 0,
+  "seconds": 62.7,
+  "results": [
+    {
+      "group": "A 路由架构",
+      "name": "/research/patterns 200 且是形态页",
+      "status": "PASS",
+      "detail": "status=200"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "深链 ?code/&period/&i1/&L/&H 200",
+      "status": "PASS",
+      "detail": "status=200"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /compare/ 仍 200 保留全部能力（不 301）",
+      "status": "PASS",
+      "detail": "status=200"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /compare/api/stocks?period=w 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /compare/api/overview?period=w&code=sh600519 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /compare/api/analog?period=w&code=sh600519&i0=200&i1=219&H=20 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /compare/api/trend?period=w&code=sh600519&i1=219&L=20&H=20 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /compare/api/replay?period=w&code=sh600519&i1=219&back=10&H=20&L=20 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /compare/api/track?period=w&H=20 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /compare/api/update/status 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /compare/api/health?market=all 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /api/today 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /stock/api/stock?code=sh600519 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "/v4/kit 旁路仍保留",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "市场首页 / 未被破坏",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 /home 仍 301 到新市场首页",
+      "status": "PASS",
+      "detail": "301 /"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "health 标注 step3-patterns 且 pages 含 patterns",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "只加载 /a/* 新资源，无 /static/ 与旧 compare 静态",
+      "status": "PASS",
+      "detail": "['/a/atlas.css', '/a/atlas-charts.js', '/a/app.js', '/a/ui.js', '/a/page-patterns.js', '/compare/api/stocks', '/compare/api/overview', '/compare/api/trend', '/compare/api/analog']"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "页面脚本只有 v4 四件套 + page-patterns.js",
+      "status": "PASS",
+      "detail": "['/a/atlas.css', '/a/atlas-charts.js', '/a/app.js', '/a/ui.js', '/a/page-patterns.js']"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "旧 compare DOM id 一个未出现",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "新前端壳与形态脚本就位",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "研究子页导航：估值 / 行业 / 资金 / 历史走势四页互通",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "A 路由架构",
+      "name": "形态页 1440 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "A 路由架构",
+      "name": "形态页 1440 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "页头样本池 / 周期 / 截至 / 当前标的",
+      "status": "PASS",
+      "detail": "样本池 / A 股 + 美股 · 周线 / 周期 / 周线 · 410 根 / 数据截至 / 2026-12-30 / 当前标的 / 贵州茅台 sh600519"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "4 个页头状态 pill",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "能力边界：回放/档案/更新在旧版且不做 301",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "五节齐全（01 选窗 / 02 相似 / 03 区间 / 04 风险 / 05  context）",
+      "status": "PASS",
+      "detail": "['sec-pick', 'sec-match', 'sec-band', 'sec-risk', 'sec-ctx']"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "选窗信息含 L / H / 总根数",
+      "status": "PASS",
+      "detail": "选窗 359–410 / 410 · L=52周 · H=26周"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "01 K 线有蜡烛与成交量",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "02 top10 相似 + 10 spark + 六维",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "02 候选 → 保留 → top 与全市场扫描 15",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "03 区间带阴影 + medoid 紫线 + 备选",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "03 名义 80% 与实测覆盖率分列 + 6 格统计",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "03 区间说明强调不预测",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "04 风险 6 柱 + 6 格统计 + 样本段数",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "05 多周期 3 行 + verdict 不预测转折",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "05 行业 context 6 格 + 申万行业名",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "13 个组件实例（kline + 10 spark + bars + line）",
+      "status": "PASS",
+      "detail": "['kline', 'spark', 'spark', 'spark', 'spark', 'spark', 'spark', 'spark', 'spark', 'spark', 'spark', 'bars', 'line']"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "覆盖 kline / spark / bars / line 四种图型",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "主图图脚写来源 / 数据日期 / 口径",
+      "status": "PASS",
+      "detail": "['◈ 来源 A 股 + 美股历史面板 · 数据日期 2026-12-30 · 口径 周线 · ', '◈ 来源 相似片段后续路径统计 · 数据日期 2026-12-30 · 口径 名义 80% ', '◈ 来源 相似片段后续路径统计 · 数据日期 2026-12-30 · 口径 样本 384 ']"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "页脚三栏 + 旧版能力链接",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "形态页 1440 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "B 首屏数据",
+      "name": "形态页 1440 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "快捷 L：窗口长度变 20",
+      "status": "PASS",
+      "detail": "L=20 sel=390-409"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "快捷 L：选窗改变触发重新研究",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "快捷 L：K 线实例不重建（zoomTo 复用）",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "前移：窗口整体前移一期",
+      "status": "PASS",
+      "detail": "390-409 -> 389-408"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "后移：回到原窗口",
+      "status": "PASS",
+      "detail": "390-409"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "框选=选窗：sel 变为框选范围",
+      "status": "PASS",
+      "detail": "390-409 -> 395-403"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "框选=选窗：K 线 zoom 状态记录",
+      "status": "PASS",
+      "detail": "zoom=395-404"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "悬停：K 线 tooltip 给开/收/高/低",
+      "status": "PASS",
+      "detail": "2026-10-23开 / 收1,300.11 / 1,312.40高 / 低1,325.77 / 1,274.06成交量20,755,600.00"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "周期切换：日线面板重载",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "周期切换：总根数变化（日 > 周）",
+      "status": "PASS",
+      "detail": "选窗 1821–1940 / 1940 · L=120天 · H=60天"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "H 切换：看未来期数改变",
+      "status": "PASS",
+      "detail": "26 -> 4"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "H 切换：区间标题跟随",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "悬停：区间 tooltip 给上界/下界/medoid",
+      "status": "PASS",
+      "detail": "+13 周区间上界+14.63%区间下界-10.79%medoid-9.35%"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "缩放：区间带拖拽框选生效",
+      "status": "PASS",
+      "detail": "zoom=5-18"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "缩放：复位还原",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "图例：关 medoid 后可见系列减少且少画线",
+      "status": "PASS",
+      "detail": "visibleSeries=3"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "缺失一致性：区间带完整数据 missing=0",
+      "status": "PASS",
+      "detail": "missing=0"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "缺失一致性：图脚不伪造「缺失」",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "搜索：出现联想列表",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "搜索：选中后当前标的更新",
+      "status": "PASS",
+      "detail": "贵州茅台 sh600519"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "切深色主题后不 reload",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "data-theme=dark 生效",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "refreshAll 后实例与 SVG 仍在",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "深色主题后快捷 L 仍可用",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "C 图表可用",
+      "name": "refreshAll 重绘 < 100ms",
+      "status": "PASS",
+      "detail": "5.9ms"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "形态页交互全流程 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "C 图表可用",
+      "name": "形态页交互全流程 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "group": "D 响应式",
+      "name": "形态页 1024 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "D 响应式",
+      "name": "形态页 1024 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "group": "D 响应式",
+      "name": "形态页 390 无 console/page error",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "D 响应式",
+      "name": "形态页 390 无横向滚动",
+      "status": "PASS",
+      "detail": "scrollWidth=390 innerWidth=390"
+    }
+  ]
+}

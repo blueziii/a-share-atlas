@@ -32,7 +32,7 @@ def test_valuation_static_route_beats_catchall():
     assert '@app.get("/research/")' in app and '@app.get("/research")' in app
     assert '"/research": "/research/valuation"' in app, "旧 /research 未指向估值页"
     assert '"stage": "step3-' in app, "health 未随 Step 3 推进"
-    assert '"pages": ["market", "stock", "valuation", "industry", "flow", "kit", "lab"]' in app
+    assert '"pages": ["market", "stock", "valuation", "industry", "flow", "patterns", "kit", "lab"]' in app
     # 静态规则必须写在 <path:rest> 兜底之前，Flask 才不会把它当 404 / 301
     assert app.index('@app.get("/research/valuation")') < app.index('@app.get("/<path:rest>")')
     layout = _text(WEB / "templates" / "layout.html")

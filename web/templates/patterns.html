@@ -1,0 +1,139 @@
+{% extends "layout.html" %}
+{% block title %}历史走势研究 · 研究 · A股图鉴 Atlas{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="eyebrow">Research · Historical Patterns</div>
+  <h1>历史走势，<em>在历史里找相似片段</em></h1>
+  <p class="lede">选一段走势 → 在 <b>A 股 + 美股</b>历史里找相似片段 → 用<b>已经发生</b>的后续路径给出 80% 参考区间与风险分布。<span class="muted">只描述历史相似与已实现波动，<b>不预测方向、不给涨跌概率</b>。</span></p>
+  <div class="head-meta">
+    <span>样本池 <b id="pUniverse">—</b></span>
+    <span>周期 <b id="pPeriodCn">—</b></span>
+    <span>数据截至 <b id="pAsOf">—</b></span>
+    <span>当前标的 <b id="pCur">—</b></span>
+  </div>
+  <div class="head-pills" id="pHeadPills"></div>
+  <nav class="research-nav" aria-label="研究子页">
+    <a href="{{ url('/research/valuation') }}">指数估值</a>
+    <a href="{{ url('/research/industry') }}">行业研究</a>
+    <a href="{{ url('/research/flow') }}">资金研究</a>
+    <a href="{{ url('/research/patterns') }}" class="on">历史走势</a>
+    <span class="soon" title="V2">阶段对比</span>
+  </nav>
+  <p class="note warn">能力边界：本页已迁移<b>选窗 / 六维相似 / 全市场扫描 / 80% 区间 / 风险分布 / 多周期 / 行业 context</b>；<b>回放、研究档案、数据更新、CSV 导出</b>仍在旧版 <a href="/compare/">/compare/</a>（保留全部能力，迁移属下一轮），本页不做 301 以免丢能力。</p>
+</header>
+
+<!-- 工具条：选股 / 周期 / 看未来 / 快捷窗口 -->
+<div class="panel" style="margin-top:18px">
+  <div class="panel-body" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+    <label class="searchbox" style="flex:1 1 220px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5 20 20"/></svg><input id="pQ" type="search" placeholder="代码 / 名称，如 600519" autocomplete="off" aria-label="搜索股票"><kbd>↵</kbd></label>
+    <div class="seg" id="pPeriod" role="group" aria-label="K 线周期"></div>
+    <label class="hsel" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-3)">看未来
+      <select id="pH" aria-label="看未来 N 期" style="padding:4px 8px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink-2);font-size:12px"></select>
+    </label>
+    <div class="seg" id="pLens" role="group" aria-label="快捷窗口长度"></div>
+    <button type="button" class="btn ghost" id="pPrev" title="窗口前移一期">← 前移</button>
+    <button type="button" class="btn ghost" id="pNext" title="窗口后移一期">后移 →</button>
+    <span class="ui-badge" id="pSelInfo">—</span>
+  </div>
+  <ul id="pSug" role="listbox" aria-label="股票搜索结果" style="list-style:none;margin:0;padding:0 18px 10px;display:none"></ul>
+</div>
+
+<!-- 01 选窗 -->
+<section class="sec" id="sec-pick">
+  <div class="sec-head">
+    <span class="sec-no">01</span>
+    <div class="sec-title"><h2>选一段走势来比</h2><p>在 K 线上<b>按住左右拖拽框选</b>即为选窗（复用组件缩放交互）· 也可用快捷长度与前移 / 后移</p></div>
+    <div class="sec-actions"><span class="ui-badge" id="pPickBadge">—</span></div>
+  </div>
+  <div class="panel"><div class="panel-body"><div id="p-kline"></div></div></div>
+  <p class="note">框选窗口 = 用来比对的「历史片段」；窗口终点之后才是「看未来 H 期」的参考区间。选窗改变会重新请求相似与区间（异步，不阻塞首屏）。</p>
+</section>
+
+<!-- 02 相似片段 -->
+<section class="sec" id="sec-match">
+  <div class="sec-head">
+    <span class="sec-no">02</span>
+    <div class="sec-title"><h2>相似片段 · 六维相似度</h2><p>价格形态 / 成交量 / 振幅 / MACD / KDJ / 市场六维加权 · 候选 → 保留 → top 10 · 附全市场扫描</p></div>
+    <div class="sec-actions"><span class="ui-badge" id="pMatchMeta">—</span></div>
+  </div>
+  <div class="ui-grid g-heat">
+    <div class="panel">
+      <div class="panel-head"><div class="panel-title"><h3>Top 10 相似片段</h3><p>spark = 该片段之后 H 期的已实现路径（%）· 不是预测</p></div></div>
+      <div class="panel-body" style="padding:0 18px 6px"><div id="pMatches"></div></div>
+      <div class="panel-foot"><span class="src">A 股 + 美股历史面板</span><span>六维：price / vol / amp / macd / kdj / mkt</span></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><div class="panel-title"><h3>全市场扫描 · 当前窗口</h3><p>以当前窗口为模板，在全市场找最相似的标的（score 降序）</p></div></div>
+      <div class="panel-body" style="padding:0 18px 6px"><div id="pScan"></div></div>
+      <div class="panel-foot"><span class="src">全市场扫描</span><span>只列相似度，不构成推荐</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 03 80% 参考区间 -->
+<section class="sec" id="sec-band">
+  <div class="sec-head">
+    <span class="sec-no">03</span>
+    <div class="sec-title"><h2>80% 参考区间 · 已发生路径</h2><p>相似片段后续路径的分位带（阴影）+ medoid 紫线 + 备选路径 · 区间是统计参考，不是预测</p></div>
+    <div class="sec-actions"><span class="ui-badge" id="pBandBadge">—</span></div>
+  </div>
+  <div class="panel"><div class="panel-body"><div id="p-band"></div></div>
+    <div class="stats-strip" id="pBandStats"></div>
+  </div>
+  <p class="note" id="pBandNote">区间读取中…</p>
+</section>
+
+<!-- 04 风险参考分布 -->
+<section class="sec" id="sec-risk">
+  <div class="sec-head">
+    <span class="sec-no">04</span>
+    <div class="sec-title"><h2>风险参考分布</h2><p>相似片段后续 H 期的最大回撤（两段）与波动分位 · 只描述已实现风险，不是风险评级</p></div>
+    <div class="sec-actions"><span class="ui-badge" id="pRiskBadge">—</span></div>
+  </div>
+  <div class="ui-grid g-rot">
+    <div class="panel"><div class="panel-body"><div id="p-risk"></div></div></div>
+    <div class="panel">
+      <div class="panel-head"><div class="panel-title"><h3>波动与样本</h3><p id="pRiskSub">—</p></div></div>
+      <div class="thermo-stats" id="pRiskStats" style="margin-top:8px;padding:0 18px 14px"></div>
+      <div class="panel-foot"><span class="src">相似片段后续路径统计</span><span>样本不足时不给分位</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 05 多周期与行业 -->
+<section class="sec" id="sec-ctx">
+  <div class="sec-head">
+    <span class="sec-no">05</span>
+    <div class="sec-title"><h2>多周期位置与行业 context</h2><p>当前标的在短 / 中 / 长周期的位置 + 所属行业在同窗口的表现与排名</p></div>
+    <div class="sec-actions"><span class="ui-badge" id="pCtxBadge">—</span></div>
+  </div>
+  <div class="ui-grid g-rot">
+    <div class="panel">
+      <div class="panel-head"><div class="panel-title"><h3>多周期位置</h3><p id="pMtfVerdict">—</p></div></div>
+      <div class="panel-body" style="padding:0 18px 6px"><div id="pMtf"></div></div>
+      <div class="panel-foot"><span class="src">当前标的历史面板</span><span>只说明位置，不预测转折</span></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><div class="panel-title"><h3>行业 context</h3><p id="pIndSub">—</p></div></div>
+      <div class="thermo-stats" id="pIndStats" style="margin-top:8px;padding:0 18px 14px"></div>
+      <div class="panel-foot"><span class="src">申万行业映射 + 同窗口收益</span><span id="pIndNote">—</span></div>
+    </div>
+  </div>
+</section>
+
+<footer class="method">
+  <div>
+    <h4>数据来源</h4>
+    <p>A 股 + 美股历史 K 线面板（日 / 周 / 月）；相似与区间由 <code>/compare/api/analog</code>、<code>/compare/api/trend</code> 计算；选股与面板来自 <code>/compare/api/stocks</code>、<code>/compare/api/overview</code>。旧接口零改动。</p>
+  </div>
+  <div>
+    <h4>口径提醒</h4>
+    <p>80% 区间 = 相似片段后续路径的分位带（名义 80%，实测覆盖率另列）；medoid 为最典型路径（紫线）；风险分位来自已实现回撤 / 波动。<b>不预测方向、不给涨跌概率</b>。</p>
+  </div>
+  <div>
+    <h4>不做什么 / 旧版能力</h4>
+    <p>不做目标价、买卖信号、转折预测。回放、研究档案、数据更新、CSV 导出仍在旧版 <a href="/compare/">/compare/</a>，迁移属下一轮；本页不接管旧路由。</p>
+  </div>
+</footer>
+{% endblock %}
+{% block scripts %}<script>window.ATLAS_PATTERNS_Q = {code:"{{ q_code }}",period:"{{ q_period }}",i1:"{{ q_i1 }}",L:"{{ q_l }}",H:"{{ q_h }}"};</script><script src="{{ asset('page-patterns.js') }}"></script>{% endblock %}

@@ -3,7 +3,7 @@
   "checks": 62,
   "passed": 62,
   "failed": 0,
-  "seconds": 19.2,
+  "seconds": 18.5,
   "results": [
     {
       "group": "1 架构独立",
@@ -255,7 +255,7 @@
       "group": "2 图表可用",
       "name": "性能：一次范围切换重绘 < 100ms",
       "status": "PASS",
-      "detail": "0.8ms"
+      "detail": "1.0ms"
     },
     {
       "group": "2 图表可用",

@@ -4,7 +4,7 @@
   "checks": 108,
   "passed": 108,
   "failed": 0,
-  "seconds": 28.2,
+  "seconds": 26.9,
   "results": [
     {
       "group": "A 路由架构",
@@ -134,7 +134,7 @@
     },
     {
       "group": "A 路由架构",
-      "name": "研究子页导航：估值 / 行业 / 资金互通",
+      "name": "研究子页导航：估值 / 行业 / 资金 / 历史走势四页互通",
       "status": "PASS",
       "detail": ""
     },
@@ -616,7 +616,7 @@
       "group": "C 图表可用",
       "name": "refreshAll 重绘 < 100ms",
       "status": "PASS",
-      "detail": "10.6ms"
+      "detail": "9.0ms"
     },
     {
       "group": "C 图表可用",

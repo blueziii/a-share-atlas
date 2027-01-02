@@ -80,6 +80,22 @@ def flow():
                            page_name="资金研究", api_base="")
 
 
+@app.get("/research/patterns")
+def patterns():
+    """Step 3 第 5 页：历史走势研究（原形态对比核心研究台）。
+
+    旧 /compare/ 仍保留全部能力（回放 / 研究档案 / 数据更新 / CSV），
+    待这些能力迁移完成后再做 301；本轮不接管旧路由，避免丢能力。
+    """
+    return render_template("patterns.html", page="patterns", crumb="研究 / 历史走势",
+                           page_name="历史走势研究", api_base="/compare/api",
+                           q_code=request.args.get("code", "").strip(),
+                           q_period=request.args.get("period", "w").strip(),
+                           q_i1=request.args.get("i1", "").strip(),
+                           q_l=request.args.get("L", "").strip(),
+                           q_h=request.args.get("H", "").strip())
+
+
 @app.get("/research/")
 @app.get("/research")
 def research_index():
@@ -101,9 +117,9 @@ def lab():
 
 @app.get("/health")
 def health():
-    return jsonify({"ok": True, "app": "atlas-v4-web", "stage": "step3-flow",
+    return jsonify({"ok": True, "app": "atlas-v4-web", "stage": "step3-patterns",
                     "prefix": request.script_root, "home": "/",
-                    "pages": ["market", "stock", "valuation", "industry", "flow", "kit", "lab"],
+                    "pages": ["market", "stock", "valuation", "industry", "flow", "patterns", "kit", "lab"],
                     "charts": ["line", "bars", "spark", "treemap", "bump", "kline"]})
 
 
