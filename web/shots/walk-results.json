@@ -1,0 +1,537 @@
+{
+ "pages": [
+  {
+   "name": "market",
+   "path": "/",
+   "errors": [],
+   "probes": {
+    "desktop": {
+     "empty": [],
+     "badText": [
+      "null"
+     ],
+     "overflow": [],
+     "deadLinks": [],
+     "soon": []
+    },
+    "dark": {
+     "empty": [],
+     "badText": [
+      "null"
+     ],
+     "overflow": [],
+     "deadLinks": [],
+     "soon": []
+    },
+    "mobile": {
+     "empty": [],
+     "badText": [
+      "null"
+     ],
+     "overflow": [],
+     "deadLinks": [],
+     "soon": []
+    }
+   },
+   "mobile_hscroll": false,
+   "failed_requests": []
+  },
+  {
+   "name": "stock",
+   "path": "/stock/?code=sz300979",
+   "errors": [],
+   "probes": {
+    "desktop": {
+     "empty": [],
+     "badText": [],
+     "overflow": [],
+     "deadLinks": [],
+     "soon": []
+    },
+    "dark": {
+     "empty": [],
+     "badText": [],
+     "overflow": [],
+     "deadLinks": [],
+     "soon": []
+    },
+    "mobile": {
+     "empty": [],
+     "badText": [],
+     "overflow": [],
+     "deadLinks": [],
+     "soon": []
+    }
+   },
+   "mobile_hscroll": false,
+   "failed_requests": []
+  },
+  {
+   "name": "valuation",
+   "path": "/research/valuation",
+   "errors": [],
+   "probes": {
+    "desktop": {
+     "empty": [
+      "Step 3"
+     ],
+     "badText": [],
+     "overflow": [],
+     "deadLinks": [],
+     "soon": []
+    },
+    "dark": {
+     "empty": [
+      "Step 3"
+     ],
+     "badText": [],
+     "overflow": [],
+     "deadLinks": [],
+     "soon": []
+    },
+    "mobile": {
+     "empty": [],
+     "badText": [],
+     "overflow": [
+      {
+       "el": ".val-item",
+       "right": 467,
+       "vw": 390
+      },
+      {
+       "el": "B",
+       "right": 404,
+       "vw": 390
+      },
+      {
+       "el": "SPAN",
+       "right": 453,
+       "vw": 390
+      },
+      {
+       "el": "EM",
+       "right": 453,
+       "vw": 390
+      },
+      {
+       "el": ".pc",
+       "right": 453,
+       "vw": 390
+      },
+      {
+       "el": "I",
+       "right": 407,
+       "vw": 390
+      },
+      {
+       "el": ".ui-table",
+       "right": 487,
+       "vw": 390
+      },
+      {
+       "el": "CAPTION",
+       "right": 487,
+       "vw": 390
+      },
+      {
+       "el": "THEAD",
+       "right": 487,
+       "vw": 390
+      },
+      {
+       "el": "TR",
+       "right": 487,
+       "vw": 390
+      },
+      {
+       "el": "TH",
+       "right": 409,
+       "vw": 390
+      },
+      {
+       "el": "TBODY",
+       "right": 487,
+       "vw": 390
+      }
+     ],
+     "deadLinks": [],
+     "soon": []
+    }
+   },
+   "mobile_hscroll": false,
+   "failed_requests": []
+  },
+  {
+   "name": "industry",
+   "path": "/research/industry",
+   "errors": [],
+   "probes": {
+    "desktop": {
+     "empty": [
+      "Step 3"
+     ],
+     "badText": [],
+     "overflow": [],
+     "deadLinks": [],
+     "soon": []
+    },
+    "dark": {
+     "empty": [
+      "Step 3"
+     ],
+     "badText": [],
+     "overflow": [],
+     "deadLinks": [],
+     "soon": []
+    },
+    "mobile": {
+     "empty": [],
+     "badText": [],
+     "overflow": [
+      {
+       "el": ".ui-table",
+       "right": 529,
+       "vw": 390
+      },
+      {
+       "el": "CAPTION",
+       "right": 529,
+       "vw": 390
+      },
+      {
+       "el": "THEAD",
+       "right": 529,
+       "vw": 390
+      },
+      {
+       "el": "TR",
+       "right": 529,
+       "vw": 390
+      },
+      {
+       "el": "TH",
+       "right": 407,
+       "vw": 390
+      },
+      {
+       "el": "TBODY",
+       "right": 529,
+       "vw": 390
+      },
+      {
+       "el": "TD",
+       "right": 407,
+       "vw": 390
+      },
+      {
+       "el": ".on",
+       "right": 529,
+       "vw": 390
+      }
+     ],
+     "deadLinks": [],
+     "soon": []
+    }
+   },
+   "mobile_hscroll": false,
+   "failed_requests": []
+  },
+  {
+   "name": "flow",
+   "path": "/research/flow",
+   "errors": [],
+   "probes": {
+    "desktop": {
+     "empty": [
+      "Step 3"
+     ],
+     "badText": [],
+     "overflow": [],
+     "deadLinks": [],
+     "soon": []
+    },
+    "dark": {
+     "empty": [
+      "Step 3"
+     ],
+     "badText": [],
+     "overflow": [],
+     "deadLinks": [],
+     "soon": []
+    },
+    "mobile": {
+     "empty": [],
+     "badText": [],
+     "overflow": [
+      {
+       "el": ".ui-table",
+       "right": 572,
+       "vw": 390
+      },
+      {
+       "el": "CAPTION",
+       "right": 572,
+       "vw": 390
+      },
+      {
+       "el": "THEAD",
+       "right": 572,
+       "vw": 390
+      },
+      {
+       "el": "TR",
+       "right": 572,
+       "vw": 390
+      },
+      {
+       "el": "TH",
+       "right": 426,
+       "vw": 390
+      },
+      {
+       "el": "TBODY",
+       "right": 572,
+       "vw": 390
+      },
+      {
+       "el": "TD",
+       "right": 426,
+       "vw": 390
+      },
+      {
+       "el": ".up",
+       "right": 416,
+       "vw": 390
+      },
+      {
+       "el": ".down",
+       "right": 416,
+       "vw": 390
+      }
+     ],
+     "deadLinks": [],
+     "soon": []
+    }
+   },
+   "mobile_hscroll": false,
+   "failed_requests": []
+  },
+  {
+   "name": "patterns",
+   "path": "/research/patterns?code=sh600519",
+   "errors": [],
+   "probes": {
+    "desktop": {
+     "empty": [
+      "Step 3"
+     ],
+     "badText": [],
+     "overflow": [],
+     "deadLinks": [],
+     "soon": []
+    },
+    "dark": {
+     "empty": [
+      "Step 3"
+     ],
+     "badText": [],
+     "overflow": [],
+     "deadLinks": [],
+     "soon": []
+    },
+    "mobile": {
+     "empty": [],
+     "badText": [],
+     "overflow": [],
+     "deadLinks": [],
+     "soon": []
+    }
+   },
+   "mobile_hscroll": false,
+   "failed_requests": []
+  },
+  {
+   "name": "regimes",
+   "path": "/research/regimes",
+   "errors": [],
+   "probes": {
+    "desktop": {
+     "empty": [
+      "Step 3"
+     ],
+     "badText": [],
+     "overflow": [],
+     "deadLinks": [],
+     "soon": []
+    },
+    "dark": {
+     "empty": [
+      "Step 3"
+     ],
+     "badText": [],
+     "overflow": [],
+     "deadLinks": [],
+     "soon": []
+    },
+    "mobile": {
+     "empty": [],
+     "badText": [],
+     "overflow": [],
+     "deadLinks": [],
+     "soon": []
+    }
+   },
+   "mobile_hscroll": false,
+   "failed_requests": []
+  },
+  {
+   "name": "watch",
+   "path": "/watch/",
+   "errors": [],
+   "probes": {
+    "desktop": {
+     "empty": [
+      "Step 3"
+     ],
+     "badText": [],
+     "overflow": [],
+     "deadLinks": [],
+     "soon": []
+    },
+    "dark": {
+     "empty": [
+      "Step 3"
+     ],
+     "badText": [],
+     "overflow": [],
+     "deadLinks": [],
+     "soon": []
+    },
+    "mobile": {
+     "empty": [],
+     "badText": [],
+     "overflow": [],
+     "deadLinks": [],
+     "soon": []
+    }
+   },
+   "mobile_hscroll": false,
+   "failed_requests": []
+  },
+  {
+   "name": "data",
+   "path": "/data/",
+   "errors": [],
+   "probes": {
+    "desktop": {
+     "empty": [
+      "Step 3"
+     ],
+     "badText": [],
+     "overflow": [],
+     "deadLinks": [],
+     "soon": []
+    },
+    "dark": {
+     "empty": [
+      "Step 3"
+     ],
+     "badText": [],
+     "overflow": [],
+     "deadLinks": [],
+     "soon": []
+    },
+    "mobile": {
+     "empty": [],
+     "badText": [],
+     "overflow": [
+      {
+       "el": ".ui-table",
+       "right": 1057,
+       "vw": 390
+      },
+      {
+       "el": "CAPTION",
+       "right": 1057,
+       "vw": 390
+      },
+      {
+       "el": "THEAD",
+       "right": 1057,
+       "vw": 390
+      },
+      {
+       "el": "TR",
+       "right": 1057,
+       "vw": 390
+      },
+      {
+       "el": "TH",
+       "right": 652,
+       "vw": 390
+      },
+      {
+       "el": "TBODY",
+       "right": 1057,
+       "vw": 390
+      },
+      {
+       "el": "TD",
+       "right": 652,
+       "vw": 390
+      }
+     ],
+     "deadLinks": [],
+     "soon": []
+    }
+   },
+   "mobile_hscroll": false,
+   "failed_requests": []
+  }
+ ],
+ "global": {
+  "interactions": [
+   {
+    "step": "搜索300979回车",
+    "ok": true,
+    "detail": "联想1条 → http://127.0.0.1:8600/stock/?code=sz300979"
+   },
+   {
+    "step": "搜索茅台↓回车",
+    "ok": true,
+    "detail": "http://127.0.0.1:8600/stock/?code=sh600519"
+   },
+   {
+    "step": "个股页控件",
+    "ok": true,
+    "detail": "segs=['MACD', 'RSI', 'KDJ', '无副图', '近3月', '近6月', '近1年', '近3年'] clicked=近3月"
+   },
+   {
+    "step": "主题切换",
+    "ok": true,
+    "detail": "None → dark"
+   },
+   {
+    "step": "形态页选股+前移",
+    "ok": true,
+    "detail": "联想1 当前=平安银行 sz000001"
+   },
+   {
+    "step": "自选加601318",
+    "ok": true,
+    "detail": "联想1 已加入=True"
+   },
+   {
+    "step": "行业页热力点击",
+    "ok": true,
+    "detail": "cells=0"
+   },
+   {
+    "step": "估值页时间切换",
+    "ok": true,
+    "detail": "clicked=全部"
+   }
+  ],
+  "errors": []
+ }
+}
