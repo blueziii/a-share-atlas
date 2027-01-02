@@ -8,9 +8,11 @@
 """
 from __future__ import annotations
 
+import calendar
 import json
 import math
 import os
+import re
 import sys
 import time
 from datetime import datetime, timedelta
@@ -42,6 +44,15 @@ def _guide_inject(html: str) -> str:
         return html
 
 _PERIODS = {"d": ("日线", "天"), "w": ("周线", "周"), "m": ("月线", "月")}
+
+# 审计修复 #1：code 会拼进文件路径，必须白名单校验。
+# A 股：sh/sz/bj + 6 位数字；美股：us + 大写 ticker（含 BRK-B / BRK.B，按 universe_us.json 实际格式）。
+_CODE_RE = re.compile(r"(?:sh|sz|bj)\d{6}|us[A-Z][A-Z0-9.\-]{0,9}")
+
+
+def _valid_code(code: str) -> bool:
+    """全码白名单校验。裸 6 位数字请先经 announce_mod.code_key 归一化再校验。"""
+    return bool(_CODE_RE.fullmatch(str(code or "")))
 
 
 def _market(code: str) -> str:
@@ -98,11 +109,17 @@ def _stats(code: str) -> dict | None:
         return None
     t = int(idx[-1])
 
+    # 审计修复 #4：回看统一为「按有效收盘回数」（与 /api/quotes 一致）。
+    # 停牌（NaN）不再让 ret/prev 变 None，而是回看最近的有效收盘。
     def ret(k):
-        i = t - k
-        if i < 0 or not np.isfinite(C[i]) or C[i] <= 0:
+        if len(idx) <= k:
+            return None
+        i = int(idx[-1 - k])
+        if not np.isfinite(C[i]) or C[i] <= 0:
             return None
         return round(float((C[t] / C[i] - 1) * 100), 2)
+
+    prev_i = int(idx[-2])   # 最近一根有效收盘（len(idx) >= 2 已保证）
 
     def mkt_ret(k):
         i = t - k
@@ -138,16 +155,16 @@ def _stats(code: str) -> dict | None:
             pre = np.where(np.isfinite(seg[:ti + 1]), seg[:ti + 1], -np.inf)
             pi = int(np.argmax(pre))
             mdd_peak, mdd_trough = p.dates[lo + pi], p.dates[lo + ti]
-    vol20 = None
-    with np.errstate(divide="ignore", invalid="ignore"):
-        lr = np.diff(np.log(C[t - 20:t + 1]))
-    lr = lr[np.isfinite(lr)]
-    if len(lr) >= 10:
-        vol20 = round(float(np.std(lr) * math.sqrt(252) * 100), 1)
-
     seg = C[idx[0]:t + 1]
     valid_seg = np.isfinite(seg)
     closes = seg[valid_seg]
+    # 20 日年化波动：最近 20 个「有效收盘」的对数收益（至少 10 个收益才给）。
+    # 修掉旧实现 C[t-20:t+1] 在 t<20 时负索引回绕、停牌 NaN 混入窗口的问题。
+    vol20 = None
+    lr = np.diff(np.log(closes[-21:]))
+    lr = lr[np.isfinite(lr)]
+    if len(lr) >= 10:
+        vol20 = round(float(np.std(lr) * math.sqrt(252) * 100), 1)
     ma = {}
     for n in (5, 10, 20, 60):
         ma[f"ma{n}"] = round(float(np.mean(closes[-n:])), 2) if len(closes) >= n else None
@@ -175,16 +192,18 @@ def _stats(code: str) -> dict | None:
         ks, ds, js = _kdj_full(closes, HH, LL)
         kdj = {"k": round(float(ks[-1]), 1), "d": round(float(ds[-1]), 1),
                "j": round(float(js[-1]), 1)}
-    avgv = float(np.nanmean(V[max(0, t - 19):t + 1])) if np.isfinite(V[max(0, t - 19):t + 1]).any() else None
+    # 审计修复 #9：量比分母 = 过去 20 个交易日均量（不含当日，与 glossary.volume_ratio 口径一致）
+    _vprev = V[max(0, t - 20):t]
+    avgv = float(np.nanmean(_vprev)) if np.isfinite(_vprev).any() else None
     vol_ratio = round(float(V[t] / avgv), 2) if avgv and avgv > 0 and np.isfinite(V[t]) else None
     mkt5, mkt20, mkt60 = mkt_ret(5), mkt_ret(20), mkt_ret(60)
     mkt120, mkt252 = mkt_ret(120), mkt_ret(252)
     r5, r20, r60, r120, r252 = ret(5), ret(20), ret(60), ret(120), ret(252)
-    lr60 = np.diff(np.log(C[t - 60:t + 1])) if t >= 60 else np.array([])
+    lr60 = np.diff(np.log(closes[-61:])) if len(closes) >= 31 else np.array([])
     lr60 = lr60[np.isfinite(lr60)]
     vol60 = round(float(np.std(lr60) * math.sqrt(252) * 100), 1) if len(lr60) >= 30 else None
     return {
-        "price": round(float(C[t]), 2), "prev": round(float(C[t - 1]), 2) if np.isfinite(C[t - 1]) else None,
+        "price": round(float(C[t]), 2), "prev": round(float(C[prev_i]), 2),
         "chg_pct": ret(1), "ret5": r5, "ret20": r20, "ret60": r60, "ret120": r120, "ret252": r252,
         "rel5": None if r5 is None or mkt5 is None else round(r5 - mkt5, 2),
         "rel20": None if r20 is None or mkt20 is None else round(r20 - mkt20, 2),
@@ -337,18 +356,24 @@ def api_stocks():
         return jsonify({"ok": False, "error": str(e)}), 400
 
 
-_IND_CACHE = {"map": None}
+_IND_CACHE = {"map": None, "mtime": None}
 
 
 def _industry_map() -> dict:
-    """data/industry.json 的 map（代码 → {sw1,sw2}）。只读一次；读不到就 {}（不抛错）。"""
-    if _IND_CACHE["map"] is None:
+    """data/industry.json 的 map（代码 → {sw1,sw2}）。按文件 mtime 失效；读不到就 {}（不抛错）。"""
+    p = ROOT / "data" / "industry.json"
+    try:
+        mt = p.stat().st_mtime
+    except OSError:
+        mt = None
+    if _IND_CACHE["map"] is None or mt != _IND_CACHE["mtime"]:
         try:
-            with open(ROOT / "data" / "industry.json", encoding="utf-8") as fh:
+            with open(p, encoding="utf-8") as fh:
                 j = json.load(fh)
             _IND_CACHE["map"] = j.get("map") or {}
         except Exception:  # noqa: BLE001
             _IND_CACHE["map"] = {}
+        _IND_CACHE["mtime"] = mt
     return _IND_CACHE["map"]
 
 
@@ -362,7 +387,7 @@ def api_quotes():
     codes: list[str] = []
     for c in raw.split(","):
         c = c.strip()
-        if c and c not in codes:
+        if c and _valid_code(c) and c not in codes:
             codes.append(c)
     codes = codes[:80]
     out: list[dict] = []
@@ -438,6 +463,8 @@ def api_stock():
     period = (request.args.get("period") or "d").strip()
     if not code:
         return jsonify({"error": "缺少 code"}), 400
+    if not _valid_code(code):
+        return jsonify({"error": "非法股票代码"}), 400
     if period not in _PERIODS:
         return jsonify({"error": "period 只能是 d / w / m"}), 400
     market = _market(code)
@@ -485,11 +512,17 @@ def _load_json(path):
 def _date_cut(dates, months):
     if not months:
         return 0
-    last = str(dates[-1]).split("-")
-    y, m, dd = int(last[0]), int(last[1]), int(last[2])
+    last = str(dates[-1])
+    y, m, dd = int(last[:4]), int(last[5:7]), int(last[8:10])
     total = y * 12 + (m - 1) - months
     cy, cm = divmod(total, 12)
-    cut = "%04d-%02d-%02d" % (cy, cm + 1, dd)
+    # 审计修复 #3：目标月可能没有 dd 号（如 3-31 回看 1 月 → 2-31 不存在）。
+    # clamp 到目标月最后一天；末日恰为月末时按「整月回看」（取目标月 1 号为界），
+    # 避免非法日期字符串把整个目标月排除掉。
+    if dd >= calendar.monthrange(y, m)[1]:
+        cut = "%04d-%02d-01" % (cy, cm + 1)
+    else:
+        cut = "%04d-%02d-%02d" % (cy, cm + 1, min(dd, calendar.monthrange(cy, cm + 1)[1]))
     for i, d in enumerate(dates):
         if str(d) >= cut:
             return i
@@ -508,6 +541,8 @@ def api_relative():
     code = (request.args.get("code") or "").strip()
     if not code:
         return jsonify({"ok": False, "error": "缺少 code"}), 400
+    if not _valid_code(code):
+        return jsonify({"ok": False, "error": "非法股票代码"}), 400
     try:
         months = int(request.args.get("months") or 12)
     except (TypeError, ValueError):
@@ -675,6 +710,10 @@ def _ann_sources(st: dict) -> dict:
     for k, v in (st.get("sources") or {}).items():
         out[k] = {"ok": bool(v.get("ok")), "at": v.get("at"), "error": v.get("error") or "",
                   "total": v.get("total"), "fetched": v.get("fetched")}
+        if v.get("note"):
+            out[k]["note"] = v["note"]
+        if v.get("covered") is False:
+            out[k]["covered"] = False
     return out
 
 
@@ -685,9 +724,14 @@ def api_announce():
     GET /api/announce?code=sz300979&page=1&page_size=20&category=fin&q=业绩&from=2026-01-01&to=&date=&anchor=
     GET /api/announce?code=sz300979&markers=1   → 按日期聚合的公告（K 线标记用，只要 tier=major）
     """
-    code = announce_mod.code_key(request.args.get("code"))
+    try:
+        code = announce_mod.code_key(request.args.get("code"))
+    except ValueError:
+        return jsonify({"ok": False, "error": "非法股票代码"}), 400
     if not code:
         return jsonify({"ok": False, "error": "缺少 code"}), 400
+    if not _valid_code(code):
+        return jsonify({"ok": False, "error": "非法股票代码"}), 400
     if not (code.startswith("sh") or code.startswith("sz")):
         return jsonify({"ok": False, "error": "公告目前只覆盖 A 股（沪深）", "code": code}), 200
 
@@ -747,10 +791,15 @@ def api_announce():
 @app.get("/api/announce/detail")
 def api_announce_detail():
     """某条公告的「结构化摘要」（规则抽取，逐条引用原文）。按需下载 PDF → pypdf → 摘要 → 缓存。"""
-    code = announce_mod.code_key(request.args.get("code"))
+    try:
+        code = announce_mod.code_key(request.args.get("code"))
+    except ValueError:
+        return jsonify({"ok": False, "error": "非法股票代码"}), 400
     aid = (request.args.get("id") or "").strip()
     if not code or not aid:
         return jsonify({"ok": False, "error": "缺少 code 或 id"}), 400
+    if not _valid_code(code):
+        return jsonify({"ok": False, "error": "非法股票代码"}), 400
     try:
         r = announce_mod.summary_for(code, aid, force=(request.args.get("force") == "1"))
     except Exception as e:  # noqa: BLE001
@@ -771,8 +820,15 @@ def api_announce_detail():
 def api_announce_digest():
     """自选股公告动态：读已有缓存汇总「重要」公告；没缓存的代码放 missing（fill=1 时顺手抓几只）。"""
     raw = (request.args.get("codes") or "").strip()
-    codes = [announce_mod.code_key(c) for c in raw.split(",") if c.strip()]
-    codes = [c for c in codes if c.startswith(("sh", "sz"))][:80]
+    codes = []
+    for c in raw.split(","):
+        if not c.strip():
+            continue
+        try:
+            codes.append(announce_mod.code_key(c))
+        except ValueError:
+            continue
+    codes = [c for c in codes if _valid_code(c) and c.startswith(("sh", "sz"))][:80]
     if not codes:
         return jsonify({"ok": True, "n": 0, "items": [], "missing": [], "have": []})
     try:
@@ -802,9 +858,14 @@ def api_finance():
     GET /api/finance?code=sh600519[&refresh=1]
     口径：合并报表；利润表/现金流量表为年初至今累计；单季度 = 本期累计 − 上期累计；金额单位 元；缺失 null 不补 0。
     """
-    code = announce_mod.code_key(request.args.get("code"))
+    try:
+        code = announce_mod.code_key(request.args.get("code"))
+    except ValueError:
+        return jsonify({"ok": False, "error": "非法股票代码"}), 400
     if not code:
         return jsonify({"ok": False, "error": "缺少 code"}), 400
+    if not _valid_code(code):
+        return jsonify({"ok": False, "error": "非法股票代码"}), 400
     if not (code.startswith("sh") or code.startswith("sz")):
         return jsonify({"ok": False, "error": "基本面目前只覆盖 A 股（沪深）", "code": code})
     if request.args.get("refresh") == "1":
@@ -821,9 +882,14 @@ def api_finance():
 @app.get("/api/finance/peer")
 def api_finance_peer():
     """同行比较：同一申万一级行业内（抽样 ≤30 家）最新年报的 7 个指标分布 + 本股位置。"""
-    code = announce_mod.code_key(request.args.get("code"))
+    try:
+        code = announce_mod.code_key(request.args.get("code"))
+    except ValueError:
+        return jsonify({"ok": False, "error": "非法股票代码"}), 400
     if not code:
         return jsonify({"ok": False, "error": "缺少 code"}), 400
+    if not _valid_code(code):
+        return jsonify({"ok": False, "error": "非法股票代码"}), 400
     if not (code.startswith("sh") or code.startswith("sz")):
         return jsonify({"ok": False, "error": "基本面目前只覆盖 A 股（沪深）"})
     try:

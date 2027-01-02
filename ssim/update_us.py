@@ -52,7 +52,7 @@ def fetch_and_update(code: str, rebuild: bool = True) -> dict:
             _save(raw)
             if rebuild:
                 from . import panel
-                panel.build_all(verbose=False, market="us")
+                panel.build_all(verbose=False, market="us")   # 内部 invalidate_caches()
         last = new["d"][-1]
         return {"code": code, "changed": bool(changed), "n_new": int(n_new),
                 "last": "%d-%02d-%02d" % (last // 10000, last // 100 % 100, last % 100)}

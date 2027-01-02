@@ -26,6 +26,7 @@ from pathlib import Path
 import requests
 
 from quality import STATUS_LABELS
+from _util import num as _num, write_json
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
@@ -58,11 +59,7 @@ def _get(url: str, params: dict | None = None, headers: dict | None = None,
     raise RuntimeError(f"请求失败 {url} -> {last}")
 
 
-def _num(v) -> float | None:
-    try:
-        return float(str(v).replace(",", "").replace("%", "").strip())
-    except (TypeError, ValueError):
-        return None
+# _num 来自 _util：NaN / ±inf 一律 None（NaN 是 truthy，不能流进份额/JSON）
 
 
 # --------------------------------------------------------------------------- #
@@ -119,7 +116,8 @@ def _fetch_szse_xlsx(day: str) -> list[dict]:
             code = code[:-2]
         code = code.zfill(6)
         size = _num(row.iloc[3])
-        if not size:
+        # NaN 是 truthy：空单元格必须显式判 None/0，不能靠 `not size`
+        if size is None or size <= 0:
             continue
         out.append({"date": str(row.iloc[0]).strip()[:10] or day, "market": "SZ",
                     "code": code, "name": str(row.iloc[2]).strip(),
@@ -199,7 +197,7 @@ def _save_day_meta(day: str, meta: dict) -> None:
         log[day] = meta
         for k in sorted(log)[:-90]:
             log.pop(k, None)
-        fp.write_text(json.dumps(log, ensure_ascii=False), encoding="utf-8")
+        write_json(fp, log)
     except Exception:  # noqa: BLE001
         pass
 

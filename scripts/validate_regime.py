@@ -45,6 +45,9 @@ TEST_START = "2024-01-02"
 # 1) 特征（全部因果：值只依赖 ≤ T 的数据）
 # --------------------------------------------------------------------------- #
 def _limit_thresholds(codes: list[str], names: list[str]) -> np.ndarray:
+    """涨跌停阈值。注意：names 是面板**当前**名称快照（data/universe.json 只有 code/name，
+    无历史名称可用）——ST/新股判定按当前名称近似整段历史，历史曾 ST/摘帽、曾为新股的
+    股票存在口径误差（b_limit_net 特征受影响）。"""
     th = np.full(len(codes), 9.8)
     for i, (c, n) in enumerate(zip(codes, names)):
         code = c[-6:]
@@ -284,6 +287,8 @@ def build_features(p=None) -> dict:
         "panel": "data/panels/panel_d.npz",
         "start": dates[0], "end": dates[-1], "n_days": T, "n_stocks": N,
         "n_industries": K,
+        "limit_threshold_caveat": "涨跌停/新股判定按当前名称近似整段历史（无历史名称数据），历史曾ST/摘帽存在口径误差",
+        "phase_caveat": "市场阶段三分位用全样本分位切分（描述性口径，非样本外规则）",
         "etf_start": str(pd.Series(w.index[w.notna().all(axis=1)]).min()),
         "etf_end": str(pd.Series(w.index[w.notna().all(axis=1)]).max()),
         "etf_n_days": int(w.notna().all(axis=1).sum()),
@@ -503,6 +508,8 @@ def _test_expanding_table(d: dict, reps: int, rng, spec: dict | None = None) -> 
 
 
 def _stability(d: dict, spec: dict | None = None) -> dict:
+    """年度/市场阶段稳定性。口径说明：市场阶段的三分位阈值用**全样本**（含测试期）
+    收益分位切分，属描述性分层，不是可交易的样本外规则。"""
     dates = np.asarray(d["dates"])
     years = np.array([s[:4] for s in dates])
     spec = spec or FEATURE_SPEC
@@ -761,6 +768,7 @@ def main(reps: int = 2000, seed: int = 20261230) -> dict:
 
     # ---- 控制台摘要 ----
     print(f"[done] {time.time() - t0:.0f}s  ->  {OUT_DIR / 'results.json'}")
+    print("口径说明：涨跌停/新股按当前名称近似（历史曾ST/摘帽有误差）；市场阶段三分位为全样本描述性口径")
     print("通过全部 5 条的（特征×期限×目标）:")
     for r in rows:
         if r["passed"]:

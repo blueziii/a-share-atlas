@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from quality import STATUS_LABELS
+from _util import num as _num, write_json
 
 import requests
 
@@ -25,19 +26,26 @@ INDEXES = [
 ]
 
 
-def _num(v):
-    try:
-        return float(str(v).replace(",", "").strip())
-    except (TypeError, ValueError):
-        return None
+# _num 来自 _util：NaN / ±inf 一律 None
+
+
+def _session() -> requests.Session:
+    """复用 Session（连接池 + keep-alive）；线程安全由 requests/urllib3 保证。"""
+    global _SESS
+    if _SESS is None:
+        _SESS = requests.Session()
+        _SESS.trust_env = False
+    return _SESS
+
+
+_SESS = None
 
 
 def _get(url, params=None, timeout=25, retries=3):
     last = None
+    s = _session()
     for i in range(retries):
         try:
-            s = requests.Session()
-            s.trust_env = False
             r = s.get(url, params=params, headers=SINA_HEAD, timeout=timeout)
             if r.status_code == 200:
                 return r
@@ -111,15 +119,16 @@ def _list_page(page: int) -> dict:
             "price": _num(x.get("trade")),
             "amount": _num(x.get("amount")) or 0.0,
         })
-    return {"page": page, "ok": bool(out), "rows": out, "raw": len(arr), "dropped": dropped,
-            "error": "" if out else "空页"}
+    # 「抓到了但整页都无效」≠「没抓到」：接口成功返回了数据就不算失败页，
+    # 完整性由 actual == total 判定（缺的股票会让 status=partial，而不是反复补抓）。
+    ok = bool(out) or bool(arr)
+    return {"page": page, "ok": ok, "rows": out, "raw": len(arr), "dropped": dropped,
+            "error": "" if ok else "空页"}
 
 
 def _save_stock_status(meta: dict) -> None:
     try:
-        DATA.mkdir(exist_ok=True)
-        (DATA / "stocks_status.json").write_text(
-            json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+        write_json(DATA / "stocks_status.json", meta)
     except Exception:  # noqa: BLE001
         pass
 
@@ -158,14 +167,14 @@ def fetch_stock_list(max_age: float = 240.0) -> dict:
     pages = (total + 99) // 100
     with ThreadPoolExecutor(max_workers=8) as ex:
         parts = list(ex.map(_list_page, range(1, pages + 1)))
-    for attempt in range(3):                   # 有页失败（限流/超时）→ 补抓
+    for attempt in range(3):                   # 有页失败（限流/超时）→ 限速串行补抓
         bad = [i for i, p in enumerate(parts) if not p["ok"]]
         if not bad:
             break
         time.sleep(1.0 + attempt)
-        with ThreadPoolExecutor(max_workers=4) as ex:
-            for i, p in zip(bad, ex.map(_list_page, [i + 1 for i in bad])):
-                parts[i] = p
+        for i in bad:
+            parts[i] = _list_page(i + 1)
+            time.sleep(0.15)                   # 每页间隔，避免补抓再触发限流
 
     rows, raw, dropped, bad_pages = [], 0, 0, []
     for i, p in enumerate(parts):
@@ -217,8 +226,7 @@ def fetch_stock_list(max_age: float = 240.0) -> dict:
     _save_stock_status({k: v for k, v in out.items() if k not in ("rows",)})
     if complete:
         try:
-            DATA.mkdir(exist_ok=True)
-            cache.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+            write_json(cache, out)
         except Exception:  # noqa: BLE001
             pass
     return out

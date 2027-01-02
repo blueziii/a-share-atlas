@@ -26,6 +26,8 @@ from pathlib import Path
 
 import requests
 
+from _util import RefreshGate, dumps_clean
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 for _p in (str(HERE), str(ROOT)):
@@ -98,15 +100,23 @@ def _query(code: str, start: str, end: str, page_size: int = PAGE) -> list:
     return out
 
 
-def _query_retry(code: str, start: str, end: str) -> list:
-    """带重试 + 完整度检查（SWS 偶发只返回一部分页）。"""
-    last = []
+def _query_retry(code: str, start: str, end: str, expect_codes: int | None = None) -> list:
+    """带重试 + 完整度检查（SWS 偶发只返回一部分页/一部分行业）。
+
+    expect_codes：期望覆盖的行业代码数（快照=31）。不足则重试；重试用尽仍不足
+    时返回已拿到的部分（调用方按缺口降级），绝不把部分结果当完整。
+    """
+    last: list = []
     for attempt in range(3):
         try:
             rows = _query(code, start, end)
             if rows:
-                return rows
-            last = rows
+                if expect_codes is None:
+                    return rows
+                got = {str(x.get("swindexcode") or "") for x in rows} - {""}
+                if len(got) >= expect_codes:
+                    return rows
+            last = rows or last
         except Exception:  # noqa: BLE001
             pass
         time.sleep(0.8 * (attempt + 1))
@@ -126,7 +136,9 @@ def load() -> dict | None:
 def save(st: dict) -> None:
     try:
         DATA.mkdir(exist_ok=True)
-        PATH.write_text(json.dumps(st, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        tmp = PATH.with_suffix(".tmp")
+        tmp.write_text(dumps_clean(st, separators=(",", ":")), encoding="utf-8")
+        tmp.replace(PATH)
     except Exception:  # noqa: BLE001
         pass
 
@@ -167,7 +179,32 @@ def _build_snapshot(snap_rows: list) -> list:
     return out
 
 
+_GATE = RefreshGate()
+_FAIL_AT = [0.0]
+_FAIL_NEG_TTL = 180.0        # 抓取失败后 3 分钟内不重试，故障期不再每请求打上游
+EXPECTED_IND = 31            # 申万一级行业总数
+
+
 def refresh(force: bool = False) -> dict:
+    """去重门 + 失败负 TTL 包装：同一时刻只抓一次。"""
+    got, busy = _GATE.try_enter()
+    if not got:
+        return busy
+    try:
+        if not force and _FAIL_AT[0] and time.time() - _FAIL_AT[0] < _FAIL_NEG_TTL:
+            return {"ok": False, "cached": True, "error": "上次刷新失败，稍后自动重试",
+                    "retry_after_sec": round(_FAIL_NEG_TTL - (time.time() - _FAIL_AT[0]))}
+        out = _refresh_impl(force)
+        _FAIL_AT[0] = 0.0 if out.get("ok") else time.time()
+        return out
+    except Exception:
+        _FAIL_AT[0] = time.time()
+        raise
+    finally:
+        _GATE.leave()
+
+
+def _refresh_impl(force: bool = False) -> dict:
     old = load()
     if old and not force:
         try:
@@ -176,31 +213,44 @@ def refresh(force: bool = False) -> dict:
         except Exception:  # noqa: BLE001
             pass
     asof = _today_asof()
-    # 1) 当日快照
-    snap_rows = _query_retry("all", asof, asof)
+    # 1) 当日快照（完整度：必须覆盖 31 个行业，缺行业重试）
+    snap_rows = _query_retry("all", asof, asof, expect_codes=EXPECTED_IND)
     if not snap_rows:
         # 可能今天还没出数据：往回找最近 14 天
         try:
             d = datetime.strptime(asof, "%Y-%m-%d").date() - timedelta(days=14)
-            snap_rows = _query_retry("all", d.isoformat(), asof)
+            snap_rows = _query_retry("all", d.isoformat(), asof, expect_codes=EXPECTED_IND)
         except Exception:  # noqa: BLE001
             snap_rows = []
     if snap_rows:
         asof = max(str(x.get("bargaindate"))[:10] for x in snap_rows)
+        # 回退区间查询会带回多天：快照只留最新一天（否则 snapshot 会有 14×31 行）
+        snap_rows = [x for x in snap_rows if str(x.get("bargaindate"))[:10] == asof]
     if not snap_rows and old:
         return {"ok": True, "cached": True, "stale": True, "asof": old.get("asof"),
                 "error": "当日行业快照抓取失败，沿用旧缓存"}
 
-    # 2) 历史日线（2023-01-01 → asof）
-    hist_rows = _query_retry("all", HIST_START, asof)
+    # 2) 历史日线：有旧缓存则增量（末日期 − 10 天起重抓，识别修订），首次全量
+    old_hist = _old_hist_maps(old)
+    if old_hist:
+        last_hist = max(old_hist["dates"])
+        try:
+            hist_start = (datetime.strptime(last_hist, "%Y-%m-%d")
+                          - timedelta(days=10)).strftime("%Y-%m-%d")
+        except Exception:  # noqa: BLE001
+            hist_start = HIST_START
+        hist_start = max(HIST_START, hist_start)
+    else:
+        hist_start = HIST_START
+    hist_rows = _query_retry("all", hist_start, asof)
     if not hist_rows:
         if old:
             return {"ok": True, "cached": True, "stale": True, "asof": old.get("asof"),
                     "error": "行业历史抓取失败，沿用旧缓存"}
         return {"ok": False, "error": "申万一级行业数据抓取失败", "asof": asof}
 
-    # 3) 组装配列
-    by_code = {}
+    # 3) 组装配列：新行覆盖旧值（识别修订），再按日期对齐
+    by_code = old_hist["by_code"] if old_hist else {}
     for x in hist_rows:
         c = str(x.get("swindexcode") or "")
         dd = str(x.get("bargaindate") or "")[:10]
@@ -214,15 +264,28 @@ def refresh(force: bool = False) -> dict:
     close, pe, pb = {}, {}, {}
     for c in codes:
         m = by_code.get(c) or {}
-        close[c] = [round(_f((m.get(d) or {}).get("closeindex")), 2) if m.get(d) else None for d in dates]
+        close[c] = [round(_f((m.get(d) or {}).get("closeindex")), 2)
+                    if (m.get(d) and _f((m.get(d) or {}).get("closeindex")) is not None) else None
+                    for d in dates]
         pe[c] = [_clean_pos((m.get(d) or {}).get("pe")) for d in dates]
         pb[c] = [_clean_pos((m.get(d) or {}).get("pb")) for d in dates]
 
-    assert len(dates) == len(set(dates)) and dates == sorted(dates), "sw_industry 日期非升序/有重复"
+    # 显式校验（assert 在 python -O 下会被剥离）：失败回退旧缓存，不落非法数据
+    def _invalid(msg):
+        if old:
+            return {"ok": True, "cached": True, "stale": True, "asof": old.get("asof"),
+                    "error": "行业数据校验失败：" + msg}
+        return {"ok": False, "error": "行业数据校验失败：" + msg, "asof": asof}
+
+    if not dates or not codes:
+        return _invalid("行业数据为空")
+    if len(dates) != len(set(dates)) or dates != sorted(dates):
+        return _invalid("日期非升序/有重复")
     for c in codes:
-        assert len(close[c]) == len(pe[c]) == len(pb[c]) == len(dates), "sw_industry 数组长度不一致: " + str(c)
-        assert all(v is None or v > 0 for v in (pe[c] or [])), "sw_industry PE 出现 <=0 的非法值: " + str(c)
-        assert all(v is None or v > 0 for v in (pb[c] or [])), "sw_industry PB 出现 <=0 的非法值: " + str(c)
+        if not (len(close[c]) == len(pe[c]) == len(pb[c]) == len(dates)):
+            return _invalid("数组长度不一致: " + str(c))
+        if any(v is not None and v <= 0 for v in pe[c] + pb[c]):
+            return _invalid("PE/PB 出现 <=0 的非法值: " + str(c))
     missing_values = {
         "close": sum(1 for c in codes for v in (close[c] or []) if v is None),
         "pe": sum(1 for c in codes for v in (pe[c] or []) if v is None),
@@ -243,13 +306,32 @@ def refresh(force: bool = False) -> dict:
         "stale": False,
         "note": NOTE,
         "quality": {"dates_unique": True, "dates_ascending": True, "lengths_ok": True,
-                    "missing_values": missing_values},
+                    "missing_values": missing_values,
+                    "snapshot_complete": len({s["code"] for s in snap}) >= EXPECTED_IND},
     }
-    if not dates or not codes:
-        st["ok"] = False
-        st["error"] = "行业数据为空"
     save(st)
     return {"ok": True, "cached": False, "asof": asof, "n_days": len(dates), "n_ind": len(codes)}
+
+
+def _old_hist_maps(old: dict | None) -> dict | None:
+    """把旧缓存的配列还原成 {code: {date: {closeindex/pe/pb}}}，供增量合并。"""
+    if not old or not old.get("ok"):
+        return None
+    dates = old.get("dates") or []
+    close, pe, pb = old.get("close") or {}, old.get("pe") or {}, old.get("pb") or {}
+    codes = [i.get("code") for i in old.get("indices") or [] if i.get("code")]
+    if not dates or not codes:
+        return None
+    by_code: dict = {}
+    for c in codes:
+        cl, pv, bv = close.get(c) or [], pe.get(c) or [], pb.get(c) or []
+        if not (len(cl) == len(pv) == len(bv) == len(dates)):
+            return None                     # 旧缓存结构不齐 → 放弃增量，全量重抓
+        m = {}
+        for i, d in enumerate(dates):
+            m[d] = {"closeindex": cl[i], "pe": pv[i], "pb": bv[i]}
+        by_code[c] = m
+    return {"dates": dates, "by_code": by_code}
 
 
 def payload() -> dict:

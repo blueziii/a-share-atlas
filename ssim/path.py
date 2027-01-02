@@ -16,6 +16,8 @@ z 表用历史标定：把「k 期对数收益 / (σ·√k)」的 10% / 90% 分�
 from __future__ import annotations
 
 import json
+import os
+import threading
 import time
 
 import numpy as np
@@ -74,9 +76,11 @@ def calibrate(period: str, H: int, n_samp: int = 120000, seed: int = 7, save: bo
         return float(np.nansum(inside) / max(1, ok.sum()) * 100.0)
 
     # ---- 3 折按时间：用更早的样本标 z，在后面的 fold 上数覆盖率 ----
+    # fold0 没有更早样本可训练（tr 恒空），从 fold1 起做真正的样本外；
+    # 名义"3 折"实为 2 个样本外 fold，字段如实标注（2027-01-02 审计修复）。
     cuts = [0, T // 3, 2 * T // 3, T]
     folds = []
-    for f in range(3):
+    for f in range(1, 3):
         tr = idx[:, 0] < cuts[f]                       # 只用更早的样本标 z
         te = (idx[:, 0] >= cuts[f]) & (idx[:, 0] < cuts[f + 1])
         if tr.sum() < 1000 or te.sum() < 500:
@@ -92,21 +96,33 @@ def calibrate(period: str, H: int, n_samp: int = 120000, seed: int = 7, save: bo
         "z": [{"k": int(k), "z_lo": round(float(a), 4), "z_hi": round(float(b), 4)}
               for k, a, b in zip(ks, zl, zh)],
         "coverage": {"folds": folds,
+                     "n_folds": len(folds),
                      "fold_mean": round(float(np.mean([f["coverage"] for f in folds])), 1)
                      if folds else None,
                      "in_sample": cov_all},
         "calibrated_at": time.strftime("%Y-%m-%d %H:%M"),
     }
     if save:
-        _z_file(period, H, market).write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+        fp = _z_file(period, H, market)
+        tmp = str(fp) + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(out, ensure_ascii=False))
+        os.replace(tmp, fp)
     return out
+
+
+_Z_LOCK = threading.Lock()
 
 
 def z_table(period: str, H: int, market: str = "cn") -> dict:
     fp = _z_file(period, H, market)
-    if not fp.exists():
+    if fp.exists():
+        return json.loads(fp.read_text(encoding="utf-8"))
+    # 缺失时就地标定（读接口的写副作用收敛：锁防并发重复标定；原子写见 calibrate）
+    with _Z_LOCK:
+        if fp.exists():
+            return json.loads(fp.read_text(encoding="utf-8"))
         return calibrate(period, H, market=market)
-    return json.loads(fp.read_text(encoding="utf-8"))
 
 
 # ------------------------------------------------------------------ 80% 区间
@@ -115,6 +131,10 @@ def band(period: str, code: str, i1: int, H: int, market: str = "cn") -> dict:
     j = p.pos.get(code)
     if j is None:
         raise ValueError(f"面板里没有 {code}")
+    if not (0 <= i1 < p.T):
+        raise ValueError("as_of 越界")
+    if H < 1 or H > 1000:
+        raise ValueError("H 必须在 1~1000 之间")
     lc, sig = _lc_sigma(period, market)
     p0 = float(np.exp(lc[i1, j]))
     sv = float(sig[i1, j])
@@ -160,6 +180,14 @@ def path(period: str, code: str, i1: int, L: int, H: int, k_scen: int = 30,
          market: str = "cn", kept_refs: list[tuple] | None = None) -> dict:
     p = load_panel(period, market)
     j = p.pos.get(code)
+    if j is None:
+        raise ValueError(f"面板里没有 {code}")
+    if not (0 <= i1 < p.T):
+        raise ValueError("as_of 越界")
+    if H < 1 or H > 1000:
+        raise ValueError("H 必须在 1~1000 之间")
+    if L < 2 or L > 2000:
+        raise ValueError("L 必须在 2~2000 之间")
     lc, sig = _lc_sigma(period, market)
     p0 = float(np.exp(lc[i1, j]))
     sv = float(sig[i1, j])

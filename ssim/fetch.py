@@ -26,7 +26,8 @@ def http_get(url: str, timeout: int = 25, retries: int = 3,
             req = urllib.request.Request(url, headers=UA)
             return urllib.request.urlopen(req, timeout=timeout).read().decode(encoding, "ignore")
         except Exception:
-            time.sleep(0.3 * (a + 1))
+            # 指数退避：0.5 / 1.5 / 3.5s（原 0.3/0.6/0.9 太密，限流时越retry越糟）
+            time.sleep(0.5 + a * 1.5)
     return None
 
 

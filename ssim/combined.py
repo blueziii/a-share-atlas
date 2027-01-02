@@ -8,9 +8,15 @@
 """
 from __future__ import annotations
 
+import sys
 from bisect import bisect_right
 
 from .analog import searcher
+
+
+def _cross_fail(exc: Exception) -> None:
+    """跨市场检索失败不致命（另一市场面板可能没建），但要留痕，不再无声吞掉。"""
+    print(f"[combined] 跨市场检索跳过：{exc}", file=sys.stderr)
 
 
 def market_of(code: str) -> str:
@@ -58,8 +64,8 @@ def search(period: str, code: str, i1: int, L: int, H: int,
                 kept += [(om, s, t, j) for s, t, j in ext.get("kept") or []]
                 n_cand += int(ext.get("n_cand") or 0)
                 n_kept += int(ext.get("n_kept") or 0)
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            _cross_fail(exc)
 
     rows.sort(key=lambda r: -float(r.get("score") or 0))
     return {"code": code, "name": own.get("name"), "L": L, "H": H,
@@ -83,8 +89,8 @@ def kept_refs(period: str, code: str, i1: int, L: int, H: int, k: int = 30,
             if ti1 >= 0 and ti1 - H >= L - 1 and ti1 - L + 1 >= 0:
                 ext = tgt.search(code, ti1, L, H, top=k, query_src=src, query_i1=i1)
                 refs += [(om, s, t, j) for s, t, j in ext.get("kept") or []]
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            _cross_fail(exc)
     refs.sort(key=lambda x: -float(x[1]))
     return refs[:k]
 
@@ -109,7 +115,7 @@ def scan(period: str, code: str, i1: int, L: int, top: int = 15,
                     rr = dict(r)
                     rr["market"] = om
                     rows.append(rr)
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            _cross_fail(exc)
     rows.sort(key=lambda r: -float(r.get("score") or 0))
     return rows[:top]

@@ -24,6 +24,13 @@ def _pct(x, nd=1):
     return "—" if x is None else f"{float(x):.{nd}f}%"
 
 
+def _rng(vals, nd=1):
+    vals = [float(v) for v in vals if v is not None and np.isfinite(v)]
+    if not vals:
+        return "—"
+    return f"{min(vals):.{nd}f}~{max(vals):.{nd}f}"
+
+
 def main() -> int:
     order = [(p, h) for p in config.PERIODS for h in config.HORIZONS[p]]
     cov = {}
@@ -33,8 +40,12 @@ def main() -> int:
             j = json.loads(fp.read_text(encoding="utf-8"))
             cov[(p, h)] = j["coverage"]
 
-    tkj = json.loads((config.DATA / "track.json").read_text(encoding="utf-8"))
-    tk = tkj.get("by_period", {})
+    track_fp = config.DATA / "track.json"
+    if track_fp.exists():
+        tk = json.loads(track_fp.read_text(encoding="utf-8")).get("by_period", {})
+    else:
+        tk = {}
+        print("提示：data/track.json 缺失（先跑 scripts/build_track.py），回放汇总表将全部显示 —", flush=True)
 
     spec = importlib.util.spec_from_file_location(
         "validate_script", os.path.join(ROOT, "scripts", "validate.py"))
@@ -52,19 +63,28 @@ def main() -> int:
     L.append("# 验证报告")
     L.append("")
     L.append(f"> 自动生成：`python scripts/report_validation.py`（{time.strftime('%Y-%m-%d %H:%M')}）。")
-    L.append("> 数据 2019-01 ~ " + str(panel_last()) + "，面板 5163 只。")
+    from ssim import panel as panel_mod
+    _pw = panel_mod.load("w")
+    L.append(f"> 数据 {_pw.dates[0][:7]} ~ {_pw.dates[-1]}，面板 {_pw.N} 只。")
     L.append("")
     L.append("## 一句话")
     L.append("")
+    dir_vals = [v["dir_hit_pct"] for per in tk.values() for v in per.values()
+                if v.get("n") and v.get("dir_hit_pct") is not None]
+    dir_txt = (f"终点方向命中率在 {_rng(dir_vals, 0)}% 之间跳"
+               f"（均值约 {float(np.mean(dir_vals)):.0f}%）——和抛硬币一个量级。"
+               if dir_vals else "终点方向命中率暂无汇总样本（先跑 scripts/build_track.py）。")
     L.append("- **价格方向/幅度不可预测**：紫线（相似片段的 medoid）逐期误差并不比「不涨不跌」的平线小；")
-    L.append("  终点方向命中率在 25%~83% 之间跳（均值约 45%）——和抛硬币一个量级。")
-    L.append("- **能站住的是「幅度/区间」这一层**：80% 区间标定后的 3 折样本外覆盖率在 79.1%~86.5%（名义 80%）。")
+    L.append("  " + dir_txt)
+    fold_vals = [c.get("fold_mean") for c in cov.values()]
+    L.append(f"- **能站住的是「幅度/区间」这一层**：80% 区间标定后的按时间切折样本外覆盖率在 "
+             f"{_rng(fold_vals)}%（名义 80%）。")
     L.append("- 所以页面**不给目标价、不给上涨概率**；紫线只写「可能的样子」。")
     L.append("")
 
     L.append("## 1. 80% 区间：13 个档位的样本外覆盖率")
     L.append("")
-    L.append("`z` 表 = 标准化 k 期对数收益的 10%/90% 分位；按时间切 3 段，用**更早**的样本标 z，")
+    L.append("`z` 表 = 标准化 k 期对数收益的 10%/90% 分位；按时间切段，用**更早**的样本标 z，")
     L.append("在**后面**的段上数实际覆盖率（`coverage.fold_mean`）。")
     L.append("")
     L.append("| 档位 | " + " | ".join(f"{p}{h}" for p, h in order) + " |")
@@ -97,6 +117,9 @@ def main() -> int:
     L.append("| 周期 | 紫线逐期误差 | 不涨不跌平线 | 紫线胜率 | 80% 区间逐期覆盖 |")
     L.append("|---|---|---|---|---|")
     for name, rows in (("周线 H=26", vw), ("日线 H=60", vd)):
+        if not rows:
+            L.append(f"| {name} | 无样本 | — | — | — |")
+            continue
         a = np.array(rows)
         L.append(f"| {name} | {a[:, 0].mean():.2f} pt | {a[:, 1].mean():.2f} pt | "
                  f"{np.mean(a[:, 0] < a[:, 1]) * 100:.0f}% | {a[:, 2].mean() * 100:.1f}% |")
@@ -152,10 +175,16 @@ def main() -> int:
     L.append("")
     L.append("- 紫线与平线的误差差得不多、而且**赢的比例常年不到一半**：紫线没有预测力，这一点别抱幻想。")
     L.append("- 80% 区间的覆盖率是达标的（名义 80%）——但它是**幅度**上的信息（σ·√k），不是方向。")
-    L.append("- 波动本身可预测（corr 0.15~0.28；σ 最高 20% 的样本实际幅度是最低 20% 的 1.3~2.5 倍）——")
+    _corr_vals = [v.get("corr") for v in vol.values() if v.get("n") and v.get("corr") is not None]
+    _ratio_vals = [v.get("ratio") for v in vol.values() if v.get("n") and v.get("ratio") is not None]
+    L.append(f"- 波动本身可预测（corr {_rng(_corr_vals, 2)}；σ 最高 20% 的样本实际幅度是最低 20% 的 "
+             f"{_rng(_ratio_vals, 1)} 倍）——")
     L.append("  这就是「近期波动 / 最坏能跌多深 / 80% 区间」这三样东西能写的原因。")
-    L.append("- 月线只有 96 根、样本少，覆盖率偏宽（85%~86%）；回放汇总里 m1 因 `avail < 3` 不参与。")
+    _pm = panel_mod.load("m")
+    _mcov = [cov[("m", h)].get("fold_mean") for h in config.HORIZONS["m"] if ("m", h) in cov]
+    L.append(f"- 月线只有 {_pm.T} 根、样本少，覆盖率偏宽（{_rng(_mcov)}%）；回放汇总里 m1 因 `avail < 3` 不参与。")
     L.append("- 这些是「这套方法在历史上表现如何」，不是「以后一定这样」。")
+    L.append("- 涨跌停/新股判定按**当前名称**近似（历史曾 ST/摘帽存在口径误差）；市场阶段三分位用全样本分位，属描述性口径。")
     L.append("")
 
     fp = os.path.join(ROOT, "docs", "validation.md")

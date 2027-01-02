@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import os
 from functools import lru_cache
 
 import numpy as np
@@ -15,8 +16,8 @@ from . import config
 from .panel import load as load_panel
 
 
-@lru_cache(maxsize=2)
-def _load(market: str = "cn") -> dict:
+@lru_cache(maxsize=4)
+def _load_impl(market: str, sig: tuple) -> dict:
     fp = config.DATA / ("industry.json" if market == "cn" else f"industry_{market}.json")
     if not fp.exists():
         return {"map": {}}
@@ -24,6 +25,24 @@ def _load(market: str = "cn") -> dict:
         return json.loads(fp.read_text(encoding="utf-8"))
     except Exception:
         return {"map": {}}
+
+
+def _load(market: str = "cn") -> dict:
+    """按文件 mtime/size 签名缓存：industry.json 重建后自动失效。"""
+    fp = config.DATA / ("industry.json" if market == "cn" else f"industry_{market}.json")
+    try:
+        st = os.stat(fp)
+        sig = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        sig = (None, None)
+    return _load_impl(market, sig)
+
+
+def _load_cache_clear() -> None:
+    _load_impl.cache_clear()
+
+
+_load.cache_clear = _load_cache_clear  # type: ignore[attr-defined]  # 兼容旧调用方
 
 
 def industry_of(code: str, market: str = "cn") -> dict | None:

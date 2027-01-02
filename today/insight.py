@@ -126,7 +126,8 @@ def build(j: dict | None) -> dict:
     v = rg.get("volatility") or {}
     v20, vp = _num(v.get("vol20_pct")), _num(v.get("vol20_percentile"))
     if rg.get("ok") and v20 is not None:
-        vol_txt = (f"20 日年化波动 {v20:.1f}%（近 5 年分位 {vp:.0f}%），"
+        pctl_txt = f"近 5 年分位 {vp:.0f}%" if vp is not None else "近 5 年分位暂缺"
+        vol_txt = (f"20 日年化波动 {v20:.1f}%（{pctl_txt}），"
                    f"状态「{v.get('state') or '—'}」")
         if v.get("vol_trend"):
             vol_txt += f"、近期{ v.get('vol_trend') }"
@@ -149,8 +150,10 @@ def build(j: dict | None) -> dict:
     etf_txt = ""
     if e.get("available"):
         m1, m5, streak = _num(e.get("today_money_yi")), _num(e.get("last5_money_yi")), _num(e.get("streak_days"))
+        streak_txt = (f"连续 {streak:.0f} 天{e.get('streak_dir') or ''}" if streak is not None
+                      else "连续天数暂缺")
         etf_txt = (f"核心池 ETF 当日估算净申购 {_signed(m1, 1)} 亿元，近 5 日累计 {_signed(m5, 1)} 亿元，"
-                   f"连续 {streak:.0f} 天{ e.get('streak_dir') or '' }（份额公示日 {e.get('date') or '—'}）。")
+                   f"{streak_txt}（份额公示日 {e.get('date') or '—'}）。")
         if m5 is not None and m5 > 0:
             etf_txt += "按份额法估算为净申购（只描述份额变化，不等于市场资金流入）。"
         elif m5 is not None and m5 < 0:
@@ -197,7 +200,8 @@ def build(j: dict | None) -> dict:
     summary = (f"全市场上涨占比 {up_ratio:.1f}%，{label}；{diff_txt}" if diff_txt
                else f"全市场上涨占比 {up_ratio:.1f}%，{label}。")
     if vol_txt:
-        summary += f" 20日波动 {v20:.1f}%（近5年分位 {vp:.0f}%）。"
+        pctl_short = f"近5年分位 {vp:.0f}%" if vp is not None else "分位暂缺"
+        summary += f" 20日波动 {v20:.1f}%（{pctl_short}）。"
     if etf_txt and e.get("last5_money_yi") is not None:
         summary += f" 核心池 ETF 近5日估算净申购 {_signed(_num(e.get('last5_money_yi')), 1)} 亿元。"
 

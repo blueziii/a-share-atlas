@@ -23,6 +23,8 @@ from datetime import datetime, timedelta
 
 import requests
 
+from _util import RefreshGate, dumps_clean
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
 PATH = os.path.join(DATA, "style_pe.json")
@@ -86,17 +88,19 @@ def save(st: dict) -> None:
     tmp = PATH + ".tmp"
     with _LOCK:
         with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(st, fh, ensure_ascii=False)
+            fh.write(dumps_clean(st))
         os.replace(tmp, PATH)
 
 
 def clean_pe(v):
-    """PE 清洗：空 → None；≤ 0 → None（亏损时 PE 无意义，绝不补 0）。"""
+    """PE 清洗：空/NaN → None；≤ 0 → None（亏损时 PE 无意义，绝不补 0）。"""
     try:
         if v in (None, ""):
             return None
         x = float(v)
     except (TypeError, ValueError):
+        return None
+    if x != x or x in (float("inf"), float("-inf")):   # NaN / inf → 缺失
         return None
     return None if x <= 0 else round(x, 4)
 
@@ -145,7 +149,33 @@ def _merge(rows: list, new_rows: list) -> int:
     return ch
 
 
+_GATE = RefreshGate()
+
+
 def refresh(force: bool = False) -> dict:
+    """增量更新（去重门 + 失败负 TTL）：同一时刻只抓一次；全失败 3 分钟内不重试风暴。"""
+    got, busy = _GATE.try_enter()
+    if not got:
+        return busy
+    try:
+        if not force and _FAIL_AT[0] and time.time() - _FAIL_AT[0] < _FAIL_NEG_TTL:
+            return {"ok": False, "cached": True, "error": "上次刷新失败，稍后自动重试",
+                    "retry_after_sec": round(_FAIL_NEG_TTL - (time.time() - _FAIL_AT[0]))}
+        out = _refresh_impl(force)
+        _FAIL_AT[0] = 0.0 if out.get("ok") else time.time()
+        return out
+    except Exception:
+        _FAIL_AT[0] = time.time()
+        raise
+    finally:
+        _GATE.leave()
+
+
+_FAIL_AT = [0.0]
+_FAIL_NEG_TTL = 180.0
+
+
+def _refresh_impl(force: bool = False) -> dict:
     """增量更新：首次全量（2000-01-04 起）；以后从「最后日期 − 10 天」抓到今天（覆盖最近修订）。"""
     st = load()
     if st and not force:
@@ -185,6 +215,13 @@ def refresh(force: bool = False) -> dict:
         except Exception as e:  # noqa: BLE001
             idx["error"] = str(e)[:160]
             errs.append("%s: %s" % (code, str(e)[:60]))
+    # 全部失败且没有新数据：不推进 updated（否则一次网络抖动会把失败锁死 8 小时）
+    any_new = any((st["indices"].get(c) or {}).get("rows") for c in CODES)
+    if errs and not any_new:
+        st["last_error"] = "; ".join(errs)[:200]
+        save(st)
+        return {"ok": False, "cached": False, "error": st["last_error"],
+                "updated": st.get("updated") or ""}
     st["updated"] = _now()
     st["source"] = dict(SOURCE)
     st["last_error"] = "; ".join(errs)[:200]

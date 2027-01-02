@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import traceback
 import time
 
 import numpy as np
@@ -84,6 +85,44 @@ def _period() -> str:
     if p not in config.PERIODS:
         raise ValueError("period 只能是 d / w / m")
     return p
+
+
+def _arg_int(name: str, default=None, lo: int | None = None,
+             hi: int | None = None) -> int:
+    """整型参数校验：非数字 / 越界一律 ValueError（中文提示 → 400）。"""
+    raw = request.args.get(name)
+    if raw is None or str(raw).strip() == "":
+        if default is None:
+            raise ValueError("缺少参数 %s" % name)
+        v = int(default)
+    else:
+        try:
+            v = int(str(raw).strip())
+        except (TypeError, ValueError):
+            raise ValueError("参数 %s 必须是整数" % name) from None
+    if lo is not None and v < lo:
+        raise ValueError("参数 %s 不能小于 %d" % (name, lo))
+    if hi is not None and v > hi:
+        raise ValueError("参数 %s 不能大于 %d" % (name, hi))
+    return v
+
+
+def _market_arg(default: str = "cn", allow_all: bool = False) -> str:
+    """market 白名单（与 /api/update_all 一致，防拼进文件名）。"""
+    m = (request.args.get("market") or default).strip()
+    allowed = ("cn", "us", "all") if allow_all else ("cn", "us")
+    if m not in allowed:
+        raise ValueError("market 只能是 %s" % " / ".join(allowed))
+    return m
+
+
+def _err(e: Exception):
+    """用户输入错误 → 400 + 中文提示；其它异常 → 500 + 通用消息（详情进日志，不回显内部路径）。"""
+    if isinstance(e, (ValueError, KeyError)):
+        return jsonify({"error": str(e)}), 400
+    app.logger.error("API %s 内部错误：\n%s", request.full_path,
+                     "".join(traceback.format_exception(e)))
+    return jsonify({"error": "内部错误，请稍后再试（详情见服务端日志）"}), 500
 
 
 def _num(v: float, nd: int = 2):
@@ -217,7 +256,7 @@ def api_stocks():
             raise FileNotFoundError("还没有任何市场面板")
         return jsonify({"period": period, "last": last, "counts": counts, "stocks": stocks})
     except Exception as e:  # noqa: BLE001
-        return jsonify({"error": str(e)}), 400
+        return _err(e)
 
 
 @app.get("/api/overview")
@@ -242,13 +281,14 @@ def api_overview():
             "dates": p.dates, "o": col(p.O), "h": col(p.H), "l": col(p.L),
             "c": col(p.C), "v": col(p.V),
             "T": p.T, "last": p.dates[-1],
+            "partial_last": getattr(p, "partial_last", False),
             "defaultL": config.DEFAULT_L[period],
             "defaultH": config.DEFAULT_H[period],
             "horizons": config.HORIZONS[period],
             "price": _num(p.C[-1, j]),
         })
     except Exception as e:  # noqa: BLE001
-        return jsonify({"error": str(e)}), 400
+        return _err(e)
 
 
 @app.get("/api/analog")
@@ -256,12 +296,14 @@ def api_analog():
     try:
         period = _period()
         code = (request.args.get("code") or "").strip()
-        i0 = int(request.args.get("i0", "0"))
-        i1 = int(request.args.get("i1", "0"))
-        H = int(request.args.get("H") or config.DEFAULT_H[period])
+        i0 = _arg_int("i0", default=0, lo=0)
+        i1 = _arg_int("i1", default=0, lo=0)
+        H = _arg_int("H", default=config.DEFAULT_H[period], lo=1, hi=500)
         L = i1 - i0 + 1
         if L < 5:
             raise ValueError("区间至少要 5 根")
+        if L > 1000:
+            raise ValueError("区间最长 1000 根")
         market = combined.market_of(code)
         sr = combined.search(period, code, i1, L, H, top=10)
         rk = risk_mod.risk(period, code, i1, H, market=market)
@@ -280,7 +322,7 @@ def api_analog():
         out["market"] = market
         return jsonify(out)
     except Exception as e:  # noqa: BLE001
-        return jsonify({"error": str(e)}), 400
+        return _err(e)
 
 
 @app.get("/api/trend")
@@ -288,16 +330,16 @@ def api_trend():
     try:
         period = _period()
         code = (request.args.get("code") or "").strip()
-        i1 = int(request.args.get("i1", "0"))
-        L = int(request.args.get("L", "0"))
-        H = int(request.args.get("H") or config.DEFAULT_H[period])
+        i1 = _arg_int("i1", default=0, lo=0)
+        L = _arg_int("L", default=0, lo=1, hi=1000)
+        H = _arg_int("H", default=config.DEFAULT_H[period], lo=1, hi=500)
         market = combined.market_of(code)
         kept = combined.kept_refs(period, code, i1, L, H, k=30)
         b = path_mod.band(period, code, i1, H, market=market)
         pa = path_mod.path(period, code, i1, L, H, market=market, kept_refs=kept)
         return jsonify({"band": b, "path": pa})
     except Exception as e:  # noqa: BLE001
-        return jsonify({"error": str(e)}), 400
+        return _err(e)
 
 
 @app.get("/api/replay")
@@ -306,10 +348,10 @@ def api_replay():
     try:
         period = _period()
         code = (request.args.get("code") or "").strip()
-        i1 = int(request.args.get("i1", "0"))
-        back = int(request.args.get("back", "0"))
-        H = int(request.args.get("H") or config.DEFAULT_H[period])
-        L = int(request.args.get("L") or config.DEFAULT_L[period])
+        i1 = _arg_int("i1", default=0, lo=0)
+        back = _arg_int("back", default=0, lo=1)
+        H = _arg_int("H", default=config.DEFAULT_H[period], lo=1, hi=500)
+        L = _arg_int("L", default=config.DEFAULT_L[period], lo=1, hi=1000)
         market = combined.market_of(code)
         kept = None
         try:
@@ -321,7 +363,7 @@ def api_replay():
         return jsonify(replay_mod.replay(period, code, i1, back, H=H, L=L,
                                          market=market, kept_refs=kept))
     except Exception as e:  # noqa: BLE001
-        return jsonify({"error": str(e)}), 400
+        return _err(e)
 
 
 @app.get("/api/track")
@@ -329,8 +371,8 @@ def api_track():
     """回放汇总（误差追踪）：该档位过去 n 次回放的平均紫线误差 / 平线误差 / 区间命中率。"""
     try:
         period = _period()
-        H = int(request.args.get("H") or config.DEFAULT_H[period])
-        market = (request.args.get("market") or "cn").strip()
+        H = _arg_int("H", default=config.DEFAULT_H[period], lo=1, hi=500)
+        market = _market_arg()
         fp = config.DATA / ("track.json" if market == "cn" else f"track_{market}.json")
         if not fp.exists():
             return jsonify({"available": False,
@@ -347,7 +389,7 @@ def api_track():
             v["rows"] = rows
         return jsonify(v)
     except Exception as e:  # noqa: BLE001
-        return jsonify({"error": str(e)}), 400
+        return _err(e)
 
 
 @app.post("/api/update")
@@ -467,7 +509,10 @@ def api_update_status():
 @app.get("/api/health")
 def api_health():
     """数据/标定自检：一眼看数据到哪天、面板多大、标定和汇总在不在。"""
-    market = (request.args.get("market") or "cn").strip()
+    try:
+        market = _market_arg(allow_all=True)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
     out = {"ok": True, "last": None, "T": 0, "N": 0,
            "band_z": 0, "track": False, "industry": False, "markets": {}}
     try:
@@ -490,7 +535,9 @@ def api_health():
                        markets={market: {"N": p.N, "T": p.T, "last": p.dates[-1]}})
     except Exception as e:  # noqa: BLE001
         out["ok"] = False
-        out["error"] = str(e)
+        out["error"] = "面板暂不可用（详情见服务端日志）" if not isinstance(e, ValueError) else str(e)
+        if not isinstance(e, ValueError):
+            app.logger.error("api_health 内部错误：%s", e)
     out["band_z"] = len(list(config.DATA.glob("band_z_*.json")))
     out["track"] = (config.DATA / "track.json").exists()
     out["industry"] = (config.DATA / "industry.json").exists()

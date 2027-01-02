@@ -25,6 +25,12 @@ def replay(period: str, code: str, i1: int, back: int, H: int | None = None,
         raise ValueError(f"面板里没有 {code}")
     H = int(H or config.DEFAULT_H[period])
     L = int(L or config.DEFAULT_L[period])
+    if H < 1 or H > 1000:
+        raise ValueError("H 必须在 1~1000 之间")
+    if L < 2 or L > 2000:
+        raise ValueError("L 必须在 2~2000 之间")
+    if not (0 <= i1 < p.T):
+        raise ValueError("as_of 越界")
     back = int(back)
     if back < 1:
         raise ValueError("back 必须 >= 1")

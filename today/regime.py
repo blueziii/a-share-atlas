@@ -81,7 +81,13 @@ def _breadth(asof: str, breadth: dict | None, p, t: int) -> dict:
         if t >= 1:
             a0, c0 = p.C[t - 1], p.C[t]
             ok = np.isfinite(a0) & np.isfinite(c0) & (a0 > 0)
-            if ok.any():
+            # 孤儿日防护：当日有效股票太少（单只更新造成的日期行）不算广度，
+            # 避免 1 只股票决定「全市场普涨/普跌」。门槛 = 正常日有效数的 10%。
+            day_valid = int(np.isfinite(c0).sum())
+            col_cnt = np.isfinite(p.C).sum(axis=1)
+            pos = col_cnt[col_cnt > 0]
+            min_n = max(10, int(np.median(pos) * 0.1)) if pos.size else 1
+            if ok.any() and day_valid >= min_n:
                 r1 = c0[ok] / a0[ok] - 1.0
                 n = int(ok.sum())
                 up = int((r1 > 0).sum())
@@ -120,12 +126,12 @@ def _breadth(asof: str, breadth: dict | None, p, t: int) -> dict:
         state = "扩散中"
     elif up_ratio <= 40 and (up20 is None or up20 <= 50):
         state = "收缩中"
-    elif up_ratio >= 50:
+    elif up_ratio > 55:
         state = "偏强"
-    elif up_ratio <= 50:
+    elif up_ratio < 45:
         state = "偏弱"
     else:
-        state = "分化"
+        state = "分化"          # 45%~55%：多空胶着（原 >=50/<=50 写法使该分支不可达）
     return {
         "state": state, "up_ratio": up_ratio, "median_pct": med,
         "up5_ratio": up5, "up20_ratio": up20,
@@ -228,12 +234,17 @@ def _industry(p, t: int, sectors: list[dict] | None) -> dict:
     rows.sort(key=lambda x: -(x["ret20"] if x["ret20"] is not None else -1e9))
 
     # 行业日收益（等权）→ 20 日滚动排名，用于领涨持续时间 & 集中度变化
+    # 全 NaN 行（孤儿日/停牌）nanmean 会告警，抑制之；下游 roll20_at 用 nansum 已安全。
     sr = {}
-    for name, jj in groups.items():
-        cur, prev = p.C[1:, jj], p.C[:-1, jj]
-        with np.errstate(divide="ignore", invalid="ignore"):
-            rr = cur / prev - 1
-        sr[name] = np.nanmean(rr, axis=1)
+    with np.errstate(invalid="ignore"):
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            for name, jj in groups.items():
+                cur, prev = p.C[1:, jj], p.C[:-1, jj]
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    rr = cur / prev - 1
+                sr[name] = np.nanmean(rr, axis=1)
 
     def roll20_at(tt):
         if tt < 20:
@@ -347,6 +358,8 @@ def _etf(national: dict | None) -> dict:
 def build(asof: str, breadth: dict | None = None, sectors: list[dict] | None = None,
           national: dict | None = None) -> dict:
     """返回首页 P1 市场状态块。panel 缺失时返回 ok=False，不阻塞首页其他数据。"""
+    if not asof:
+        return {"ok": False, "reason": "行情日期缺失（指数行情抓取失败），暂不计算市场状态"}
     try:
         p = panel_mod.load("d", "cn")
     except Exception as e:  # noqa: BLE001

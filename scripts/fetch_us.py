@@ -2,7 +2,8 @@
 """抓全美普通股日线（前复权）+ 股票清单。
 
 用法：
-    python scripts/fetch_us.py                 # 全量（约 15~20 分钟）
+    python scripts/fetch_us.py                 # 全量刷新（约 15~20 分钟，旧股票也重抓）
+    python scripts/fetch_us.py --resume        # 断点续抓：跳过旧库里已有的股票，只补缺（不刷新旧数据）
     python scripts/fetch_us.py --limit 50      # 试跑前 50 只（不覆盖全库）
 
 产物（data/ 不进 git）：
@@ -23,7 +24,7 @@ from ssim import config  # noqa: E402
 from ssim import fetch_us  # noqa: E402
 
 
-def main(limit: int | None = None) -> int:
+def main(limit: int | None = None, resume: bool = False) -> int:
     config.RAW.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
 
@@ -31,7 +32,7 @@ def main(limit: int | None = None) -> int:
         print(f"进度 {100.0 * i / max(1, n):.1f}%  {i}/{n}  ok={ok} fail={fail}  {secs:.0f}s",
               flush=True)
 
-    res = fetch_us.fetch_all(limit=limit, progress=cb, workers=32, resume=True)
+    res = fetch_us.fetch_all(limit=limit, progress=cb, workers=32, resume=resume)
     print(f"done 抓到 {res['ok']}，失败 {res['fail']}，用时 {time.time() - t0:.0f}s", flush=True)
     if res["fail"]:
         print("失败样例：", res["fail_examples"], flush=True)
@@ -41,5 +42,10 @@ def main(limit: int | None = None) -> int:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=None)
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--full", action="store_true",
+                   help="全量刷新（默认行为）：所有股票都重抓，旧库数据一并更新")
+    g.add_argument("--resume", action="store_true",
+                   help="断点续抓：跳过旧库已有的股票、只抓缺失的（旧股票数据不会刷新）")
     a = ap.parse_args()
-    sys.exit(main(a.limit))
+    sys.exit(main(a.limit, resume=a.resume))

@@ -8,11 +8,27 @@ import html
 import re
 
 
+def _safe_href(u: str) -> bool:
+    """链接 scheme 白名单：http/https/mailto、相对路径、锚点；javascript: 等一律拒绝。
+    输入已经过 html.escape（协议里的冒号不受影响）。"""
+    u = u.strip()
+    if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", u):
+        return u.split(":", 1)[0].lower() in ("http", "https", "mailto")
+    return True                    # 无 scheme：相对路径 / 锚点 / 协议相对，均放行
+
+
 def _inline(s: str) -> str:
     s = html.escape(s)
     s = re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
     s = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", s)
-    s = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r'<a href="\2">\1</a>', s)
+
+    def _link(m):
+        text, href = m.group(1), m.group(2)
+        if not _safe_href(href):
+            return text            # 不安全 scheme → 只留纯文本
+        return '<a href="%s">%s</a>' % (href, text)
+
+    s = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", _link, s)
     return s
 
 

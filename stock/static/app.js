@@ -12,6 +12,9 @@ const C = { up: _cv('--up') || '#be3627', down: _cv('--down') || '#0b7a63', acce
 const CW = 1280, CPADL = 64, CPADR = 54;
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+/* 审计修复 #15：外链只放行 http(s)，防上游数据注入 javascript: 等 scheme */
+function safeUrl(u) { u = String(u == null ? '' : u).trim(); return /^https?:\/\//i.test(u) ? u : ''; }
+function escUrl(u) { return esc(safeUrl(u)); }
 function fnum(x, nd = 2) { return x == null || !Number.isFinite(Number(x)) ? '—' : Number(x).toFixed(nd); }
 function fpct(x, nd = 2) { return x == null || !Number.isFinite(Number(x)) ? '—' : (Number(x) > 0 ? '+' : '') + Number(x).toFixed(nd) + '%'; }
 function fvol(v) { if (v == null || !Number.isFinite(Number(v))) return '—'; v = Number(v); if (v >= 1e8) return (v / 1e8).toFixed(2) + '亿'; if (v >= 1e4) return (v / 1e4).toFixed(1) + '万'; return v.toFixed(0); }
@@ -45,14 +48,44 @@ function _maArr(vals, n) {
   return out;
 }
 function buildIndCaches() {
+  /* 审计修复 #8：日线优先用后端 /api/stock 的 series（与指标卡同口径，停牌压缩后计算）；
+     周/月线后端不给 series，退回本地按「有效收盘压缩」计算，与后端 _stats 口径一致。 */
+  const se = (state.period === 'd' && D.series) ? D.series : null;
+  const validIdx = [];
+  for (let i = 0; i < D.c.length; i++) if (D.c[i] != null && Number.isFinite(D.c[i])) validIdx.push(i);
+  const closes = validIdx.map(i => D.c[i]);
+  const expand = (vals, nd) => {
+    const out = new Array(D.c.length).fill(null);
+    for (let k = 0; k < vals.length; k++) {
+      const v = vals[k];
+      if (v != null && Number.isFinite(v)) out[validIdx[k]] = nd == null ? v : Number(v.toFixed(nd));
+    }
+    return out;
+  };
+  const maCompact = n => {
+    const vals = new Array(closes.length).fill(null);
+    if (closes.length >= n) {
+      let sum = 0;
+      for (let i = 0; i < closes.length; i++) {
+        sum += closes[i];
+        if (i >= n) sum -= closes[i - n];
+        if (i >= n - 1) vals[i] = sum / n;
+      }
+    }
+    return expand(vals, 2);
+  };
   MA_CACHE = {};
-  [5, 10, 20, 60].forEach(n => { MA_CACHE[n] = _maArr(D.c, n); });
-  VMA_CACHE = _maArr(D.v, 5);
-  const e12 = _emaArr(D.c, 12), e26 = _emaArr(D.c, 26);
-  const dif = D.c.map((v, i) => (e12[i] != null && e26[i] != null) ? e12[i] - e26[i] : null);
-  const dea = _emaArr(dif, 9);
-  const hist = dif.map((v, i) => (v != null && dea[i] != null) ? (v - dea[i]) * 2 : null);
-  MACD_CACHE = { dif, dea, hist };
+  [5, 10, 20, 60].forEach(n => { MA_CACHE[n] = se ? se['ma' + n] : maCompact(n); });
+  VMA_CACHE = _maArr(D.v, 5);   // 量均5 保持原口径（按日历 bar）
+  if (se && se.macd) {
+    MACD_CACHE = { dif: se.macd.dif, dea: se.macd.dea, hist: se.macd.hist };
+  } else {
+    const e12 = _emaArr(closes, 12), e26 = _emaArr(closes, 26);
+    const dif = closes.map((v, i) => (e12[i] != null && e26[i] != null) ? e12[i] - e26[i] : null);
+    const dea = _emaArr(dif, 9);
+    const hist = dif.map((v, i) => (v != null && dea[i] != null) ? (v - dea[i]) * 2 : null);
+    MACD_CACHE = { dif: expand(dif, 3), dea: expand(dea, 3), hist: expand(hist, 3) };
+  }
 }
 function baseView() {
   const cnt = state.range === 'all' ? 0 : (RANGE_BARS[state.period] && RANGE_BARS[state.period][state.range] || 0);
@@ -375,7 +408,7 @@ function renderNotes() {
   if (!list.length) { box.innerHTML = '<div class="notes-empty">还没有记录。想到什么就记一笔（只存在本机，也出现在「我的关注」和「我的研究」）。</div>'; return; }
   box.innerHTML = list.map(r => `<article class="note-item" data-id="${esc(r.id)}">
       <div class="note-meta"><time>${esc(fmtRecTime(r.at))}</time>${r.upd ? `<span>修改于 ${esc(fmtRecTime(r.upd))}</span>` : ''}${(r.tags || []).map(t => `<i class="wtag">${esc(A.tagLabel(t))}</i>`).join('')}</div>
-      ${r.ann ? `<div class="note-ann">关联公告：<a href="${esc(r.ann.url || '#')}" target="_blank" rel="noopener">${esc(r.ann.title || '')}</a>${r.ann.date ? ' · ' + esc(r.ann.date) : ''}</div>` : ''}
+      ${r.ann ? `<div class="note-ann">关联公告：<a href="${escUrl(r.ann.url) || '#'}" target="_blank" rel="noopener">${esc(r.ann.title || '')}</a>${r.ann.date ? ' · ' + esc(r.ann.date) : ''}</div>` : ''}
       <p>${esc(r.text).replace(/\n/g, '<br>')}</p>
       <div class="note-acts"><button type="button" class="wlink" data-nedit="${esc(r.id)}">编辑</button><button type="button" class="wlink note-del" data-id="${esc(r.id)}">删除</button></div>
     </article>`).join('');
@@ -922,8 +955,8 @@ function annItemHtml(it) {
   const hm = dt.length >= 16 ? dt.slice(11, 16) : '';
   const tier = it.tier === 'major' ? ' major' : '';
   const links = [];
-  if (it.url) links.push(`<a href="${esc(it.url)}" target="_blank" rel="noopener">原文 PDF ↗</a>`);
-  if (it.page_url) links.push(`<a href="${esc(it.page_url)}" target="_blank" rel="noopener">披露页 ↗</a>`);
+  if (safeUrl(it.url)) links.push(`<a href="${escUrl(it.url)}" target="_blank" rel="noopener">原文 PDF ↗</a>`);
+  if (safeUrl(it.page_url)) links.push(`<a href="${escUrl(it.page_url)}" target="_blank" rel="noopener">披露页 ↗</a>`);
   links.push(`<button type="button" class="wlink" data-ann-sum="${esc(it.id)}">看摘要</button>`);
   links.push(`<button type="button" class="wlink" data-ann-note="${esc(it.id)}">写研究记录</button>`);
   if (it.event_date) links.push(`<span class="ann-ev">事件日期 ${esc(it.event_date)}</span>`);
@@ -931,7 +964,7 @@ function annItemHtml(it) {
       <div class="ann-date"><b>${esc((it.published_date || '').slice(5))}</b><span>${esc((it.published_date || '').slice(0, 4))}${hm ? ' ' + esc(hm) : ''}</span></div>
       <div class="ann-body">
         <div class="ann-tags"><span class="ann-cat c-${esc(it.category)}">${esc(it.category_cn)}</span><span class="ann-sub">${esc(it.subtype || '')}</span>${it.tier === 'major' ? '<span class="ann-major">重大</span>' : ''}<span class="ann-src">${esc(annSrcName(it.src))}</span></div>
-        <h4 class="ann-t"><a href="${esc(it.page_url || it.url || '#')}" target="_blank" rel="noopener">${esc(it.title)}</a></h4>
+        <h4 class="ann-t"><a href="${escUrl(it.page_url) || escUrl(it.url) || '#'}" target="_blank" rel="noopener">${esc(it.title)}</a></h4>
         <div class="ann-links">${links.join('')}</div>
         <div class="ann-sum" data-ann-sum-box="${esc(it.id)}" hidden></div>
       </div>
@@ -988,7 +1021,7 @@ function annToggleSummary(id, btn) {
 }
 
 function annSumHtml(j, id) {
-  const srcBtn = `<a href="${esc(((annFindItem(id) || {}).url) || '#')}" target="_blank" rel="noopener">看原文 PDF ↗</a>`;
+  const srcBtn = `<a href="${escUrl((annFindItem(id) || {}).url) || '#'}" target="_blank" rel="noopener">看原文 PDF ↗</a>`;
   if (!j || !j.ok) {
     return `<div class="ann-sum-fail"><b>无法自动解析这份公告的 PDF：</b>${esc((j && j.reason) || '解析失败')}。<br>没有生成摘要 —— 请直接看原文：${srcBtn}</div>`;
   }
@@ -1098,6 +1131,7 @@ function renderFinance() {
     $('#finOverview').innerHTML = '<div class="warn">' + esc(j.error || '财务数据暂缺') + '</div>';
     return;
   }
+  const staleNote = j.stale ? '<div class="warn">缓存已超过 24 小时，正在后台刷新；当前展示的是上次抓取的数据。</div>' : '';
   const L = j.latest || {};
   const ind = j.industry || {};
   if (meta) meta.textContent = (j.updated || '').slice(0, 16).replace('T', ' ') + ' 更新 · 共 ' + j.periods_n + ' 期（' + String(j.first_period || '').slice(0, 4) + ' 年起）';
@@ -1111,7 +1145,7 @@ function renderFinance() {
 
   // ---- 概览
   const A = j.annual || [], Q = j.quarters || [], S = j.single_q || [];
-  let h = '<div class="fin-block"><h4>公司概况</h4><dl class="fin-kv">'
+  let h = staleNote + '<div class="fin-block"><h4>公司概况</h4><dl class="fin-kv">'
     + '<div><dt>公司</dt><dd>' + esc(j.name || '') + '（' + esc(j.code) + '）</dd></div>'
     + '<div><dt>申万行业</dt><dd>' + esc(ind.sw1 || '—') + (ind.sw2 ? ' / ' + esc(ind.sw2) : '') + '</dd></div>'
     + '<div><dt>报表口径</dt><dd>合并报表 · 币种 ' + esc(L.cur || 'CNY') + ' · 金额单位 元</dd></div>'
@@ -1210,7 +1244,7 @@ function renderFinance() {
   const P = (j.periods || []);
   let s = '<div class="fin-block"><h4>最近报告期与披露日 <small>报告期结束日 ≠ 披露日</small></h4>'
     + finTbl(['报告期', '类型', '披露日', '数据更新日', '定期报告公告'], P.map(r => [esc(r.d), esc(r.type || '—'), esc(r.notice || '—'), esc(r.update || '—'),
-      r.ann_url ? '<a href="' + esc(r.ann_url) + '" target="_blank" rel="noopener">' + esc((r.ann_title || '公告').slice(0, 26)) + ' ↗</a>' : '—']), 'fin-tbl-num')
+      r.ann_url ? '<a href="' + (escUrl(r.ann_url) || '#') + '" target="_blank" rel="noopener">' + esc((r.ann_title || '公告').slice(0, 26)) + ' ↗</a>' : '—']), 'fin-tbl-num')
     + '<p class="fin-note">披露日 = 数据源的 NOTICE_DATE；原始公告链接来自「巨潮资讯网」定期报告公告（按披露日 ±6 天 + 标题匹配，匹配不上就显示 —）。</p></div>';
   s += '<div class="fin-block"><h4>口径与出处</h4><ul class="fin-src">'
     + '<li>数据来源：东方财富 F10 财务数据（主要指标 / 利润表 / 现金流量表 / 资产负债表 / 主营构成），按报告期原始披露值。</li>'
@@ -1251,7 +1285,7 @@ function renderPeer() {
     const m = M[k];
     return m;
   });
-  let h = '<div class="fin-block"><h4>同行比较 · ' + esc(p.sw1 || '') + ' <small>同一申万一级行业 · 报告期 ' + esc(p.report_date || '—') + ' · 行业共 ' + p.n_total + ' 家，样本 ' + p.sample_n + ' 家' + (p.sample_n < p.n_total ? '（行业过大，等距抽样）' : '') + '</small></h4>'
+  let h = '<div class="fin-block"><h4>同行比较 · ' + esc(p.sw1 || '') + ' <small>同一申万一级行业 · 报告期 ' + esc(p.report_date || '—') + ' · 行业共 ' + p.n_total + ' 家，样本 ' + p.sample_n + ' 家' + (p.sample_n < p.n_total ? '（行业过大，等距抽样）' : '') + (p.mixed_periods_n ? ' · ' + p.mixed_periods_n + ' 家最新年报为其他报告期（混期，比较仅供参考）' : '') + '</small></h4>'
     + '<div class="fin-tw"><table class="fin-tbl fin-tbl-num"><thead><tr><th>指标</th><th>本股</th><th>行业中位</th><th>中间 50% 区间（P25–P75）</th><th>全样本范围</th><th>本股位置</th><th>样本</th></tr></thead><tbody>';
   [['rev_yoy', '营收同比'], ['np_yoy', '归母净利润同比'], ['gross', '毛利率'], ['net_margin', '净利率'], ['roe', 'ROE（加权）'], ['ocf_ps', '每股经营现金流'], ['debt_ratio', '资产负债率']].forEach(([k, lab]) => {
     const m = M[k]; if (!m) return;

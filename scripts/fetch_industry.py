@@ -15,7 +15,35 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from ssim import config, panel  # noqa: E402
-from ssim.fetch import http_get, sina_industry_members  # noqa: E402
+from ssim.fetch import http_get  # noqa: E402
+
+
+def _members_paged(node: str, count: int) -> list[str]:
+    """翻页抓行业成分：每页之间 sleep 0.1s 限速（避免触发新浪限流）。"""
+    out: list[str] = []
+    pages = count // 100 + 2
+    base = ("https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/"
+            "Market_Center.getHQNodeData?page=%d&num=100&sort=symbol&asc=1"
+            "&node=%s&symbol=&_s_r_a=page")
+    for pn in range(1, pages + 1):
+        if pn > 1:
+            time.sleep(0.1)
+        txt = http_get(base % (pn, node))
+        if not txt or not txt.strip().startswith("["):
+            break
+        try:
+            arr = json.loads(txt)
+        except Exception:
+            break
+        if not arr:
+            break
+        for r in arr:
+            sym = str(r.get("symbol") or "")
+            if sym:
+                out.append(sym)
+        if len(arr) < 100:
+            break
+    return out
 
 NODES_URL = ("http://money.finance.sina.com.cn/quotes_service/api/json_v2.php/"
              "Market_Center.getHQNodes")
@@ -56,7 +84,7 @@ def main() -> int:
     counts: dict[str, int] = {}
     for level, nodes in (("sw1", sw1), ("sw2", sw2)):
         for nm, nd in nodes:
-            codes = sina_industry_members(nd, 2000)
+            codes = _members_paged(nd, 2000)
             counts[f"{level}:{nm}"] = len(codes)
             for c in codes:
                 mp.setdefault(c, {})[level] = nm
@@ -64,8 +92,11 @@ def main() -> int:
     out = {"source": "新浪节点树 sw1/sw2（申万一级/二级）",
            "generated_at": time.strftime("%Y-%m-%d %H:%M"),
            "counts": counts, "map": mp}
-    (config.DATA / "industry.json").write_text(json.dumps(out, ensure_ascii=False),
-                                               encoding="utf-8")
+    fp = config.DATA / "industry.json"
+    tmp = str(fp) + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(out, ensure_ascii=False))
+    os.replace(tmp, fp)
     p = panel.load("d")
     cov = sum(1 for c in p.codes if c in mp)
     print(f"sw1 {len(sw1)} 个 / sw2 {len(sw2)} 个，覆盖 {len(mp)} 只；"

@@ -37,6 +37,7 @@ for _p in (str(HERE), str(ROOT)):
 
 import market as market_mod  # noqa: E402
 from ssim import panel as panel_mod  # noqa: E402
+from _util import RefreshGate, dumps_clean  # noqa: E402
 
 DATA = HERE / "data"
 PATH = DATA / "market_history.json"
@@ -66,7 +67,7 @@ def _sig() -> str:
         files.append(Path(panel_mod.panel_path("d", "cn")))
     except Exception:  # noqa: BLE001
         pass
-    items = [("schema", 2)]          # 结构/口径变更时 bump → 旧缓存自动失效
+    items = [("schema", 4)]          # 结构/口径变更时 bump → 旧缓存自动失效（4=孤儿日广度防护）
     for f in files:
         try:
             st = f.stat()
@@ -253,11 +254,16 @@ def _panel_series(p):
     med = [None] * T
     lu = [None] * T
     ld = [None] * T
+    # 孤儿日防护：单只更新可能造出「只有 1 只股票有数据」的日期行，
+    # 其广度/中位数是假值（0%/100%）。有效样本不足正常日 10% 的日子不参与统计。
+    valid_cnt = np.isfinite(C).sum(axis=1)
+    pos_cnt = valid_cnt[valid_cnt > 0]
+    min_n = max(10, int(np.median(pos_cnt) * 0.1)) if pos_cnt.size else 1
     for t in range(1, T):
         r = C[t] / C[t - 1] - 1.0
         ok = np.isfinite(r) & (C[t - 1] > 0)
         n = int(ok.sum())
-        if not n:
+        if not n or int(valid_cnt[t]) < min_n:
             continue
         rr = r[ok] * 100.0
         up_ratio[t] = round(float(np.mean(rr > 0) * 100.0), 1)
@@ -335,26 +341,42 @@ def build_payload() -> dict:
         "note": NOTE,
         "missing": [],
     }
-    # ---- 自动断言：日期唯一 / 严格升序 / 8 数组等长 / 最后日期 / 今日不混入历史 ----
-    assert len(set(all_dates)) == len(all_dates), "dates 有重复"
-    assert all(all_dates[i] < all_dates[i + 1] for i in range(len(all_dates) - 1)), "dates 非严格升序"
+    # ---- 显式校验（assert 在 python -O 下会被剥离）：不变量破坏 → 友好降级 ----
+    def _bad(reason):
+        return {"ok": False, "reason": "市场历史数据校验失败：" + reason}
+
+    if len(set(all_dates)) != len(all_dates):
+        return _bad("dates 有重复")
+    if any(all_dates[i] >= all_dates[i + 1] for i in range(len(all_dates) - 1)):
+        return _bad("dates 非严格升序")
     keys = ("dates", "up_ratio", "up_ratio_ma20", "median_pct", "vol20", "vol20_pctl",
             "limit_up", "limit_down")
     for k in keys:
-        assert len(out[k]) == len(all_dates), f"{k} 长度 != dates"
-    assert all_dates[-1] == asof, "最后日期 != asof"
+        if len(out[k]) != len(all_dates):
+            return _bad(f"{k} 长度 != dates")
+    if all_dates[-1] != asof:
+        return _bad("最后日期 != asof")
     if asof > panel_last:
-        assert all_dates[-2] == panel_last
-        assert out["up_ratio"][-2] is not None
+        if all_dates[-2] != panel_last or out["up_ratio"][-2] is None:
+            return _bad("面板末日对齐失败")
         for k in ("up_ratio", "up_ratio_ma20", "median_pct", "vol20", "vol20_pctl", "limit_up", "limit_down"):
-            assert out[k][-1] is None, f"{k} 末日应为 None"
-    if today.get("panel"):
-        assert today["panel"]["n"] == p.N, "同口径 n != 面板 N"
+            if out[k][-1] is not None:
+                return _bad(f"{k} 末日应为 None")
+    # 同口径家数 < 面板 N（面板含退市/停牌股，快照没有）是正常场景：
+    # 记 warning、按交集口径继续，不再让整个接口炸掉。
+    out["warnings"] = []
+    if today.get("panel") and today["panel"]["n"] != p.N:
+        out["warnings"].append(
+            f"今日同口径快照 {today['panel']['n']} 只 < 面板 {p.N} 只"
+            f"（面板含退市/长期停牌股或快照缺股），今日读数为交集口径")
     return out
 
 
+_GATE = RefreshGate()
+
+
 def payload(force: bool = False) -> dict:
-    """读缓存（按签名），必要时重算。"""
+    """读缓存（按签名），必要时重算。重算走去重门：并发请求不重复全量计算/写文件。"""
     sig = _sig()
     if not force and _CACHE["payload"] is not None and _CACHE["sig"] == sig:
         return _CACHE["payload"]
@@ -366,16 +388,37 @@ def payload(force: bool = False) -> dict:
                 return j
         except Exception:  # noqa: BLE001
             pass
-    out = build_payload()
-    out["_sig"] = sig
-    _CACHE["payload"], _CACHE["sig"] = out, sig
-    if out.get("ok"):
-        try:
-            DATA.mkdir(exist_ok=True)
-            PATH.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-        except Exception:  # noqa: BLE001
-            pass
-    return out
+    got, _busy = _GATE.try_enter()
+    if not got:
+        # 已有重算在跑：有旧结果就先用旧的（标 building），没有就返回占位
+        if _CACHE["payload"] is not None:
+            return dict(_CACHE["payload"], building=True)
+        if PATH.exists():
+            try:
+                j = json.loads(PATH.read_text(encoding="utf-8"))
+                if j.get("ok"):
+                    return dict(j, building=True, stale=True)
+            except Exception:  # noqa: BLE001
+                pass
+        return {"ok": False, "building": True, "reason": "市场历史正在计算，请稍后重试"}
+    try:
+        # 双检：排队期间别的线程可能已经算好同签名结果
+        if not force and _CACHE["payload"] is not None and _CACHE["sig"] == sig:
+            return _CACHE["payload"]
+        out = build_payload()
+        out["_sig"] = sig
+        _CACHE["payload"], _CACHE["sig"] = out, sig
+        if out.get("ok"):
+            try:
+                DATA.mkdir(exist_ok=True)
+                tmp = PATH.with_suffix(".tmp")
+                tmp.write_text(dumps_clean(out, separators=(",", ":")), encoding="utf-8")
+                tmp.replace(PATH)
+            except Exception:  # noqa: BLE001
+                pass
+        return out
+    finally:
+        _GATE.leave()
 
 
 if __name__ == "__main__":

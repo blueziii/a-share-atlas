@@ -46,7 +46,8 @@ def test_glossary_injection():
     assert "import glossary" in app and "GLOSSARY_JSON" in app
     assert "glossary_json=GLOSSARY_JSON" in app
     layout = _text(WEB / "templates" / "layout.html")
-    assert "window.ATLAS_GLOSS = {{ glossary_json|safe }}" in layout
+    # 安全口径（2027-01-02 审计修复）：|tojson 而非 |safe，防 </script> 逃逸
+    assert "window.ATLAS_GLOSS = {{ glossary_json|tojson }}" in layout
     ui = _text(WEB / "assets" / "ui.js")
     assert "resolveGloss" in ui and "global.ATLAS_GLOSS" in ui
     import sys

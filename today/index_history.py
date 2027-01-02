@@ -27,6 +27,7 @@ for _p in (str(HERE), str(ROOT)):
         sys.path.insert(0, _p)
 
 import market as market_mod  # noqa: E402
+from _util import RefreshGate, dumps_clean, num as _num  # noqa: E402
 
 DATA = HERE / "data"
 PATH = DATA / "index_history.json"
@@ -54,9 +55,13 @@ def _fetch_one(code: str) -> dict:
                            timeout=30)
         arr = r.json() if r.status_code == 200 else None
         if isinstance(arr, list) and arr:
-            ds = [str(x.get("day"))[:10] for x in arr if x.get("day")]
-            cl = [round(float(x["close"]), 2) if x.get("close") is not None else None for x in arr
-                  if x.get("day")]
+            ds, cl = [], []
+            for x in arr:
+                if not x.get("day"):
+                    continue
+                ds.append(str(x.get("day"))[:10])
+                v = _num(x.get("close"))
+                cl.append(round(v, 2) if v is not None else None)
             if ds:
                 return {"dates": ds, "close": cl}
     raise RuntimeError("新浪 K 线为空: " + code)
@@ -79,13 +84,38 @@ def load() -> dict | None:
 def save(st: dict) -> None:
     try:
         DATA.mkdir(exist_ok=True)
-        PATH.write_text(json.dumps(st, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        tmp = PATH.with_suffix(".tmp")
+        tmp.write_text(dumps_clean(st, separators=(",", ":")), encoding="utf-8")
+        tmp.replace(PATH)
     except Exception:  # noqa: BLE001
         pass
 
 
+_GATE = RefreshGate()
+_FAIL_AT = [0.0]
+_FAIL_NEG_TTL = 180.0        # 全失败后 3 分钟内不重试：故障期不再每请求打上游
+
+
 def refresh(force: bool = False) -> dict:
-    """抓 9 个指数日线；12h 内不重复抓。失败保留旧缓存并标 stale。"""
+    """抓 9 个指数日线（去重门 + 失败负 TTL）；12h 内不重复抓。失败保留旧缓存并标 stale。"""
+    got, busy = _GATE.try_enter()
+    if not got:
+        return busy
+    try:
+        if not force and _FAIL_AT[0] and time.time() - _FAIL_AT[0] < _FAIL_NEG_TTL:
+            return {"ok": False, "cached": True, "error": "上次刷新失败，稍后自动重试",
+                    "retry_after_sec": round(_FAIL_NEG_TTL - (time.time() - _FAIL_AT[0]))}
+        out = _refresh_impl(force)
+        _FAIL_AT[0] = 0.0 if out.get("ok") else time.time()
+        return out
+    except Exception:
+        _FAIL_AT[0] = time.time()
+        raise
+    finally:
+        _GATE.leave()
+
+
+def _refresh_impl(force: bool = False) -> dict:
     old = load()
     if old and not force:
         try:
@@ -117,13 +147,27 @@ def refresh(force: bool = False) -> dict:
         return out
 
     missing_close = 0
+    clean_indices = []
     for it in indices:
         ds = it.get("dates") or []
         cl = it.get("close") or []
-        assert len(ds) == len(cl), "index_history 长度不一致: " + str(it.get("code"))
-        assert len(set(ds)) == len(ds), "index_history 日期重复: " + str(it.get("code"))
-        assert all(ds[k] < ds[k + 1] for k in range(len(ds) - 1)), "index_history 日期非升序: " + str(it.get("code"))
+        # 显式校验（assert 在 python -O 下会被剥离）：不合格的指数不入库，回退旧缓存
+        if (len(ds) != len(cl) or len(set(ds)) != len(ds)
+                or any(ds[k] >= ds[k + 1] for k in range(len(ds) - 1))):
+            missing.append({"code": it.get("code"), "name": it.get("name"),
+                            "error": "日期/长度校验失败（重复、非升序或长度不一致）"})
+            if old:
+                for o in old.get("indices") or []:
+                    if o.get("code") == it.get("code"):
+                        clean_indices.append(o)
+                        break
+            continue
+        clean_indices.append(it)
         missing_close += sum(1 for v in cl if v is None)
+    indices = clean_indices
+    if not indices:
+        return {"ok": False, "error": "指数日线全部无效", "asof": old.get("asof") if old else None,
+                "indices": [], "missing": missing, "stale": bool(old), "ts": time.time()}
 
     all_last = max(i["end"] for i in indices)
     all_first = min(i["start"] for i in indices)

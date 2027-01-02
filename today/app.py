@@ -22,6 +22,7 @@
 from __future__ import annotations
 
 import json
+import copy
 import threading
 import time
 from pathlib import Path
@@ -32,6 +33,13 @@ import sys
 from flask import Flask, jsonify, make_response, redirect, request
 from werkzeug.middleware.dispatcher import DispatcherMiddleware
 from werkzeug.serving import run_simple
+
+ROOT = Path(__file__).resolve().parent
+# 自举 sys.path：today/ 与项目根都要在（tests / spec 加载方式不一定预先加 today/）。
+# 必须在 import etf_flow 等平级模块之前执行。
+for _p in (str(ROOT), str(ROOT.parent)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 import etf_flow
 import insight
@@ -44,10 +52,9 @@ import market_history
 import index_history
 import sw_industry
 import index_valuation
+from _util import write_json
 
 ROOT = Path(__file__).resolve().parent
-if str(ROOT.parent) not in sys.path:
-    sys.path.insert(0, str(ROOT.parent))
 import glossary  # noqa: E402  (项目根，统一指标解释)
 DATA = ROOT / "data"
 CACHE = DATA / "today_cache.json"
@@ -172,8 +179,7 @@ def _kick() -> None:
             STATE["data"] = d
             STATE["error"] = None
             try:
-                CACHE.parent.mkdir(exist_ok=True)
-                CACHE.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+                write_json(CACHE, d)      # 递归清洗 NaN/inf + tmp/replace 原子写
             except Exception:  # noqa: BLE001
                 pass
         except Exception as e:  # noqa: BLE001
@@ -280,7 +286,9 @@ def api_today():
     stale = age > TTL
     if stale and not STATE["building"]:
         _kick()
-    out = dict(d)
+    # 深拷贝：out 里的 insight/vol_regime/_sync_rotation 会改写嵌套 dict，
+    # 浅拷贝会让请求线程改到 STATE["data"] 共享子树（与后台构建线程无锁竞争）。
+    out = copy.deepcopy(d)
     if not out.get("insight"):
         try:
             out["insight"] = insight.build(out)
@@ -313,6 +321,7 @@ def api_health():
 
 
 _SHARE = {"payload": None, "sig": None}
+_SHARE_LOCK = threading.Lock()
 
 
 def _share_files_sig():
@@ -327,11 +336,23 @@ def _share_files_sig():
 
 
 def load_share_payload() -> dict:
-    """近 5 年核心池 ETF 份额 × 上证指数（日/周/月）—— 读 build_share_history.py 生成的 CSV。"""
+    """近 5 年核心池 ETF 份额 × 上证指数（日/周/月）—— 读 build_share_history.py 生成的 CSV。
+
+    加锁防并发重复全量读；核心池无历史 → 友好错误；首日净申购 = None（不编造 0）；
+    缺收盘价的日子在 missing_price 里标出（金额只按有价部分估算）。
+    """
     sig = _share_files_sig()
     if _SHARE["payload"] is not None and _SHARE.get("sig") == sig:
         return _SHARE["payload"]
+    with _SHARE_LOCK:
+        sig = _share_files_sig()
+        if _SHARE["payload"] is not None and _SHARE.get("sig") == sig:
+            return _SHARE["payload"]
+        out = _load_share_payload_impl(sig)
+        return out
 
+
+def _load_share_payload_impl(sig) -> dict:
     import csv as _csv
     from datetime import date as _date
 
@@ -368,9 +389,15 @@ def load_share_payload() -> dict:
         ok_dates.append(d)
         core_arr.append(sum(vals) / 1e4)          # 亿份
         idx_arr.append(idx[d])
+    if not ok_dates:
+        missing_codes = [c for c in core_codes if not shares.get(c)]
+        return {"ok": False,
+                "error": "核心池 ETF 无可用历史数据（share_hist.csv 里没有覆盖全部核心池的交易日）",
+                "missing_codes": missing_codes, "codes": core_codes}
     etf = {c: [shares[c][d] / 1e4 for d in ok_dates] for c in core_codes}
 
-    net = [0.0] * len(ok_dates)
+    net: list[float | None] = [None] * len(ok_dates)   # 首日没有前一日 → None，不编造 0
+    missing_price: dict[str, list[str]] = {}
     for i in range(1, len(ok_dates)):
         d0, d1 = ok_dates[i - 1], ok_dates[i]
         s = 0.0
@@ -379,6 +406,8 @@ def load_share_payload() -> dict:
             px = closes.get(c, {}).get(d1)
             if px:
                 s += dw * px / 1e4                 # 万份×元 → 万元 → /1e4 → 亿元
+            elif dw:
+                missing_price.setdefault(d1, []).append(c)   # 缺价漏算要可见
         net[i] = round(s, 1)
 
     def _agg(period: str) -> dict:
@@ -400,14 +429,20 @@ def load_share_payload() -> dict:
                 groups.append([])
             groups[-1].append(i)
         x = [ok_dates[g[-1]] for g in groups]
+        # 组内净申购求和：None（首日无基准）不计入；整组都 None → None
+        nets = []
+        for g in groups:
+            vals = [net[i] for i in g if net[i] is not None]
+            nets.append(round(sum(vals), 1) if vals else None)
         return {"x": x,
                 "idx": [round(idx_arr[g[-1]], 2) for g in groups],
                 "core": [round(core_arr[g[-1]], 1) for g in groups],
                 "etf": {c: [round(arr[g[-1]], 1) for g in groups] for c, arr in etf.items()},
-                "net": [round(sum(net[i] for i in g), 1) for g in groups]}
+                "net": nets}
 
     out = {"ok": True, "start": ok_dates[0], "end": ok_dates[-1], "n_days": len(ok_dates),
            "codes": core_codes, "names": {c: n for c, n in core},
+           "missing_price": missing_price,
            "periods": {"d": _agg("d"), "w": _agg("w"), "m": _agg("m")}}
     _SHARE["payload"] = out
     _SHARE["sig"] = sig if _share_files_sig() == sig else None
@@ -512,6 +547,39 @@ def api_share_history():
         return jsonify({"ok": False, "error": str(e)}), 400
 
 
+_SECTOR = {"sig": None, "sc": None, "code2sw1": None}
+_SECTOR_LOCK = threading.Lock()
+
+
+def _sector_snapshot():
+    """stocks_cache + industry.json 的内存缓存（按 mtime/size 签名失效），
+    避免每次 /api/sector_stocks 请求都全量读 MB 级 JSON。"""
+    sc_path = DATA / "stocks_cache.json"
+    ind_path = ROOT.parent / "data" / "industry.json"
+    sig = []
+    for p in (sc_path, ind_path):
+        try:
+            st = p.stat()
+            sig.append((st.st_mtime_ns, st.st_size))
+        except OSError:
+            sig.append(None)
+    sig = tuple(sig)
+    if _SECTOR["sig"] == sig and _SECTOR["sc"] is not None:
+        return _SECTOR["sc"], _SECTOR["code2sw1"]
+    with _SECTOR_LOCK:
+        if _SECTOR["sig"] == sig and _SECTOR["sc"] is not None:
+            return _SECTOR["sc"], _SECTOR["code2sw1"]
+        sc = json.loads(sc_path.read_text(encoding="utf-8"))
+        ind = json.loads(ind_path.read_text(encoding="utf-8"))
+        amap = (ind or {}).get("map") or {}
+        code2sw1 = {}
+        for k, v in amap.items():
+            if isinstance(v, dict) and v.get("sw1"):
+                code2sw1[str(k)[-6:]] = v["sw1"]
+        _SECTOR.update(sig=sig, sc=sc, code2sw1=code2sw1)
+        return sc, code2sw1
+
+
 @app.get("/api/sector_stocks")
 def api_sector_stocks():
     """行业排行展开用：某申万一级行业「今日快照」涨幅前 n 只（只读 stocks_cache + industry.json，不抓新数据）。
@@ -528,15 +596,9 @@ def api_sector_stocks():
     if not name:
         return jsonify({"ok": False, "reason": "缺少行业名"}), 400
     try:
-        sc = json.loads((DATA / "stocks_cache.json").read_text(encoding="utf-8"))
-        ind = json.loads((ROOT.parent / "data" / "industry.json").read_text(encoding="utf-8"))
+        sc, code2sw1 = _sector_snapshot()
     except Exception as e:  # noqa: BLE001
         return jsonify({"ok": False, "reason": "行业数据暂缺：" + str(e)[:80]})
-    amap = (ind or {}).get("map") or {}
-    code2sw1 = {}
-    for k, v in amap.items():
-        if isinstance(v, dict) and v.get("sw1"):
-            code2sw1[str(k)[-6:]] = v["sw1"]
     rows = []
     for r in (sc or {}).get("rows") or []:
         try:
@@ -664,11 +726,16 @@ class _CompareMount:
 
     def __call__(self, environ, start_response):
         p = environ.get("PATH_INFO", "")
-        if p.startswith("/api/"):
+        if p.startswith("/api/") or p == "/api":
             return self.legacy(environ, start_response)
         target = "/data" if p in ("/about", "/about/") else "/research/patterns"
         qs = environ.get("QUERY_STRING", "")
-        loc = target + ("?" + qs if qs else "")
+        # Location 带上外层前缀：整个应用再被反代挂到子前缀时不丢前缀。
+        # DispatcherMiddleware 会把挂载点 "/compare" 追加进 SCRIPT_NAME，先剥掉。
+        root = environ.get("SCRIPT_NAME", "")
+        if root.endswith("/compare"):
+            root = root[:-len("/compare")]
+        loc = root + target + ("?" + qs if qs else "")
         start_response("301 Moved Permanently",
                        [("Location", loc), ("Content-Type", "text/plain; charset=utf-8")])
         return [b"moved"]
@@ -686,8 +753,6 @@ def make_wsgi():
     except Exception as e:  # noqa: BLE001
         print("[warn] 挂载 形态对比(/compare/) 失败：", e)
         compare_legacy = None
-    if compare_legacy is not None:
-        mounts["/compare"] = compare_legacy
     stock_legacy = None
     try:
         stock_legacy = _mount_stock()
@@ -701,6 +766,8 @@ def make_wsgi():
     if web is None:
         if stock_legacy is not None:
             mounts["/stock"] = stock_legacy
+        if compare_legacy is not None:
+            mounts["/compare"] = compare_legacy
         return DispatcherMiddleware(app, mounts) if mounts else app
     if stock_legacy is not None:
         mounts["/stock"] = _StockMount(stock_legacy, web)

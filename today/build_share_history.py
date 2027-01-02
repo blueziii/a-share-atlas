@@ -54,6 +54,8 @@ def fetch_index(datalen: int = 1400):
     """上证指数日线 → [(date, close)] 升序。"""
     r = _sess().get(SINA_KLINE, params={"symbol": "sh000001", "scale": "240", "ma": "no",
                                         "datalen": str(datalen)}, headers={"User-Agent": UA}, timeout=30)
+    if r.status_code != 200:
+        raise RuntimeError(f"指数日线 HTTP {r.status_code}")
     arr = r.json() or []
     return [(k["day"], float(k["close"])) for k in arr]
 
@@ -81,6 +83,8 @@ def sse_chunk(days: list[str], pool: dict) -> dict:
                     "isPagination": "true", "pageHelp.pageSize": "2000", "pageHelp.pageNo": "1",
                     "pageHelp.beginPage": "1", "pageHelp.cacheSize": "1", "pageHelp.endPage": "1",
                     "sqlId": SSE_SQL, "STAT_DATE": d}, headers=SSE_HEAD, timeout=40)
+                if r.status_code != 200:
+                    raise RuntimeError(f"HTTP {r.status_code}")
                 arr = ((r.json().get("pageHelp") or {}).get("data")) or []
                 one = {}
                 for x in arr:
@@ -289,25 +293,22 @@ def main():
         closes[item["code"]] = fetch_kline(item["code"], 1400)
 
     DATA.mkdir(exist_ok=True)
-    # 写 share_hist.csv
-    with (DATA / "share_hist.csv").open("w", encoding="utf-8", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(["date", "code", "shares_wan"])
-        for dt in dates:
-            for c, v in merged[dt].items():
-                w.writerow([dt, c, round(v, 2)])
-    with (DATA / "index_hist.csv").open("w", encoding="utf-8", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(["date", "close"])
-        for k, v in idx:
-            w.writerow([k, v])
-    with (DATA / "core_close_hist.csv").open("w", encoding="utf-8", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(["date", "code", "close"])
-        for c, mp in closes.items():
-            for dt in dates:
-                if dt in mp:
-                    w.writerow([dt, c, mp[dt]])
+    # 写 share_hist.csv（tmp + replace 原子写：常驻服务器可能正在读）
+    def _atomic_csv(name, header, rows):
+        path = DATA / name
+        tmp = path.with_suffix(".tmp")
+        with tmp.open("w", encoding="utf-8", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(header)
+            for row in rows:
+                w.writerow(row)
+        tmp.replace(path)
+
+    _atomic_csv("share_hist.csv", ["date", "code", "shares_wan"],
+                ([dt, c, round(v, 2)] for dt in dates for c, v in merged[dt].items()))
+    _atomic_csv("index_hist.csv", ["date", "close"], idx)
+    _atomic_csv("core_close_hist.csv", ["date", "code", "close"],
+                ([dt, c, mp[dt]] for c, mp in closes.items() for dt in dates if dt in mp))
 
     meta = {"generated_at": time.strftime("%Y-%m-%d %H:%M"),
             "start": dates[0], "end": dates[-1], "n_days": len(dates),

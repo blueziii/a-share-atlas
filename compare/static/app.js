@@ -950,8 +950,9 @@ function exportCsv() {
   rows.push(['name', 'code', 'end', 'window', 'chg_pct', 'score']);
   (a.scan || []).forEach(s2 => rows.push([s2.name, s2.code, s2.end, s2.window, s2.chg_pct, s2.score]));
   const csv = '\ufeff' + rows.map(r => r.map(x => {
-    const t = (x == null) ? '' : String(x);
-    return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+    let t = (x == null) ? '' : String(x);
+    if (/^[=+@]/.test(t) || (/^-/.test(t) && !/^-?\d+(\.\d+)?$/.test(t))) t = "'" + t; // 公式注入防护（负数保留）
+    return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
   }).join(',')).join('\r\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);

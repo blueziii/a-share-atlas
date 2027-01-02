@@ -27,6 +27,8 @@ from pathlib import Path
 
 import requests
 
+from _util import RefreshGate, dumps_clean
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 for _p in (str(HERE), str(ROOT)):
@@ -165,12 +167,38 @@ def load() -> dict | None:
 def save(st: dict) -> None:
     try:
         DATA.mkdir(exist_ok=True)
-        PATH.write_text(json.dumps(st, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        tmp = PATH.with_suffix(".tmp")
+        tmp.write_text(dumps_clean(st, separators=(",", ":")), encoding="utf-8")
+        tmp.replace(PATH)
     except Exception:  # noqa: BLE001
         pass
 
 
+_GATE = RefreshGate()
+_FAIL_AT = [0.0]
+_FAIL_NEG_TTL = 180.0        # 失败后 3 分钟内不重试（token 生成 + 14 次 HTTP 很重）
+
+
 def refresh(force: bool = False) -> dict:
+    """去重门 + 失败负 TTL 包装：同一时刻只抓一次；故障期不再每请求重抓。"""
+    got, busy = _GATE.try_enter()
+    if not got:
+        return busy
+    try:
+        if not force and _FAIL_AT[0] and time.time() - _FAIL_AT[0] < _FAIL_NEG_TTL:
+            return {"ok": False, "cached": True, "error": "上次刷新失败，稍后自动重试",
+                    "retry_after_sec": round(_FAIL_NEG_TTL - (time.time() - _FAIL_AT[0]))}
+        out = _refresh_impl(force)
+        _FAIL_AT[0] = 0.0 if out.get("ok") else time.time()
+        return out
+    except Exception:
+        _FAIL_AT[0] = time.time()
+        raise
+    finally:
+        _GATE.leave()
+
+
+def _refresh_impl(force: bool = False) -> dict:
     old = load()
     if old and not force:
         try:
@@ -193,9 +221,7 @@ def refresh(force: bool = False) -> dict:
             pb_rows = _fetch(ix["code"], "pb", token, get_cookie)
             pm = {str(r["date"])[:10]: r for r in pe_rows}
             bm = {str(r["date"])[:10]: r for r in pb_rows}
-            dates = sorted(set(pm) | set(bm))
-            assert dates == sorted(set(dates)), "index_valuation 日期非升序/有重复: " + ix["name"]
-            assert len(set(dates)) == len(dates)
+            dates = sorted(set(pm) | set(bm))   # sorted(set) 天然唯一+升序（原 assert 恒真，已移除）
             d = {
                 "key": ix["key"], "name": ix["name"], "code": ix["code"], "full": ix["full"],
                 "dates": dates,

@@ -17,12 +17,12 @@
 """
 from __future__ import annotations
 
-from functools import lru_cache
+import threading
 
 import numpy as np
 
 from . import config
-from .panel import Panel, feat_path, load as load_panel
+from .panel import Panel, feat_path, load as load_panel, _panel_sig
 
 
 def _cum(a: np.ndarray) -> np.ndarray:
@@ -73,6 +73,8 @@ class Searcher:
         self.mkt_S2 = _cum(self.mkt_series * self.mkt_series)
 
         self._fft_cache: dict[tuple[str, int], np.ndarray] = {}
+        self._fft_order: list[tuple[str, int]] = []   # FIFO 限容：不同窗长会产生不同 n
+        self._FFT_MAX = 24
 
     # ---------- 基础件 ----------
     def _sliding_dot(self, name: str, y: np.ndarray, x1d: bool = False) -> np.ndarray:
@@ -91,6 +93,10 @@ class Searcher:
         if Xf is None:
             Xf = np.fft.rfft(x, n=n, axis=0)
             self._fft_cache[key] = Xf
+            self._fft_order.append(key)
+            while len(self._fft_order) > self._FFT_MAX:
+                old = self._fft_order.pop(0)
+                self._fft_cache.pop(old, None)
         yf = np.fft.rfft(y[::-1], n=n)
         out = np.fft.irfft(Xf * yf[:, None], n=n, axis=0)[L - 1:T]
         return out
@@ -120,6 +126,12 @@ class Searcher:
         if j0 is None:
             raise ValueError(f"面板里没有 {code}")
         T, N = self.T, self.N
+        # 参数下界：负 H 会让 t_hi=i1-H 越过查询日、cv_fut 负区间求和恰好==H，
+        # 击穿全因果掩码（2027-01-02 审计修复）；L 同理必须为正。
+        if H is None or H < 1 or H > 1000:
+            raise ValueError("H 必须在 1~1000 之间")
+        if L is None or L < 2 or L > 2000:
+            raise ValueError("L 必须在 2~2000 之间")
         if i1 is None or not (0 <= i1 < T):
             raise ValueError("as_of 越界")
         if qi1 is None or not (0 <= qi1 < qs.T):
@@ -295,6 +307,10 @@ class Searcher:
             raise ValueError(f"面板里没有 {code}")
         qa = qi1 - L + 1
         ta = i1 - L + 1
+        if L < 2 or L > 2000:
+            raise ValueError("L 必须在 2~2000 之间")
+        if not (0 <= i1 < self.T) or not (0 <= qi1 < qs.T):
+            raise ValueError("as_of 越界")
         if qa < 0 or ta < 0:
             raise ValueError("窗口太靠前")
         qsl = slice(qa, qi1 + 1)
@@ -357,6 +373,27 @@ class Searcher:
             })
         return out
 
-@lru_cache(maxsize=6)
+_SEARCHER_CACHE: dict[tuple[str, str], tuple[tuple, "Searcher"]] = {}
+_SEARCHER_LOCK = threading.Lock()
+
+
 def searcher(period: str, market: str = "cn") -> Searcher:
-    return Searcher(period, market)
+    """按面板文件签名缓存：外部进程重建面板后自动重建检索器（不再用旧数据）。"""
+    key = (period, market)
+    sig = _panel_sig(period, market)
+    with _SEARCHER_LOCK:
+        hit = _SEARCHER_CACHE.get(key)
+        if hit is not None and hit[0] == sig:
+            return hit[1]
+    s = Searcher(period, market)   # 重建在锁外（数百 MB IO），并发重复建由后写覆盖
+    with _SEARCHER_LOCK:
+        _SEARCHER_CACHE[key] = (sig, s)
+    return s
+
+
+def _searcher_cache_clear() -> None:
+    with _SEARCHER_LOCK:
+        _SEARCHER_CACHE.clear()
+
+
+searcher.cache_clear = _searcher_cache_clear  # type: ignore[attr-defined]  # 兼容旧调用方

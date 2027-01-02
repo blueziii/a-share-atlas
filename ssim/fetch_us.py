@@ -118,26 +118,29 @@ def _fetch_raw(code: str):
 
 def fetch_all(limit: int | None = None, progress=None, workers: int = 10,
               resume: bool = False) -> dict:
-    """抓全美普通股（清单 + 每只日线）→ data/raw/daily_us.pkl + data/universe_us.json。"""
+    """抓全美普通股（清单 + 每只日线）→ data/raw/daily_us.pkl + data/universe_us.json。
+
+    resume=True 是**断点续抓**：跳过旧库已有的股票，只抓缺的（适合中断后接着跑）；
+    默认 False 全量刷新。抓失败的股票保留旧库数据，不丢历史。
+    """
     t0 = time.time()
     uni = fetch_universe()
     if limit:
         uni = uni[:limit]
     if not uni:
         raise RuntimeError("美股清单抓取失败")
-    if not limit:
-        (config.DATA / "universe_us.json").write_text(json.dumps(uni, ensure_ascii=False),
-                                                      encoding="utf-8")
     out, fail = {}, []
     codes = [u["code"] for u in uni]
     raw_fp = config.RAW / "daily_us.pkl"
-    if not limit and resume and raw_fp.exists():
+    old = {}
+    if not limit and raw_fp.exists():
         import pickle
         try:
             old = pickle.loads(raw_fp.read_bytes())
-            out = {c: old[c] for c in codes if c in old}
         except Exception:  # noqa: BLE001
-            out = {}
+            old = {}
+    if resume:
+        out = {c: old[c] for c in codes if c in old}
     to_fetch = [c for c in codes if c not in out]
 
     def _save():
@@ -154,6 +157,8 @@ def fetch_all(limit: int | None = None, progress=None, workers: int = 10,
                 out[code] = r
             else:
                 fail.append(code)
+                if code in old:
+                    out[code] = old[code]     # 抓失败 → 保留旧历史
             done = len(codes) - len(to_fetch) + i
             if progress and done % 100 == 0:
                 progress(done, len(uni), len(out), len(fail), time.time() - t0)
@@ -161,6 +166,8 @@ def fetch_all(limit: int | None = None, progress=None, workers: int = 10,
                 _save()
     if not limit:
         _save()
+        (config.DATA / "universe_us.json").write_text(json.dumps(uni, ensure_ascii=False),
+                                                      encoding="utf-8")
     if progress:
         progress(len(uni), len(uni), len(out), len(fail), time.time() - t0)
     return {"total": len(uni), "ok": len(out), "fail": len(fail),

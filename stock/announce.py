@@ -25,7 +25,7 @@ import os
 import re
 import threading
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import requests
 
@@ -39,22 +39,39 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 _LOCK = threading.RLock()
 _SESSION = None
 
+# 审计修复 #2：per-code 事务锁 —— 包住整个 load→网络→merge→save，
+# 防止 refresh 与 summary_for（或两个 refresh）并发时互相整库覆盖。
+_CODE_LOCKS: dict[str, threading.RLock] = {}
+_CODE_LOCKS_GUARD = threading.Lock()
+
+# 审计修复 #7：公告时间一律按东八区解释/输出，不依赖机器时区。
+_TZ8 = timezone(timedelta(hours=8))
+
+
+def _code_lock(code: str) -> threading.RLock:
+    with _CODE_LOCKS_GUARD:
+        lk = _CODE_LOCKS.get(code)
+        if lk is None:
+            lk = _CODE_LOCKS[code] = threading.RLock()
+        return lk
+
 
 def _sess():
     global _SESSION
-    if _SESSION is None:
-        s = requests.Session()
-        s.headers.update({"User-Agent": UA})
-        _SESSION = s
+    with _LOCK:
+        if _SESSION is None:
+            s = requests.Session()
+            s.headers.update({"User-Agent": UA})
+            _SESSION = s
     return _SESSION
 
 
 def _now():
-    return datetime.now().astimezone().isoformat(timespec="seconds")
+    return datetime.now(_TZ8).isoformat(timespec="seconds")
 
 
 def _today():
-    return datetime.now().strftime("%Y-%m-%d")
+    return datetime.now(_TZ8).strftime("%Y-%m-%d")
 
 
 # =====================================================================
@@ -75,8 +92,8 @@ TIER_MAJOR_CATS = {"fin", "biz", "equity", "dividend", "risk"}
 
 # (category, subtype, regex)。**按顺序匹配，先命中先得**：风险在最前（立案/问询/质押…），
 # 其次分红、股权资本、财务、经营、治理，最后 other。
+# 审计修复 #11：风险规则挪到 fin 之前（与上面的优先级注释一致）；删除后面重复的「审计报告」死规则。
 _RULES = [
-    ("fin", "审计/专项说明", r"审计报告|审阅报告|鉴证报告|专项说明|汇总表|内部控制评价|内部控制审计"),
     ("risk", "立案/处罚/监管", r"立案|行政处罚|处罚决定|警示函|监管函|问询函|关注函|监管工作函|纪律处分|通报批评|公开谴责|监管措施|监管警示"),
     ("risk", "诉讼/仲裁", r"诉讼|仲裁|判决|裁定"),
     ("risk", "违约/逾期", r"债务违约|违约|逾期|无法兑付|不能偿付"),
@@ -86,6 +103,7 @@ _RULES = [
     ("risk", "风险提示", r"风险提示|重大风险|风险公告"),
     ("risk", "资金占用/违规", r"资金占用|违规担保|非经营性资金|违规"),
     ("risk", "诉讼保全/失信", r"失信|限制消费|被执行"),
+    ("fin", "审计/专项说明", r"审计报告|审阅报告|鉴证报告|专项说明|汇总表|内部控制评价|内部控制审计"),
     ("dividend", "利润分配/分红", r"利润分配|现金分红|分红|派息|送红股|送股|权益分派|权益分配"),
     ("dividend", "资本公积转增", r"资本公积|转增"),
     ("dividend", "股权登记/除权除息", r"股权登记|除权除息"),
@@ -111,7 +129,6 @@ _RULES = [
     ("fin", "业绩说明会", r"业绩说明会"),
     ("fin", "减值/计提", r"计提.*减值|资产减值|商誉减值|减值准备|计提"),
     ("fin", "会计政策/差错", r"会计政策|会计差错|会计估计"),
-    ("fin", "审计报告", r"审计报告|内部控制审计"),
     ("fin", "财务预决算", r"财务预算|财务决算"),
     ("fin", "主要财务数据", r"主要财务数据|财务数据"),
     ("biz", "重大合同/中标", r"重大合同|中标|重大中标|合同|订单"),
@@ -151,22 +168,23 @@ def classify(title: str) -> dict:
 # 2) 时间
 # =====================================================================
 def _ts_to_iso(ms) -> str:
-    """cninfo 的 announcementTime 是 epoch 毫秒（东八区）。→ 'YYYY-MM-DDTHH:MM:SS+08:00'。"""
+    """cninfo 的 announcementTime 是 epoch 毫秒。→ 'YYYY-MM-DDTHH:MM:SS+08:00'（固定东八区）。"""
     try:
-        dt = datetime.fromtimestamp(float(ms) / 1000.0).astimezone()
+        dt = datetime.fromtimestamp(float(ms) / 1000.0, tz=_TZ8)
         return dt.isoformat(timespec="seconds")
     except Exception:  # noqa: BLE001
         return ""
 
 
 def _norm_time(s: str) -> str:
-    """'2025-12-30 19:12:53' → '2025-12-30T19:12:53+08:00'；只有日期 → T00:00:00。"""
+    """'2025-12-30 19:12:53' → '2025-12-30T19:12:53+08:00'；只有日期 → T00:00:00。
+    上游给的都是北京时间，固定按东八区解释（审计修复 #7）。"""
     s = str(s or "").strip()
     if not s:
         return ""
     for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
         try:
-            dt = datetime.strptime(s[:19] if " " in s or "T" in s else s, fmt).astimezone()
+            dt = datetime.strptime(s[:19] if " " in s or "T" in s else s, fmt).replace(tzinfo=_TZ8)
             return dt.isoformat(timespec="seconds")
         except ValueError:
             continue
@@ -180,11 +198,18 @@ def _date_of(iso: str) -> str:
 # =====================================================================
 # 3) 存储
 # =====================================================================
+# 审计修复 #1（纵深防御）：code 会拼进文件路径，拒绝任何路径分隔符 / .. / 控制字符。
+_CODE_SAFE_RE = re.compile(r"[A-Za-z0-9.\-]+")
+
+
 def code_key(code: str) -> str:
-    """统一成 'sz300979' / 'sh600519' / 'usAAPL' 这种全码。"""
+    """统一成 'sz300979' / 'sh600519' / 'usAAPL' 这种全码。
+    含路径分隔符或 '..' 的输入直接抛 ValueError（防路径穿越）。"""
     c = str(code or "").strip()
     if not c:
         return ""
+    if "/" in c or "\\" in c or ".." in c or not _CODE_SAFE_RE.fullmatch(c):
+        raise ValueError("非法股票代码：%r" % c[:40])
     low = c.lower()
     if low.startswith(("sh", "sz", "bj", "us")):
         return ("us" if low.startswith("us") else low[:2]) + c[2:]
@@ -240,17 +265,28 @@ def _empty_store(code: str, name: str = "") -> dict:
 # 4) 抓取：巨潮（主）/ 上交所 / 深交所（辅）
 # =====================================================================
 _ORG_CACHE: dict = {}
+_ORG_CACHE_MTIME = None
 _ORG_PATH = os.path.join(DATA, "_org.json")
 
 
 def _org_load():
-    if _ORG_CACHE:
-        return _ORG_CACHE
+    """orgId 缓存：按 _org.json 的 mtime 失效（审计修复 #14）。"""
+    global _ORG_CACHE_MTIME
+    path = os.path.join(DATA, "_org.json")   # DATA 可能被测试替换，动态拼
     try:
-        with open(_ORG_PATH, encoding="utf-8") as fh:
-            _ORG_CACHE.update(json.load(fh))
-    except Exception:  # noqa: BLE001
-        pass
+        mt = os.stat(path).st_mtime
+    except OSError:
+        mt = None
+    if not _ORG_CACHE or mt != _ORG_CACHE_MTIME:
+        try:
+            with open(path, encoding="utf-8") as fh:
+                j = json.load(fh)
+            with _LOCK:
+                _ORG_CACHE.clear()
+                _ORG_CACHE.update(j)
+        except Exception:  # noqa: BLE001
+            pass
+        _ORG_CACHE_MTIME = mt
     return _ORG_CACHE
 
 
@@ -261,9 +297,9 @@ def cninfo_org(code: str) -> str:
     if org:
         return org
     try:
-        r = _sess().post("http://www.cninfo.com.cn/new/information/topSearch/query",
+        r = _sess().post("https://www.cninfo.com.cn/new/information/topSearch/query",
                          data={"keyWord": c6, "maxSecNum": 10},
-                         headers={"Referer": "http://www.cninfo.com.cn/", "X-Requested-With": "XMLHttpRequest"},
+                         headers={"Referer": "https://www.cninfo.com.cn/", "X-Requested-With": "XMLHttpRequest"},
                          timeout=20)
         arr = r.json() or []
         hit = None
@@ -272,14 +308,18 @@ def cninfo_org(code: str) -> str:
                 hit = it
                 break
         if hit:
-            _ORG_CACHE[c6] = hit.get("orgId") or ""
-            try:
-                os.makedirs(DATA, exist_ok=True)
-                with open(_ORG_PATH, "w", encoding="utf-8") as fh:
-                    json.dump(_ORG_CACHE, fh, ensure_ascii=False)
-            except Exception:  # noqa: BLE001
-                pass
-            return _ORG_CACHE[c6]
+            with _LOCK:
+                _ORG_CACHE[c6] = hit.get("orgId") or ""
+                try:
+                    os.makedirs(DATA, exist_ok=True)
+                    path = os.path.join(DATA, "_org.json")
+                    tmp = path + ".tmp"
+                    with open(tmp, "w", encoding="utf-8") as fh:
+                        json.dump(_ORG_CACHE, fh, ensure_ascii=False)
+                    os.replace(tmp, path)   # 审计修复 #14：原子写
+                except Exception:  # noqa: BLE001
+                    pass
+                return _ORG_CACHE[c6]
     except Exception:  # noqa: BLE001
         pass
     return ""
@@ -290,8 +330,8 @@ def _cninfo_one(code: str, org: str, page: int, page_size: int = 30, se_date: st
     data = {"pageNum": page, "pageSize": page_size, "column": col, "tabName": "fulltext", "plate": "",
             "stock": "%s,%s" % (code6(code), org), "searchkey": "", "secDate": "", "tdate": "",
             "type": "", "trade": "", "seDate": se_date, "sortName": "", "sortType": "", "isHLtitle": "true"}
-    r = _sess().post("http://www.cninfo.com.cn/new/hisAnnouncement/query", data=data,
-                     headers={"Referer": "http://www.cninfo.com.cn/new/commonUrl?url=disclosure/list/notice",
+    r = _sess().post("https://www.cninfo.com.cn/new/hisAnnouncement/query", data=data,
+                     headers={"Referer": "https://www.cninfo.com.cn/new/commonUrl?url=disclosure/list/notice",
                               "X-Requested-With": "XMLHttpRequest"}, timeout=25)
     j = r.json() or {}
     return j
@@ -316,8 +356,8 @@ def _cninfo_items(j: dict, code: str, name: str) -> list[dict]:
                 "subtype": c["subtype"], "tier": c["tier"],
                 "type_codes": str(a.get("announcementType") or ""),
                 "event_date": None,
-                "url": ("http://static.cninfo.com.cn/" + adj) if adj else "",
-                "page_url": ("http://www.cninfo.com.cn/new/disclosure/detail?stockCode=%s&announcementId=%s&orgId=%s"
+                "url": ("https://static.cninfo.com.cn/" + adj) if adj else "",
+                "page_url": ("https://www.cninfo.com.cn/new/disclosure/detail?stockCode=%s&announcementId=%s&orgId=%s"
                              % (code6(code), aid, a.get("orgId") or "")),
                 "size_kb": a.get("adjunctSize"),
             })
@@ -327,29 +367,53 @@ def _cninfo_items(j: dict, code: str, name: str) -> list[dict]:
 
 
 def fetch_cninfo(code: str, name: str = "", org: str = "", pages: int = 2, page_size: int = 30,
-                 se_date: str = "", max_total_pages: int = 200) -> dict:
-    """巨潮：抓 1..pages 页（增量只要前几页）。返回 {ok, items, total, pages_fetched, error}。"""
+                 se_date: str = "", max_total_pages: int = 200, cover_date: str = "") -> dict:
+    """巨潮：抓 1..pages 页（增量只要前几页）。返回 {ok, items, total, pages_fetched, error, covered}。
+
+    审计修复 #10（补洞）：给 cover_date（库里已有的最新公告日）时，页数自动递增，
+    直到抓到的条目覆盖到该日期（含），上限 max_total_pages 防失控；
+    covered=False 表示到达上限仍未接上，中间可能有缺口。
+    """
     code = code_key(code)
     org = org or cninfo_org(code)
     if not org:
-        return {"ok": False, "items": [], "total": 0, "pages": 0, "error": "巨潮查不到这只股票的 orgId（可能不是 A 股）"}
+        return {"ok": False, "items": [], "total": 0, "pages": 0, "error": "巨潮查不到这只股票的 orgId（可能不是 A 股）",
+                "covered": False}
     items, total, page, fetched = [], 0, 1, 0
+    covered = not cover_date
+    limit = max(pages, max_total_pages) if cover_date else pages
     try:
-        while page <= pages:
+        while page <= limit:
             j = _cninfo_one(code, org, page, page_size, se_date)
             total = int(j.get("totalAnnouncement") or 0)
             got = j.get("announcements") or []
-            items.extend(_cninfo_items(j, code, name))
+            new_items = _cninfo_items(j, code, name)
+            items.extend(new_items)
             fetched += 1
+            if cover_date and new_items:
+                oldest = min((x.get("published_date") or "9999") for x in new_items)
+                if oldest <= cover_date:
+                    covered = True
+                    break
             if not got or page >= int(j.get("totalpages") or 1) or page >= max_total_pages:
+                # 抓完了全部历史也算覆盖（首次建档 / 历史不足一页）
+                if cover_date and (not got or page >= int(j.get("totalpages") or 1)):
+                    covered = True
                 break
             page += 1
-        return {"ok": True, "items": items, "total": total, "pages": fetched, "error": ""}
+        return {"ok": True, "items": items, "total": total, "pages": fetched, "error": "", "covered": covered}
     except Exception as e:  # noqa: BLE001
-        return {"ok": False, "items": items, "total": total, "pages": fetched, "error": str(e)[:160]}
+        return {"ok": False, "items": items, "total": total, "pages": fetched, "error": str(e)[:160],
+                "covered": covered}
 
 
 _SSE_TYPES = "0101%2C120100%2C020100%2C020200%2C120200"
+
+
+def _safe_http_url(u: str) -> str:
+    """审计修复 #15：入库 URL 只放行 http(s)（上游字段不可信，防 javascript: 等注入）。"""
+    u = str(u or "").strip()
+    return u if u.lower().startswith(("http://", "https://")) else ""
 
 
 def fetch_sse(code: str, begin: str, end: str, page_size: int = 100, max_pages: int = 2) -> dict:
@@ -391,7 +455,7 @@ def fetch_sse(code: str, begin: str, end: str, page_size: int = 100, max_pages: 
                     "title": title, "published_at": iso, "published_date": _sd or _date_of(iso),
                     "category": c["category"], "category_cn": c["category_cn"], "subtype": c["subtype"], "tier": c["tier"],
                     "type_codes": str(x.get("BULLETIN_HEADING") or ""), "event_date": None,
-                    "url": ("https://www.sse.com.cn" + url) if url.startswith("/") else url,
+                    "url": _safe_http_url(("https://www.sse.com.cn" + url) if url.startswith("/") else url),
                     "page_url": "", "size_kb": None,
                 })
             if not rows or pg * page_size >= total:
@@ -495,6 +559,12 @@ def merge_items(store: dict, new_items: list[dict]) -> dict:
                     hit[k] = n[k]
             if not hit.get("published_at") and n.get("published_at"):
                 hit["published_at"] = n["published_at"]
+            # 审计修复 #12：标题不同却被判同一条（后缀合并等启发式）→ 保留原标题备查，不静默丢
+            nt, ht = (n.get("title") or "").strip(), (hit.get("title") or "").strip()
+            if nt and ht and nt != ht:
+                alt = hit.setdefault("alt_titles", [])
+                if nt not in alt and nt != ht and len(alt) < 8:
+                    alt.append(nt)
             continue
         items.append(n)
         added += 1
@@ -509,52 +579,80 @@ def refresh(code: str, name: str = "", pages: int = 2, also_secondary: bool = Tr
             begin: str = "", end: str = "") -> dict:
     """抓一只股票的公告并合并进缓存。
 
-    · 增量：默认只抓巨潮第 1..pages 页（最新 30×pages 条）；已在库里的会自动去重
+    · 增量：默认抓巨潮第 1..pages 页；库里有更新过的历史时自动递增页数补洞（上限 10 页，审计修复 #10）
     · 辅源：沪市问上交所、深市问深交所（时间窗默认近 400 天），只为交叉核对 / 补漏
     · 失败不抛：结果写进 store['sources'][src] = {ok, at, error, ...}
+    · 并发：per-code 锁包住整个 load→抓取→merge→save 事务（审计修复 #2）；
+      同 code 的第二个请求会等第一个完成后按新鲜度短路，不重复抓。
     """
     code = code_key(code)
     if not (code.startswith("sh") or code.startswith("sz")):
         return {"ok": False, "error": "目前只支持 A 股（sh / sz）"}
-    with _LOCK:
+    lk = _code_lock(code)
+    waited = not lk.acquire(blocking=False)   # 没立刻拿到锁 = 有同 code 刷新在跑
+    if waited:
+        lk.acquire()
+    try:
         store = load(code) or _empty_store(code, name)
-    if name and not store.get("name"):
-        store["name"] = name
-    org = store.get("orgId") or cninfo_org(code)
-    store["orgId"] = org or ""
+        # 并发去重：等锁期间别人刚刷新过（10 分钟内）→ 直接用现成结果，不重复抓。
+        # 注意只对「等过锁」的请求短路；单独的 ?refresh=1 强制刷新不受影响。
+        if waited:
+            try:
+                age = time.time() - datetime.fromisoformat(store.get("updated") or "").timestamp()
+            except (TypeError, ValueError):
+                age = None
+            if age is not None and 0 <= age < 600:
+                return {"ok": True, "code": code, "total": len(store.get("items") or []),
+                        "added": 0, "cached": True, "sources": store.get("sources") or {}}
+        if name and not store.get("name"):
+            store["name"] = name
+        org = store.get("orgId") or cninfo_org(code)
+        store["orgId"] = org or ""
 
-    r1 = fetch_cninfo(code, store.get("name") or name, org, pages=pages)
-    m1 = merge_items(store, r1["items"])
-    store["sources"]["cninfo"] = {
-        "ok": bool(r1["ok"]), "at": _now(), "error": r1.get("error") or "",
-        "total": r1.get("total"), "fetched": len(r1["items"]), "pages": r1.get("pages"),
-        "added": m1["added"], "dup": m1["dup"],
-    }
-    # 名字兜底：从条目里回填
-    if not store.get("name"):
-        for it in store["items"]:
-            if it.get("name"):
-                store["name"] = it["name"]
-                break
+        # 补洞：库里已有条目时，抓到覆盖已有最新公告日为止（上限 10 页）
+        cover = ""
+        if store.get("items"):
+            cover = max((x.get("published_date") or "") for x in store["items"])
+        r1 = fetch_cninfo(code, store.get("name") or name, org, pages=pages,
+                          cover_date=cover, max_total_pages=10)
+        m1 = merge_items(store, r1["items"])
+        store["sources"]["cninfo"] = {
+            "ok": bool(r1["ok"]), "at": _now(), "error": r1.get("error") or "",
+            "total": r1.get("total"), "fetched": len(r1["items"]), "pages": r1.get("pages"),
+            "added": m1["added"], "dup": m1["dup"],
+            "covered": bool(r1.get("covered", True)),
+            "note": "" if r1.get("covered", True) else "增量抓取到达页数上限仍未接上已有历史，中间可能有缺口",
+        }
+        if not store.get("history_complete"):
+            store["sources"]["cninfo"]["note"] = ((store["sources"]["cninfo"].get("note") or "") +
+                                                  "；历史仅回溯部分（首次建档抓最新几页，非全部历史）").strip("；")
+        # 名字兜底：从条目里回填
+        if not store.get("name"):
+            for it in store["items"]:
+                if it.get("name"):
+                    store["name"] = it["name"]
+                    break
 
-    if also_secondary and r1["ok"]:
-        end = end or _today()
-        begin = begin or (datetime.now() - timedelta(days=400)).strftime("%Y-%m-%d")
-        if code.startswith("sh"):
-            r2 = fetch_sse(code, begin, end)
-            m2 = merge_items(store, r2["items"])
-            store["sources"]["sse"] = {"ok": bool(r2["ok"]), "at": _now(), "error": r2.get("error") or "",
-                                       "n": r2.get("n"), "fetched": len(r2["items"]), "added": m2["added"], "dup": m2["dup"]}
-        elif code.startswith("sz"):
-            r2 = fetch_szse(code, begin, end)
-            m2 = merge_items(store, r2["items"])
-            store["sources"]["szse"] = {"ok": bool(r2["ok"]), "at": _now(), "error": r2.get("error") or "",
-                                        "n": r2.get("n"), "fetched": len(r2["items"]), "added": m2["added"], "dup": m2["dup"]}
+        if also_secondary and r1["ok"]:
+            end = end or _today()
+            begin = begin or (datetime.now(_TZ8) - timedelta(days=400)).strftime("%Y-%m-%d")
+            if code.startswith("sh"):
+                r2 = fetch_sse(code, begin, end)
+                m2 = merge_items(store, r2["items"])
+                store["sources"]["sse"] = {"ok": bool(r2["ok"]), "at": _now(), "error": r2.get("error") or "",
+                                           "n": r2.get("n"), "fetched": len(r2["items"]), "added": m2["added"], "dup": m2["dup"]}
+            elif code.startswith("sz"):
+                r2 = fetch_szse(code, begin, end)
+                m2 = merge_items(store, r2["items"])
+                store["sources"]["szse"] = {"ok": bool(r2["ok"]), "at": _now(), "error": r2.get("error") or "",
+                                            "n": r2.get("n"), "fetched": len(r2["items"]), "added": m2["added"], "dup": m2["dup"]}
 
-    store["updated"] = _now()
-    save(store)
-    return {"ok": bool(r1["ok"]), "code": code, "total": len(store["items"]), "added": m1["added"] + (0 if not also_secondary else 0),
-            "sources": store["sources"]}
+        store["updated"] = _now()
+        save(store)
+        return {"ok": bool(r1["ok"]), "code": code, "total": len(store["items"]), "added": m1["added"],
+                "sources": store["sources"]}
+    finally:
+        lk.release()
 
 
 # =====================================================================
@@ -622,25 +720,48 @@ def markers(store: dict, major_only: bool = True) -> list[dict]:
 # =====================================================================
 # 8) 摘要：下载 PDF → pypdf 抽文本 → 抽取式摘要（逐字引用原文）
 # =====================================================================
+_PDF_MAX_BYTES = 30 * 1024 * 1024   # 审计修复 #13：PDF 下载上限 30MB
+
+
 def _pdf_text(url: str, timeout: int = 40, max_pages: int = 12) -> dict:
-    """下载 PDF 并抽文本。返回 {ok, text, pages, error}。"""
+    """下载 PDF 并抽文本。返回 {ok, text, pages, error}。
+    stream 下载 + Content-Length 预检 + 累计字节上限（防超大文件撑爆内存）。"""
     if not url:
         return {"ok": False, "text": "", "pages": 0, "error": "没有原文链接"}
-    if not url.lower().startswith("http"):
+    if not url.lower().startswith(("http://", "https://")):
         return {"ok": False, "text": "", "pages": 0, "error": "原文链接不是 http(s)"}
     try:
-        r = _sess().get(url, headers={"Referer": "http://www.cninfo.com.cn/"}, timeout=timeout)
-        if r.status_code != 200:
-            return {"ok": False, "text": "", "pages": 0, "error": "下载失败 HTTP %s" % r.status_code}
+        r = _sess().get(url, headers={"Referer": "https://www.cninfo.com.cn/"}, timeout=timeout, stream=True)
+        try:
+            if r.status_code != 200:
+                return {"ok": False, "text": "", "pages": 0, "error": "下载失败 HTTP %s" % r.status_code}
+            try:
+                clen = int(r.headers.get("content-length") or 0)
+            except (TypeError, ValueError):
+                clen = 0
+            if clen > _PDF_MAX_BYTES:
+                return {"ok": False, "text": "", "pages": 0,
+                        "error": "PDF 过大（%.0fMB > 30MB 上限）" % (clen / 1048576)}
+            buf, size = bytearray(), 0
+            for chunk in r.iter_content(chunk_size=65536):
+                if not chunk:
+                    continue
+                size += len(chunk)
+                if size > _PDF_MAX_BYTES:
+                    return {"ok": False, "text": "", "pages": 0, "error": "PDF 超过 30MB 上限，已中止下载"}
+                buf.extend(chunk)
+            content = bytes(buf)
+        finally:
+            r.close()
         ct = (r.headers.get("content-type") or "").lower()
-        if "pdf" not in ct and not r.content[:4].startswith(b"%PDF"):
+        if "pdf" not in ct and not content[:4].startswith(b"%PDF"):
             return {"ok": False, "text": "", "pages": 0, "error": "返回的不是 PDF（%s）" % (ct[:40] or "?")}
         try:
             from pypdf import PdfReader  # noqa: PLC0415
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "text": "", "pages": 0, "error": "缺少 pypdf：" + str(e)[:60]}
         import io
-        rd = PdfReader(io.BytesIO(r.content))
+        rd = PdfReader(io.BytesIO(content))
         n = len(rd.pages)
         txt = []
         for i in range(min(n, max_pages)):
@@ -787,37 +908,38 @@ def summarize_text(text: str, title: str = "") -> dict:
 
 
 def summary_for(code: str, ann_id: str, force: bool = False) -> dict:
-    """取/生成某条公告的摘要。结果写回 store['summaries'][id]（含 status）。"""
+    """取/生成某条公告的摘要。结果写回 store['summaries'][id]（含 status）。
+    per-code 锁包住整个 load→下载→摘要→save 事务（审计修复 #2），不会被并发 refresh 覆盖。"""
     code = code_key(code)
-    with _LOCK:
+    with _code_lock(code):
         store = load(code)
-    if not store:
-        return {"ok": False, "status": "no-store", "reason": "还没有这只股票的公告缓存"}
-    it = None
-    for x in store.get("items") or []:
-        if x.get("id") == ann_id:
-            it = x
-            break
-    if not it:
-        return {"ok": False, "status": "not-found", "reason": "没有这条公告"}
-    sm = (store.get("summaries") or {}).get(ann_id)
-    if sm and not force and sm.get("status") in ("ok", "pdf_failed", "no_text"):
-        return {"ok": sm.get("status") == "ok", "status": sm.get("status"), "summary": sm, "item": it}
-    url = it.get("url") or ""
-    r = _pdf_text(url)
-    if not r["ok"]:
-        sm = {"status": "pdf_failed", "error": r.get("error") or "解析失败", "at": _now(), "url": url}
+        if not store:
+            return {"ok": False, "status": "no-store", "reason": "还没有这只股票的公告缓存"}
+        it = None
+        for x in store.get("items") or []:
+            if x.get("id") == ann_id:
+                it = x
+                break
+        if not it:
+            return {"ok": False, "status": "not-found", "reason": "没有这条公告"}
+        sm = (store.get("summaries") or {}).get(ann_id)
+        if sm and not force and sm.get("status") in ("ok", "pdf_failed", "no_text"):
+            return {"ok": sm.get("status") == "ok", "status": sm.get("status"), "summary": sm, "item": it}
+        url = it.get("url") or ""
+        r = _pdf_text(url)
+        if not r["ok"]:
+            sm = {"status": "pdf_failed", "error": r.get("error") or "解析失败", "at": _now(), "url": url}
+            store.setdefault("summaries", {})[ann_id] = sm
+            store["updated"] = store.get("updated") or _now()
+            save(store)
+            return {"ok": False, "status": "pdf_failed", "reason": sm["error"], "summary": sm, "item": it}
+        s = summarize_text(r["text"], it.get("title") or "")
+        sm = {"status": "ok", "at": _now(), "pages": r.get("pages"), "url": url, **s}
         store.setdefault("summaries", {})[ann_id] = sm
-        store["updated"] = store.get("updated") or _now()
+        if sm.get("event_date") and not it.get("event_date"):
+            it["event_date"] = sm["event_date"]
         save(store)
-        return {"ok": False, "status": "pdf_failed", "reason": sm["error"], "summary": sm, "item": it}
-    s = summarize_text(r["text"], it.get("title") or "")
-    sm = {"status": "ok", "at": _now(), "pages": r.get("pages"), "url": url, **s}
-    store.setdefault("summaries", {})[ann_id] = sm
-    if sm.get("event_date") and not it.get("event_date"):
-        it["event_date"] = sm["event_date"]
-    save(store)
-    return {"ok": True, "status": "ok", "summary": sm, "item": it}
+        return {"ok": True, "status": "ok", "summary": sm, "item": it}
 
 
 # =====================================================================
@@ -825,7 +947,7 @@ def summary_for(code: str, ann_id: str, force: bool = False) -> dict:
 # =====================================================================
 def digest(codes: list[str], limit: int = 60, days: int = 120) -> dict:
     """读已有缓存，汇总这些股票最近的「重要」公告。不发起抓取（missing 里返回没有缓存的代码）。"""
-    since = (datetime.now() - timedelta(days=int(days or 120))).strftime("%Y-%m-%d")
+    since = (datetime.now(_TZ8) - timedelta(days=int(days or 120))).strftime("%Y-%m-%d")
     out, missing, have = [], [], []
     for c in codes:
         ck = code_key(c)

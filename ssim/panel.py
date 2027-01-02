@@ -8,12 +8,17 @@
     O,H,L,C,V  float32 (T,N)   NaN = 没数据/停牌
     valid  bool  (T,N)    = isfinite(C)
     mkt    float32 (T,)   等权全市场指数（起点 1000）
+    partial_last bool     最后一根周/月 bar 是否尚未走完（日历判断）
+
+写入为原子操作（tmp + os.replace）；load 按文件签名自动失效，
+外部进程重建面板后常驻服务无需重启即可读到新数据。
 """
 from __future__ import annotations
 
 import json
+import os
 import pickle
-from functools import lru_cache
+import threading
 
 import numpy as np
 import pandas as pd
@@ -87,14 +92,41 @@ def _resample(dates: list[str], arr: dict, key: np.ndarray):
     return lab, out
 
 
+def _last_bar_partial(last_bar: str, daily_last: str, period: str) -> bool:
+    """最后一根周/月 bar 是否还没走完。
+
+    以**全市场数据末日**为"现在"（不用机器时钟，数据停更时不会把早已
+    走完的 bar 误标半截）：数据末日仍落在该 bar 的日历周/月内，且该
+    周/月尚未结束 → partial。
+    """
+    from datetime import date, timedelta
+    y, m, d = (int(x) for x in last_bar.split("-"))
+    bar = date(y, m, d)
+    y2, m2, d2 = (int(x) for x in daily_last.split("-"))
+    now = date(y2, m2, d2)
+    if period == "m":
+        nxt = date(y + 1, 1, 1) if m == 12 else date(y, m + 1, 1)
+        month_end = nxt - timedelta(days=1)
+        return now < month_end and (now.year, now.month) == (y, m)
+    sunday = bar + timedelta(days=(6 - bar.weekday()))
+    monday = sunday - timedelta(days=6)
+    return now < sunday and monday <= now <= sunday
+
+
 def _market(C: np.ndarray) -> np.ndarray:
-    """等权全市场指数（起点 1000）：每日跨股票的收益均值做累加。"""
+    """等权全市场指数（起点 1000）：每日跨股票的收益均值做累加。
+
+    有效样本太少的日子（如单只更新造成的孤儿日期行）不参与大盘：
+    门槛 = max(10, 正常日有效数的 10%)，避免 1 只股票决定「全市场」涨跌。
+    """
     with np.errstate(divide="ignore", invalid="ignore"):
         r = np.log(C[1:] / C[:-1])
     ok = np.isfinite(r)
     cnt = ok.sum(axis=1)
     s = np.where(ok, r, 0.0).sum(axis=1)
-    rm = np.where(cnt > 0, s / np.maximum(cnt, 1), 0.0)
+    pos = cnt[cnt > 0]
+    thresh = max(10, int(np.median(pos) * 0.1)) if pos.size else 1
+    rm = np.where(cnt >= thresh, s / np.maximum(cnt, 1), 0.0)
     out = np.empty(len(C), dtype=np.float32)
     out[0] = 1000.0
     out[1:] = 1000.0 * np.exp(np.cumsum(rm))
@@ -118,15 +150,22 @@ def build_all(verbose: bool = True, market: str = "cn") -> None:
 
     config.PANELS.mkdir(parents=True, exist_ok=True)
 
-    def save(period, dts, o, h, l, c, v):
+    def _atomic_npz(fp, **arrays):
+        """tmp + os.replace：并发读不会撞半截 zip，中断不损坏旧文件。"""
+        tmp = str(fp) + ".tmp.npz"
+        np.savez(tmp, **arrays)
+        os.replace(tmp, fp)
+
+    def save(period, dts, o, h, l, c, v, partial=False):
         mkt = _market(c)
         valid = np.isfinite(c)
-        np.savez(panel_path(period, market),
-                 dates=np.array(dts), codes=np.array(codes), names=np.array(names),
-                 O=o, H=h, L=l, C=c, V=v, valid=valid, mkt=mkt)
+        _atomic_npz(panel_path(period, market),
+                    dates=np.array(dts), codes=np.array(codes), names=np.array(names),
+                    O=o, H=h, L=l, C=c, V=v, valid=valid, mkt=mkt,
+                    partial_last=np.bool_(partial))
         ch = features.build_channels(c, h, l, v)
-        np.savez(feat_path(period, market),
-                 vol=ch["vol"], kdj=ch["kdj"], macd=ch["macd"])
+        _atomic_npz(feat_path(period, market),
+                    vol=ch["vol"], kdj=ch["kdj"], macd=ch["macd"])
         if verbose:
             print(f"  {period}: {len(dts)} × {len(codes)}  -> {panel_path(period, market).name}", flush=True)
 
@@ -136,7 +175,31 @@ def build_all(verbose: bool = True, market: str = "cn") -> None:
     for period, fmt in (("w", "%G%V"), ("m", "%Y%m")):
         key = di.dt.strftime(fmt).to_numpy()
         lab, arr = _resample(dates, {"O": O, "H": H, "L": L, "C": C, "V": V}, key)
-        save(period, lab, arr["O"], arr["H"], arr["L"], arr["C"], arr["V"])
+        save(period, lab, arr["O"], arr["H"], arr["L"], arr["C"], arr["V"],
+             partial=_last_bar_partial(lab[-1], dates[-1], period))
+
+    # 重建完成：清掉本进程全部派生缓存（跨进程由 load 的文件签名失效兜底）
+    invalidate_caches()
+
+
+def invalidate_caches() -> None:
+    """重建/更新后清掉全部进程内派生缓存（面板、σ、检索器、行业映射）。"""
+    load.cache_clear()
+    try:
+        from .risk import _lc_sigma
+        _lc_sigma.cache_clear()
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from .analog import searcher
+        searcher.cache_clear()
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from . import industry
+        industry._load.cache_clear()
+    except Exception:  # noqa: BLE001
+        pass
 
 
 class Panel:
@@ -152,6 +215,7 @@ class Panel:
         self.O, self.H, self.L, self.C, self.V = z["O"], z["H"], z["L"], z["C"], z["V"]
         self.valid = z["valid"]
         self.mkt = z["mkt"]
+        self.partial_last = bool(z["partial_last"]) if "partial_last" in z.files else False
         self.pos = {c: i for i, c in enumerate(self.codes)}
         self.T, self.N = self.C.shape
 
@@ -163,6 +227,38 @@ class Panel:
         return self.C[:, self.pos[code]]
 
 
-@lru_cache(maxsize=6)
+_LOAD_CACHE: dict[tuple[str, str], tuple[tuple, Panel]] = {}
+_LOAD_LOCK = threading.Lock()
+
+
+def _panel_sig(period: str, market: str) -> tuple:
+    """面板+特征文件签名（mtime_ns, size）：外部进程重建后自动失效。"""
+    sig = []
+    for fp in (panel_path(period, market), feat_path(period, market)):
+        try:
+            st = os.stat(fp)
+            sig.append((st.st_mtime_ns, st.st_size))
+        except OSError:
+            sig.append(None)
+    return tuple(sig)
+
+
 def load(period: str, market: str = "cn") -> Panel:
-    return Panel(period, market)
+    key = (period, market)
+    sig = _panel_sig(period, market)
+    with _LOAD_LOCK:
+        hit = _LOAD_CACHE.get(key)
+        if hit is not None and hit[0] == sig:
+            return hit[1]
+    p = Panel(period, market)   # 大文件加载在锁外，不阻塞其它周期
+    with _LOAD_LOCK:
+        _LOAD_CACHE[key] = (sig, p)
+    return p
+
+
+def _load_cache_clear() -> None:
+    with _LOAD_LOCK:
+        _LOAD_CACHE.clear()
+
+
+load.cache_clear = _load_cache_clear  # type: ignore[attr-defined]  # 兼容旧调用方

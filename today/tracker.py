@@ -45,6 +45,8 @@ from pathlib import Path
 
 import requests
 
+from _util import num as _num
+
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = ROOT / "data"
 REPORT_DIR = ROOT / "reports"
@@ -84,11 +86,7 @@ def _get(url: str, params: dict | None = None, headers: dict | None = None,
     raise RuntimeError(f"请求失败 {url} {params} -> {last}")
 
 
-def _num(s) -> float | None:
-    try:
-        return float(str(s).replace(",", "").replace("%", "").strip())
-    except (TypeError, ValueError):
-        return None
+# _num 来自 _util：NaN / ±inf 一律 None
 
 
 # --------------------------------------------------------------------------- #
@@ -282,20 +280,29 @@ def fetch_close(code: str, market: str, day: str) -> float | None:
 # --------------------------------------------------------------------------- #
 # 交易日 / 本地缓存
 # --------------------------------------------------------------------------- #
-_HAS_DAY: dict[str, bool] = {}
+_HAS_DAY: dict[str, tuple[bool, float]] = {}
+_HAS_DAY_NEG_TTL = 180.0        # 「这天还没数据」只记 3 分钟：晚间公布后要能重查
 
 
 def has_day(day: str) -> bool:
-    if day in _HAS_DAY:
-        return _HAS_DAY[day]
-    if (DATA_DIR / f"etf_shares_{day.replace('-', '')}.csv").exists():
-        _HAS_DAY[day] = True
-        return True
+    now = time.time()
+    hit = _HAS_DAY.get(day)
+    if hit and (hit[0] or now - hit[1] < _HAS_DAY_NEG_TTL):
+        # 缓存文件是唯一真实来源：文件出现后即使之前记过 False 也要重查
+        if hit[0] or not day_csv(day).exists():
+            return hit[0]
+    if day_csv(day).exists():
+        try:
+            ok = bool(load_day(day))          # 只有完整缓存才会返回非空
+        except Exception:  # noqa: BLE001
+            ok = False
+        _HAS_DAY[day] = (ok, now)
+        return ok
     try:
         ok = len(fetch_sse(day)) > 0
     except Exception:  # noqa: BLE001
         ok = False
-    _HAS_DAY[day] = ok
+    _HAS_DAY[day] = (ok, now)
     return ok
 
 
@@ -312,16 +319,20 @@ def latest_trade_day(target: date | None = None, lookback: int = 15) -> str:
 
 
 def recent_trade_days(end_day: str, n: int) -> list[str]:
-    """返回 [end_day 往前 n 个交易日]，升序。"""
+    """返回 [end_day 往前 n 个交易日]，升序。guard 防接口持续失败时无限回退。"""
     days = [end_day]
     d = date.fromisoformat(end_day)
-    while len(days) < n:
+    guard = 0
+    while len(days) < n and guard < max(60, n * 10):
+        guard += 1
         d -= timedelta(days=1)
         if d.weekday() >= 5:
             continue
         ds = d.isoformat()
         if has_day(ds):
             days.append(ds)
+    if len(days) < n:
+        raise RuntimeError(f"只找到 {len(days)}/{n} 个可用交易日（交易所接口没数据？）")
     return list(reversed(days))
 
 
@@ -330,32 +341,43 @@ def day_csv(day: str) -> Path:
 
 
 def load_day(day: str, refresh: bool = False) -> dict[str, dict]:
-    """读一天的 ETF 份额（本地有就缓存，没有就抓）。返回 {code: row}。"""
+    """读一天的 ETF 份额（本地有完整缓存就返回；否则抓两个交易所）。
+
+    与 etf_flow.load_day 同范式：只有 SSE 与 SZSE 都非空才写缓存（tmp+replace
+    原子写）；半快照不落盘，返回 {}，避免把「半个市场」当完整日永久缓存。
+    """
     path = day_csv(day)
     if path.exists() and not refresh:
         with path.open(encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
-        out = {}
-        for r in rows:
-            out[r["code"]] = {
-                "date": r["date"], "market": r["market"], "code": r["code"],
-                "name": r["name"], "category": r.get("category", ""),
-                "shares_wan": float(r["shares_wan"]),
-            }
-        if out:
+        mk = {str(r.get("market") or "").upper() for r in rows}
+        if rows and "SH" in mk and "SZ" in mk:
+            out = {}
+            for r in rows:
+                out[r["code"]] = {
+                    "date": r["date"], "market": r["market"], "code": r["code"],
+                    "name": r["name"], "category": r.get("category", ""),
+                    "shares_wan": float(r["shares_wan"]),
+                }
             return out
+        # 旧版本可能落过半快照：不完整就当没有，重抓补全
 
     with ThreadPoolExecutor(max_workers=2) as ex:
         f1 = ex.submit(fetch_sse, day)
         f2 = ex.submit(fetch_szse, day)
-        rows = f1.result() + f2.result()
+        sse, szse = f1.result(), f2.result()
+    if not sse or not szse:
+        return {}
+    rows = sse + szse
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="") as f:
+    tmp = path.with_suffix(".tmp")
+    with tmp.open("w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["date", "market", "code", "name", "category", "shares_wan"])
         w.writeheader()
         for r in sorted(rows, key=lambda x: (x["market"], x["code"])):
             w.writerow(r)
+    tmp.replace(path)
     return {r["code"]: r for r in rows}
 
 
@@ -671,6 +693,8 @@ def main() -> int:
     for d in dates:
         print(f"[抓取] {d} ...", end=" ", flush=True)
         day_data[d] = load_day(d, refresh=args.refresh)
+        if not day_data[d]:
+            raise SystemExit(f"{d} 份额快照不完整（上交所/深交所至少一边没数据），不生成报告")
         print(f"{len(day_data[d])} 只 ETF")
         append_history(d, day_data[d])
 

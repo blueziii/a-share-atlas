@@ -23,9 +23,10 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 import requests
 
@@ -42,18 +43,33 @@ _LOCK = threading.RLock()
 _SESSION = None
 FRESH_SEC = 24 * 3600
 PEER_TTL_SEC = 7 * 24 * 3600
+_TZ8 = timezone(timedelta(hours=8))
+
+# 审计修复 #2/#6：per-code / per-industry 事务锁（防并发重复抓取与互相覆盖）
+_CODE_LOCKS: dict[str, threading.RLock] = {}
+_PEER_LOCKS: dict[str, threading.RLock] = {}
+_LOCKS_GUARD = threading.Lock()
+
+
+def _named_lock(table: dict, key: str) -> threading.RLock:
+    with _LOCKS_GUARD:
+        lk = table.get(key)
+        if lk is None:
+            lk = table[key] = threading.RLock()
+        return lk
 
 
 def _sess():
     global _SESSION
-    if _SESSION is None:
-        _SESSION = requests.Session()
-        _SESSION.headers.update({"User-Agent": UA})
+    with _LOCK:
+        if _SESSION is None:
+            _SESSION = requests.Session()
+            _SESSION.headers.update({"User-Agent": UA})
     return _SESSION
 
 
 def _now():
-    return datetime.now().astimezone().isoformat(timespec="seconds")
+    return datetime.now(_TZ8).isoformat(timespec="seconds")
 
 
 def _d10(s):
@@ -82,10 +98,16 @@ _REPORTS = [
 ]
 
 
+# 审计修复 #1（纵深防御）：code 会拼进文件路径，拒绝路径分隔符 / .. / 控制字符。
+_CODE_SAFE_RE = re.compile(r"[A-Za-z0-9.\-]+")
+
+
 def code_key(code: str) -> str:
     c = str(code or "").strip()
     if not c:
         return ""
+    if "/" in c or "\\" in c or ".." in c or not _CODE_SAFE_RE.fullmatch(c):
+        raise ValueError("非法股票代码：%r" % c[:40])
     low = c.lower()
     if low.startswith("us"):
         return "us" + c[2:]
@@ -163,53 +185,58 @@ def refresh(code: str, force: bool = False) -> dict:
     ck = code_key(code)
     if not (ck.startswith("sh") or ck.startswith("sz")):
         return {"ok": False, "error": "基本面目前只覆盖 A 股（沪深）"}
-    old = load(ck)
-    if old and not force:
+    with _named_lock(_CODE_LOCKS, ck):
+        old = load(ck)
+        if old and not force:
+            try:
+                age = time.time() - datetime.fromisoformat(old["updated"]).timestamp()
+                if age < FRESH_SEC:
+                    return {"ok": True, "code": ck, "cached": True, "periods": len(old.get("periods") or {})}
+            except Exception:  # noqa: BLE001
+                pass
+        secu = _secucode(ck)
+        periods: dict = old.get("periods", {}) if old else {}
+        errs, got = [], {}
+        for key, report, keys in _REPORTS:
+            try:
+                rows, pages = _fetch_report(report, secu, keys)
+                got[key] = {_d10(x.get("REPORT_DATE")): {k: x.get(k) for k in keys} for x in rows if x.get("REPORT_DATE")}
+            except Exception as e:  # noqa: BLE001
+                errs.append("%s: %s" % (key, str(e)[:80]))
+                got[key] = {}
+        if not any(got.values()):
+            # 审计修复 #5：全表抓取失败 → 不推新 updated（保留旧缓存原样），显式 ok:False + stale
+            if periods:
+                return {"ok": False, "stale": True, "code": ck, "periods": len(periods),
+                        "error": "财务数据抓取失败（沿用旧缓存）：" + ("; ".join(errs) or "空响应")}
+            return {"ok": False, "error": "财务数据抓取失败：" + ("; ".join(errs) or "空响应")}
+        # 合并进 periods（按报告期）
+        for key in ("main", "inc", "cf", "bal"):
+            for d, row in (got.get(key) or {}).items():
+                p = periods.setdefault(d, {})
+                p[key] = row
+        # 统一元信息
+        for d, p in periods.items():
+            m = p.get("main") or {}
+            p["type"] = m.get("REPORT_TYPE") or p.get("type")
+            p["name"] = m.get("REPORT_DATE_NAME") or p.get("name")
+            p["notice"] = _d10(m.get("NOTICE_DATE")) or _d10((p.get("inc") or {}).get("NOTICE_DATE")) or p.get("notice")
+            p["update"] = _d10(m.get("UPDATE_DATE")) or p.get("update")
+            p["cur"] = m.get("CURRENCY") or p.get("cur") or "CNY"
+        mainop = fetch_mainop(secu) if (not old or force or not old.get("mainop")) else old.get("mainop")
+        name = ""
         try:
-            age = time.time() - datetime.fromisoformat(old["updated"]).timestamp()
-            if age < FRESH_SEC:
-                return {"ok": True, "code": ck, "cached": True, "periods": len(old.get("periods") or {})}
+            for d in sorted(periods, reverse=True):
+                if (periods[d].get("main") or {}).get("SECURITY_NAME_ABBR"):
+                    name = periods[d]["main"]["SECURITY_NAME_ABBR"]
+                    break
         except Exception:  # noqa: BLE001
             pass
-    secu = _secucode(ck)
-    periods: dict = old.get("periods", {}) if old else {}
-    errs, got = [], {}
-    for key, report, keys in _REPORTS:
-        try:
-            rows, pages = _fetch_report(report, secu, keys)
-            got[key] = {_d10(x.get("REPORT_DATE")): {k: x.get(k) for k in keys} for x in rows if x.get("REPORT_DATE")}
-        except Exception as e:  # noqa: BLE001
-            errs.append("%s: %s" % (key, str(e)[:80]))
-            got[key] = {}
-    if not any(got.values()) and not periods:
-        return {"ok": False, "error": "财务数据抓取失败：" + ("; ".join(errs) or "空响应")}
-    # 合并进 periods（按报告期）
-    for key in ("main", "inc", "cf", "bal"):
-        for d, row in (got.get(key) or {}).items():
-            p = periods.setdefault(d, {})
-            p[key] = row
-    # 统一元信息
-    for d, p in periods.items():
-        m = p.get("main") or {}
-        p["type"] = m.get("REPORT_TYPE") or p.get("type")
-        p["name"] = m.get("REPORT_DATE_NAME") or p.get("name")
-        p["notice"] = _d10(m.get("NOTICE_DATE")) or _d10((p.get("inc") or {}).get("NOTICE_DATE")) or p.get("notice")
-        p["update"] = _d10(m.get("UPDATE_DATE")) or p.get("update")
-        p["cur"] = m.get("CURRENCY") or p.get("cur") or "CNY"
-    mainop = fetch_mainop(secu) if (not old or force or not old.get("mainop")) else old.get("mainop")
-    name = ""
-    try:
-        for d in sorted(periods, reverse=True):
-            if (periods[d].get("main") or {}).get("SECURITY_NAME_ABBR"):
-                name = periods[d]["main"]["SECURITY_NAME_ABBR"]
-                break
-    except Exception:  # noqa: BLE001
-        pass
-    store = {"v": 1, "code": ck, "name": name or (old or {}).get("name") or "",
-             "updated": _now(), "source": {"em": {"ok": not errs, "at": _now(), "error": "; ".join(errs)[:200]}},
-             "periods": periods, "mainop": mainop or []}
-    save(store)
-    return {"ok": True, "code": ck, "periods": len(periods), "error": "; ".join(errs)[:200]}
+        store = {"v": 1, "code": ck, "name": name or (old or {}).get("name") or "",
+                 "updated": _now(), "source": {"em": {"ok": not errs, "at": _now(), "error": "; ".join(errs)[:200]}},
+                 "periods": periods, "mainop": mainop or []}
+        save(store)
+        return {"ok": True, "code": ck, "periods": len(periods), "error": "; ".join(errs)[:200]}
 
 
 # ---------------------------------------------------------------- 数值小工具
@@ -404,6 +431,8 @@ def link_announcements(store: dict) -> int:
             nd = datetime.strptime(p["notice"], "%Y-%m-%d").date()
         except Exception:  # noqa: BLE001
             continue
+        # 同报告期可能匹配到多条（年报/摘要/修订…）：取披露日最近的那条，而不是列表里第一条
+        best = None
         for it in items:
             title = it.get("title") or ""
             if not any(w in title for w in words):
@@ -414,16 +443,26 @@ def link_announcements(store: dict) -> int:
                 ad = datetime.strptime((it.get("published_date") or "")[:10], "%Y-%m-%d").date()
             except Exception:  # noqa: BLE001
                 continue
-            if abs((ad - nd).days) <= 6:
-                p["ann_id"] = it.get("id")
-                p["ann_title"] = title
-                p["ann_url"] = it.get("page_url") or it.get("url")
-                hit += 1
-                break
+            gap = abs((ad - nd).days)
+            if gap <= 6 and (best is None or gap < best[0]):
+                best = (gap, it)
+        if best:
+            it = best[1]
+            p["ann_id"] = it.get("id")
+            p["ann_title"] = it.get("title")
+            p["ann_url"] = it.get("page_url") or it.get("url")
+            hit += 1
     return hit
 
 
 # ---------------------------------------------------------------- 组装给前端的 payload
+def _age_sec(st: dict):
+    try:
+        return time.time() - datetime.fromisoformat(st.get("updated") or "").timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
 def payload(code: str) -> dict:
     ck = code_key(code)
     st = load(ck)
@@ -432,6 +471,17 @@ def payload(code: str) -> dict:
         st = load(ck)
         if st is None:
             return {"ok": False, "error": r.get("error") or "财务数据暂缺"}
+    # 审计修复 #5：读路径检查新鲜度；过期不同步重抓（避免请求线程长时间阻塞），
+    # 返回 stale:true 让前端提示，并起一个后台线程刷新（同 code 由 refresh 的锁去重）。
+    age = _age_sec(st)
+    stale = age is None or age >= FRESH_SEC
+    if stale:
+        def _bg():
+            try:
+                refresh(ck)
+            except Exception:  # noqa: BLE001
+                pass
+        threading.Thread(target=_bg, daemon=True).start()
     if link_announcements(st):
         save(st)
     P = st.get("periods") or {}
@@ -472,6 +522,7 @@ def payload(code: str) -> dict:
                     "cur": _p.get("cur"), "ann_title": _p.get("ann_title"), "ann_url": _p.get("ann_url")})
     return {
         "ok": True, "code": ck, "name": st.get("name") or "", "updated": st.get("updated"),
+        "stale": bool(stale),
         "industry": {"sw1": _sw1, "sw2": _sw2},
         "periods": per,
         "source": st.get("source") or {},
@@ -512,48 +563,68 @@ PEER_LIMIT = 30
 
 
 def _peer_snapshot(sw1: str, codes: list[str]) -> dict:
-    """拉一个行业里（抽样后）的同行「最新年报」主要指标。缓存 7 天。"""
+    """拉一个行业里（抽样后）的同行「最新年报」主要指标。缓存 7 天。
+    审计修复 #6：per-industry 锁防并发重复抓取；tmp+replace 原子写防读到半截 JSON。"""
     os.makedirs(DATA, exist_ok=True)
     p = os.path.join(DATA, "peer_%s.json" % sw1)
-    try:
-        with open(p, encoding="utf-8") as fh:
-            j = json.load(fh)
-        if time.time() - j.get("ts", 0) < PEER_TTL_SEC:
-            return j
-    except Exception:  # noqa: BLE001
-        pass
-    sample = pick_sample(codes, PEER_LIMIT)
-    rows = {}
-    from concurrent.futures import ThreadPoolExecutor  # noqa: PLC0415
 
-    def one(c):
+    def _read_cached():
         try:
-            secu = _secucode(c)
-            data, _ = _fetch_report("RPT_F10_FINANCE_MAINFINADATA", secu, MAIN_KEYS, page_size=8)
-            annuals = [x for x in data if x.get("REPORT_TYPE") == "年报"]
-            if not annuals:
-                return c, None
-            x = annuals[0]
-            return c, {"d": _d10(x.get("REPORT_DATE")), "name": (x.get("SECURITY_NAME_ABBR") or ""),
-                       "rev_yoy": _f(x.get("TOTALOPERATEREVETZ")), "np_yoy": _f(x.get("PARENTNETPROFITTZ")),
-                       "gross": _f(x.get("XSMLL")), "net_margin": _f(x.get("XSJLL")), "roe": _f(x.get("ROEJQ")),
-                       "ocf_ps": _f(x.get("MGJYXJJE")), "debt_ratio": _f(x.get("ZCFZL")),
-                       "rev": _f(x.get("TOTALOPERATEREVE"))}
+            with open(p, encoding="utf-8") as fh:
+                j = json.load(fh)
+            if time.time() - j.get("ts", 0) < PEER_TTL_SEC:
+                return j
         except Exception:  # noqa: BLE001
-            return c, None
+            pass
+        return None
 
-    with ThreadPoolExecutor(max_workers=6) as ex:
-        for c, r in ex.map(one, sample):
-            if r:
-                rows[c] = r
-    out = {"sw1": sw1, "ts": time.time(), "at": _now(), "n_total": len(codes), "sample_n": len(rows),
-           "sample_codes": list(rows.keys()), "rows": rows}
-    try:
-        with open(p, "w", encoding="utf-8") as fh:
-            json.dump(out, fh, ensure_ascii=False)
-    except Exception:  # noqa: BLE001
-        pass
-    return out
+    cached = _read_cached()
+    if cached is not None:
+        return cached
+    with _named_lock(_PEER_LOCKS, sw1):
+        cached = _read_cached()   # 等锁期间别人可能已经抓完
+        if cached is not None:
+            return cached
+        sample = pick_sample(codes, PEER_LIMIT)
+        rows = {}
+        from concurrent.futures import ThreadPoolExecutor  # noqa: PLC0415
+
+        def one(c):
+            try:
+                secu = _secucode(c)
+                data, _ = _fetch_report("RPT_F10_FINANCE_MAINFINADATA", secu, MAIN_KEYS, page_size=8)
+                annuals = [x for x in data if x.get("REPORT_TYPE") == "年报"]
+                if not annuals:
+                    return c, None
+                x = annuals[0]
+                return c, {"d": _d10(x.get("REPORT_DATE")), "name": (x.get("SECURITY_NAME_ABBR") or ""),
+                           "rev_yoy": _f(x.get("TOTALOPERATEREVETZ")), "np_yoy": _f(x.get("PARENTNETPROFITTZ")),
+                           "gross": _f(x.get("XSMLL")), "net_margin": _f(x.get("XSJLL")), "roe": _f(x.get("ROEJQ")),
+                           "ocf_ps": _f(x.get("MGJYXJJE")), "debt_ratio": _f(x.get("ZCFZL")),
+                           "rev": _f(x.get("TOTALOPERATEREVE"))}
+            except Exception:  # noqa: BLE001
+                return c, None
+
+        with ThreadPoolExecutor(max_workers=6) as ex:
+            for c, r in ex.map(one, sample):
+                if r:
+                    rows[c] = r
+        # 报告期众数 + 混期公司数（审计修复 #6：不同公司「最新年报」可能分属两个年度）
+        from collections import Counter
+        dc = Counter(r.get("d") for r in rows.values() if r.get("d"))
+        mode_d = dc.most_common(1)[0][0] if dc else None
+        mixed = sum(n for d, n in dc.items() if d != mode_d)
+        out = {"sw1": sw1, "ts": time.time(), "at": _now(), "n_total": len(codes), "sample_n": len(rows),
+               "sample_codes": list(rows.keys()), "rows": rows,
+               "report_date": mode_d, "mixed_periods_n": mixed}
+        try:
+            tmp = p + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(out, fh, ensure_ascii=False)
+            os.replace(tmp, p)
+        except Exception:  # noqa: BLE001
+            pass
+        return out
 
 
 def pick_sample(codes: list[str], limit: int) -> list[str]:
@@ -605,8 +676,15 @@ def peer_payload(code: str) -> dict:
         metrics[k] = item
     peers = sorted(((c, r) for c, r in rows.items()),
                    key=lambda x: (x[1].get("name") or ""))
+    # 报告期取众数（审计修复 #6）；旧缓存没有该字段时现算
+    from collections import Counter
+    dc = Counter(r.get("d") for r in rows.values() if r.get("d"))
+    mode_d = snap.get("report_date") or (dc.most_common(1)[0][0] if dc else None)
+    mixed = snap.get("mixed_periods_n")
+    if mixed is None:
+        mixed = sum(n for d, n in dc.items() if d != mode_d)
     return {"ok": True, "code": ck, "sw1": sw1, "sw2": sw2, "n_total": snap.get("n_total"),
-            "sample_n": snap.get("sample_n"), "report_date": next((r.get("d") for r in rows.values() if r.get("d")), None),
+            "sample_n": snap.get("sample_n"), "report_date": mode_d, "mixed_periods_n": mixed,
             "at": snap.get("at"), "metrics": metrics,
             "peers": [{"code": c, "name": r.get("name"), "d": r.get("d"), "rev_yoy": r.get("rev_yoy"),
                        "np_yoy": r.get("np_yoy"), "gross": r.get("gross"), "net_margin": r.get("net_margin"),

@@ -87,7 +87,10 @@ def main(argv) -> int:
         print(f"{period} H={H}: n={v['n']}  紫线 {v.get('mae_pred_pt')} vs 平线 "
               f"{v.get('mae_flat_pt')}  胜率 {v.get('win_pct')}%  覆盖 {v.get('cover_pct')}%  "
               f"({time.time() - t1:.0f}s)", flush=True)
-        fp.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+        tmp = str(fp) + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(out, ensure_ascii=False))
+        os.replace(tmp, fp)
     print(f"done {time.time() - t0:.0f}s -> {fp}")
     return 0
 
