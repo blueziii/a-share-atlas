@@ -93,7 +93,7 @@
   <div class="sec-head">
     <span class="sec-no">06</span>
     <div class="sec-title"><h2>历史相似走势</h2><p>历史上和最近 20 个交易日「长得像」的片段，之后 20 个交易日实际怎么走</p></div>
-    <div class="sec-actions"><a class="btn ghost" href="/research/patterns" data-soon="完整形态对比">完整形态对比 →</a><span class="chip amber" id="simBand">80% 区间 —</span></div>
+    <div class="sec-actions"><a class="btn ghost" id="simFullLink" href="/research/patterns">完整形态对比 →</a><span class="chip amber" id="simBand">80% 区间 —</span></div>
   </div>
   <div class="panel">
     <div class="panel-head"><div class="panel-title"><h3>相似片段 · 后来发生了什么</h3><p id="simMeta">—</p></div></div>
@@ -136,4 +136,4 @@
   </div>
 </footer>
 {% endblock %}
-{% block scripts %}<script>window.ATLAS_STOCK_API = "{{ api_base }}";</script><script src="{{ asset('page-stock.js') }}"></script>{% endblock %}
+{% block scripts %}<script>window.ATLAS_STOCK_API = {{ api_base|tojson }};</script><script src="{{ asset('page-stock.js') }}"></script>{% endblock %}

@@ -140,9 +140,16 @@
     if (MH.ok === false || !MH.dates) { fail('#m-temp', MH.error); }
     else {
       var hi = (MH.thresholds || {}).up_ratio_high || 65, lo = (MH.thresholds || {}).up_ratio_low || 35;
+      var pn = (MH.panel && MH.panel.n) || 0;
+      var pnTxt = pn ? pn.toLocaleString('en-US') : '—';
+      var b0 = T.breadth || {};
+      var todayPanelTxt = (MH.today && MH.today.panel && finite(MH.today.panel.up_ratio))
+        ? MH.today.panel.up_ratio.toFixed(2) + '%' : '历史末日值';
+      var todayAllTxt = (MH.today && MH.today.all && finite(MH.today.all.up_ratio))
+        ? MH.today.all.up_ratio.toFixed(2) + '%' : (finite(b0.up_ratio) ? b0.up_ratio.toFixed(2) + '%' : '—');
       state.temp = CH.mount('#m-temp', {
         type: 'line', title: '上涨家数占比 · 历史',
-        subtitle: '日频 · 面板 5,149 只 · 20 日均线 · 虚线 = ' + hi + '% / ' + lo + '% 描述性经验阈值',
+        subtitle: '日频 · 面板 ' + pnTxt + ' 只 · 20 日均线 · 虚线 = ' + hi + '% / ' + lo + '% 描述性经验阈值',
         height: 320, unit: '%', endLabels: true,
         x: MH.dates, xLabels: MH.dates.map(dstr), xTicks: 6,
         series: [
@@ -154,14 +161,21 @@
         yLeft: { min: 0, max: 100, fmt: function (v) { return v.toFixed(0) + '%'; }, ticks: 5 },
         range: RANGE(D5, '1y'), legend: true, zoom: true,
         source: 'A 股日线面板', asof: MH.asof,
-        scope: '历史仅面板 5,149 只（沪深）；今日快照另列、不并入',
-        note: '历史曲线只用日线面板 5,149 只；今日同口径快照（84.79%）与全市场 5,586 只（85.18%）在右侧分列，不并线、不进 20 日均线。65% / 35% 只是描述性刻度，不是概率、模型或预测。'
+        scope: '历史仅面板 ' + pnTxt + ' 只（沪深）；今日快照另列、不并入',
+        note: '历史曲线只用日线面板 ' + pnTxt + ' 只；今日同口径快照（' + todayPanelTxt + '）与全市场 ' + num(b0.n, 0) + ' 只（' + todayAllTxt + '）在右侧分列，不并线、不进 20 日均线。65% / 35% 只是描述性刻度，不是概率、模型或预测。'
       });
     }
 
-    /* 今日温度表盘：两个口径分列 */
+    /* 今日温度表盘：两个口径分列。
+       快照日 == 面板末日时 MH.today.panel/all 为 None（历史已含当日），
+       回退到历史序列最后一个有效值（后端已对孤儿日置 None）。 */
     var td = MH.today || {}, p = td.panel || {}, a = td.all || {}, b = T.breadth || {};
-    var ratio = finite(p.up_ratio) ? p.up_ratio : null;
+    function lastFinite(arr) {
+      for (var i = (arr || []).length - 1; i >= 0; i--) if (finite(arr[i])) return arr[i];
+      return null;
+    }
+    var ratio = finite(p.up_ratio) ? p.up_ratio : lastFinite(MH.up_ratio);
+    var allRatio = finite(a.up_ratio) ? a.up_ratio : finite(b.up_ratio) ? b.up_ratio : null;
     var meter = '';
     if (ratio !== null) {
       meter = '<div class="meter"><div class="track">' +
@@ -173,9 +187,9 @@
     }
     $('#thermo').innerHTML =
       '<div class="big"><b class="' + (ratio >= 65 ? 'up' : ratio <= 35 ? 'down' : '') + '">' +
-        (ratio === null ? '—' : ratio.toFixed(2)) + '%</b><span>今日同口径 · 面板 5,149 只</span></div>' +
-      '<p style="font-size:11.5px;color:var(--ink-3);margin-top:6px">全市场快照 5,586 只：<b class="up">' +
-        (finite(a.up_ratio) ? a.up_ratio.toFixed(2) + '%' : '—') + '</b>（含北交所 437 只，<b>不与左侧混用</b>）</p>' +
+        (ratio === null ? '—' : ratio.toFixed(2)) + '%</b><span>今日同口径 · 面板 ' + num((MH.panel || {}).n, 0) + ' 只</span></div>' +
+      '<p style="font-size:11.5px;color:var(--ink-3);margin-top:6px">全市场快照 ' + num(b.n, 0) + ' 只：<b class="up">' +
+        (allRatio !== null ? allRatio.toFixed(2) + '%' : '—') + '</b>（含北交所，<b>不与左侧混用</b>）</p>' +
       meter +
       '<div class="thermo-stats">' +
         '<div><span>涨停 / 跌停</span><b>' + num(b.limit_up, 0) + ' / ' + num(b.limit_down, 0) + '</b></div>' +
@@ -340,7 +354,11 @@
         type: 'bump', title: '行业轮动 · 20 日涨幅排名',
         subtitle: '最近 ' + m + ' 个交易日 · 线越靠上 = 排名越靠前（第 1 名在最上）',
         height: 300, maxRank: 12,
-        x: xs, series: last.map(function (o, k) { return { name: o.name, color: mk(k), ranks: o.ranks }; }),
+        x: xs, series: last.map(function (o, k) {
+          return { name: o.name, color: mk(k),
+                   // 超出 maxRank 的名次置 null 断段（与行业页口径一致），不画到图外被裁剪
+                   ranks: o.ranks.map(function (r) { return r != null && r <= 12 ? r : null; }) };
+        }),
         tip: function (j, vx, off) {
           var k = start + (off || 0) + j;
           var arr = rankSeries.map(function (o) { return { nm: o.name, r: o.ranks[k], ret: o.ret[k] }; })

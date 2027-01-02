@@ -6,7 +6,7 @@
 (function (global) {
   'use strict';
   var CH = global.AtlasChart, UI = global.AtlasUI;
-  var $ = UI.$, $$ = UI.$$, esc = UI.esc;
+  var $ = UI.$, $$ = UI.$$, esc = UI.esc, safeUrl = UI.safeUrl;
   var API = '/stock/api';
   var K_WATCH = 'atlas3_watch', K_RECORDS = 'atlas3_records', K_ANN = 'atlas3_ann_read', K_QUOTES = 'atlas3_quotes';
   var K_ARCH = 'ssim_saved_v1';
@@ -17,6 +17,11 @@
 
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function lsSetOrToast(k, v) {
+    if (lsSet(k, v)) return true;
+    UI.toast('保存失败（存储空间不足或被浏览器禁用），本次改动未持久化');
+    return false;
+  }
   function lsJSON(k, fb) { try { var v = JSON.parse(lsGet(k)); return v == null ? fb : v; } catch (e) { return fb; } }
   function finite(v) { return v !== null && v !== undefined && isFinite(v); }
   function num(v, d) { return finite(v) ? Number(v).toFixed(d === undefined ? 2 : d) : '—'; }
@@ -82,16 +87,17 @@
   }
 
   function loadWatch() { return cleanWatch(lsJSON(K_WATCH, null)) || freshWatch(); }
-  function saveWatch(w) { lsSet(K_WATCH, JSON.stringify(w)); }
+  function saveWatch(w) { return lsSetOrToast(K_WATCH, JSON.stringify(w)); }
   function loadRecords() { var r = lsJSON(K_RECORDS, []); return Array.isArray(r) ? r : []; }
-  function saveRecords(r) { lsSet(K_RECORDS, JSON.stringify(r)); }
-  function loadAnnRead() { var m = lsJSON(K_ANN, {}); return m && typeof m === 'object' ? m : {}; }
-  function saveAnnRead(m) { lsSet(K_ANN, JSON.stringify(m)); }
+  function saveRecords(r) { return lsSetOrToast(K_RECORDS, JSON.stringify(r)); }
+  function loadAnnRead() { var m = lsJSON(K_ANN, {}); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; }
+  function saveAnnRead(m) { return lsSetOrToast(K_ANN, JSON.stringify(m)); }
 
   function build() {
     var report = migrate();
     var W = loadWatch();
     var state = { quotes: {}, stocks: [], editing: null, annItems: [] };
+    var listSeq = 0;   // renderList 竞态守卫
     $('#wMigrateNote').innerHTML = report.length
       ? '<b>已迁移</b>：' + esc(report.join('；')) + '。旧键保留不删；可导出备份。'
       : '<b>无需迁移</b>：atlas3_* 已存在（幂等）。旧键保留不删。';
@@ -103,6 +109,8 @@
       $('#wGroupCount').textContent = W.groups.length + ' / ' + MAX_GROUPS;
       $('#wStockCount').textContent = allCodes().length + ' / ' + MAX_STOCKS;
       $('#wRecordCount').textContent = loadRecords().length;
+      var rail = $('#railStatus'); if (rail) rail.textContent = '我的自选 · ' + allCodes().length + ' 只 · 本机存储';
+      var chip = $('#asofChip'); if (chip && chip.textContent === '数据加载中…') chip.textContent = '本机存储 · 不上传';
       $('#wHeadPills').innerHTML =
         '<span class="chip accent">本机存储 · 不上传</span>' +
         '<span class="chip">分组 ≤' + MAX_GROUPS + ' · 自选 ≤' + MAX_STOCKS + '</span>' +
@@ -124,11 +132,16 @@
     }
     function renderList() {
       var g = curGroup(), codes = g.codes.slice();
+      var gid = g.id, my = ++listSeq;   // 只认最后一次请求；移除操作按分组 id 在执行时重解析
       $('#wListBadge').textContent = g.name + ' · ' + codes.length + ' 只';
       if (!codes.length) { $('#wList').innerHTML = '<div class="ui-empty">该分组还没有自选 · 用上方搜索加自选</div>'; $('#wListNote').textContent = '—'; return; }
       get(API + '/quotes?codes=' + encodeURIComponent(codes.join(','))).then(function (Q) {
+        if (my !== listSeq) return;   // 已切组/切排序，丢弃旧响应
         var map = {}; ((Q && Q.quotes) || []).forEach(function (q) { map[q.code] = q; state.quotes[q.code] = q; });
-        if (Q && Q.quotes && Q.quotes[0]) $('#wQuoteDate').textContent = Q.quotes[0].date || '—';
+        if (Q && Q.quotes && Q.quotes[0]) {
+          $('#wQuoteDate').textContent = Q.quotes[0].date || '—';
+          var chip = $('#asofChip'); if (chip) chip.textContent = '行情 ' + (Q.quotes[0].date || '—');
+        }
         var rows = codes.map(function (c) { return map[c] || { code: c, name: (W.meta[c] || {}).name || c }; });
         var s = W.view.sort;
         rows.sort(function (a, b) {
@@ -137,7 +150,7 @@
           return (finite(b[k]) ? b[k] : -1e9) - (finite(a[k]) ? a[k] : -1e9);
         });
         UI.table('#wList', [
-          { key: 'name', label: '股票', fmt: function (v, r) { return '<a href="/stock/?code=' + esc(r.code) + '">' + esc(v || r.code) + '</a>'; } },
+          { key: 'name', label: '股票', fmt: function (v, r) { return '<a href="/stock/?code=' + encodeURIComponent(r.code || '') + '">' + esc(v || r.code) + '</a>'; } },
           { key: 'code', label: '代码' },
           { key: 'price', label: '价格', fmt: function (v) { return num(v, 2); } },
           { key: 'chg_pct', label: '当日', fmt: function (v) { return '<span class="' + cls(v) + '">' + pct(v) + '</span>'; } },
@@ -149,7 +162,11 @@
         ], rows, g.name + ' · 行情快照非收盘');
         $('#wListNote').textContent = '排序：' + (SORTS.filter(function (x) { return x.key === s; })[0] || {}).label;
         $$('#wList [data-rm]').forEach(function (b) { b.addEventListener('click', function () {
-          g.codes = g.codes.filter(function (c) { return c !== b.dataset.rm; }); saveWatch(W); renderTabs(); renderList(); refreshMeta();
+          // 按渲染时所属分组 id 重解析，不用闭包旧 g（导入备份后 W.groups 已是新数组）
+          var target = W.groups.filter(function (x) { return x.id === gid; })[0];
+          if (!target) { UI.toast('该分组已不存在，列表已刷新'); renderTabs(); renderList(); return; }
+          target.codes = target.codes.filter(function (c) { return c !== b.dataset.rm; });
+          saveWatch(W); renderTabs(); renderList(); refreshMeta();
         }); });
         $$('#wList [data-rec]').forEach(function (b) { b.addEventListener('click', function () {
           $('#wRecCode').value = b.dataset.rec; openEditor(null); renderRecords();
@@ -201,7 +218,7 @@
           '<span style="flex:1"></span><button type="button" class="btn ghost" data-edit="' + esc(r.id) + '" style="padding:2px 7px;font-size:11px">改</button>' +
           '<button type="button" class="btn ghost" data-del="' + esc(r.id) + '" style="padding:2px 7px;font-size:11px">删</button></div>' +
           '<p style="font-size:12.5px;margin:6px 0 0;white-space:pre-wrap">' + esc(r.text) + '</p>' +
-          (r.ann ? '<p style="font-size:11px;color:var(--ink-4);margin:4px 0 0">关联公告：<a href="' + esc(r.ann.url) + '">' + esc(r.ann.title) + '</a></p>' : '') +
+          (r.ann ? '<p style="font-size:11px;color:var(--ink-4);margin:4px 0 0">关联公告：<a href="' + esc(safeUrl(r.ann.url)) + '" target="_blank" rel="noopener">' + esc(r.ann.title) + '</a></p>' : '') +
           '</div>';
       }).join('') : '<div class="ui-empty">还没有记录 · 点「+ 写记录」</div>';
       $$('#wRecords [data-edit]').forEach(function (b) { b.addEventListener('click', function () { openEditor(loadRecords().filter(function (r) { return r.id === b.dataset.edit; })[0]); }); });
@@ -235,8 +252,9 @@
       } else {
         rec.unshift({ id: uid('r'), code: code, name: (W.meta[code] || {}).name || code, text: text, tags: tags, at: nowISO(), upd: null });
       }
-      saveRecords(rec); $('#wRecEditor').hidden = true; state.editing = null; renderRecords(); refreshMeta();
-      UI.toast('记录已保存（本机）');
+      var okSave = saveRecords(rec);
+      $('#wRecEditor').hidden = true; state.editing = null; renderRecords(); refreshMeta();
+      if (okSave) UI.toast('记录已保存（本机）');
     });
 
     /* ---------- 公告 ---------- */
@@ -251,7 +269,7 @@
         $('#wAnn').innerHTML = items.length ? items.map(function (i) {
           return '<div style="display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line-2);font-size:12.5px">' +
             '<span class="chip' + (read[i.id] ? '' : ' amber') + '" style="font-size:10px;flex:none">' + esc(i.category_cn || i.category || '公告') + '</span>' +
-            '<div style="flex:1"><a href="' + esc(i.page_url || '#') + '" target="_blank" rel="noopener">' + esc(i.title || '') + '</a>' +
+            '<div style="flex:1"><a href="' + esc(safeUrl(i.page_url)) + '" target="_blank" rel="noopener">' + esc(i.title || '') + '</a>' +
             '<div style="color:var(--ink-4);font-size:11px">' + esc(i.name || i.code) + ' · ' + esc(String(i.published_at || '').slice(0, 10)) + '</div></div>' +
             '<button type="button" class="btn ghost" data-read="' + esc(i.id) + '" style="padding:2px 7px;font-size:11px;flex:none">' + (read[i.id] ? '已读' : '标已读') + '</button></div>';
         }).join('') : '<div class="ui-empty">近 180 天暂无重要公告</div>';
@@ -268,11 +286,11 @@
       $('#wArch').innerHTML = list.length ? list.map(function (r, i) {
         return '<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line-2);font-size:12.5px">' +
           '<b>' + esc(r.name || r.code || '分析') + '</b><span style="color:var(--ink-4);font-size:11px">' + esc(r.code || '') + ' · ' + esc(r.period || '') + ' · ' + esc(String(r.at || r.saved_at || '').slice(0, 10)) + '</span>' +
-          '<span style="flex:1"></span><a class="btn ghost" style="padding:2px 7px;font-size:11px" href="/research/patterns?code=' + esc(r.code || '') + '&period=' + esc(r.period || 'w') + '&i1=' + esc(r.i1 != null ? r.i1 : '') + '&L=' + esc(r.L != null ? r.L : '') + '&H=' + esc(r.H != null ? r.H : '') + '">打开</a>' +
+          '<span style="flex:1"></span><a class="btn ghost" style="padding:2px 7px;font-size:11px" href="/research/patterns?code=' + encodeURIComponent(r.code || '') + '&period=' + encodeURIComponent(r.period || 'w') + '&i1=' + encodeURIComponent(r.i1 != null ? r.i1 : '') + '&L=' + encodeURIComponent(r.L != null ? r.L : '') + '&H=' + encodeURIComponent(r.H != null ? r.H : '') + '">打开</a>' +
           '<button type="button" class="btn ghost" data-adel="' + i + '" style="padding:2px 7px;font-size:11px">删除</button></div>';
       }).join('') : '<div class="ui-empty">旧形态对比暂无保存的分析（ssim_saved_v1）</div>';
       $$('#wArch [data-adel]').forEach(function (b) { b.addEventListener('click', function () {
-        list.splice(parseInt(b.dataset.adel, 10), 1); lsSet(K_ARCH, JSON.stringify(list)); renderArch();
+        list.splice(parseInt(b.dataset.adel, 10), 1); lsSetOrToast(K_ARCH, JSON.stringify(list)); renderArch();
       }); });
     }
 
@@ -294,11 +312,30 @@
           var J = JSON.parse(rd.result);
           if (!J || J.app !== 'atlas' || !J.watch) throw new Error('不是 atlas 备份');
           var w = cleanWatch(J.watch); if (!w) throw new Error('备份分组无效');
-          saveWatch(w); W = w;
-          if (Array.isArray(J.records)) saveRecords(J.records);
-          if (J.ann_read && typeof J.ann_read === 'object') saveAnnRead(J.ann_read);
+          // 基本 schema 校验：记录必须是数组且元素含 code/text 字符串字段
+          var recs = null, recBad = 0;
+          if (Array.isArray(J.records)) {
+            recs = J.records.filter(function (r) {
+              var ok = r && typeof r === 'object' && typeof r.code === 'string' && typeof r.text === 'string';
+              if (!ok) recBad++;
+              return ok;
+            });
+          }
+          var annOK = J.ann_read && typeof J.ann_read === 'object' && !Array.isArray(J.ann_read);
+          var parts = ['分组与自选'];
+          if (recs) parts.push('观察记录 ' + recs.length + ' 条' + (recBad ? '（丢弃无效 ' + recBad + ' 条）' : ''));
+          if (annOK) parts.push('公告已读标记');
+          var missing = [];
+          if (!recs) missing.push('records（缺失或非数组，保留现有记录）');
+          if (!annOK) missing.push('ann_read（缺失或格式不对，保留现有已读标记）');
+          if (!confirm('导入将覆盖现有：' + parts.join('、') + '。' +
+              (missing.length ? '\n备份未含/无效：' + missing.join('；') + '。' : '') +
+              '\n确定覆盖导入？')) return;
+          var okW = saveWatch(w); W = w;
+          var okR = recs ? saveRecords(recs) : true;
+          var okA = annOK ? saveAnnRead(J.ann_read) : true;
           renderTabs(); renderList(); renderRecords(); renderRecSelect(); renderAnn(); refreshMeta();
-          UI.toast('备份已导入恢复');
+          if (okW && okR && okA) UI.toast('备份已导入恢复' + (missing.length ? '；未含字段已保留现状：' + missing.join('；') : ''));
         } catch (e) { UI.toast('导入失败：' + e.message); }
       };
       rd.readAsText(f); this.value = '';

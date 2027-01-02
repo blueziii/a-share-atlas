@@ -43,6 +43,10 @@
   }
   function nice(min, max, n) {
     n = n || 4;
+    // 病态输入兜底：非有限值 / min > max 时不让 NaN / 负跨度进入刻度计算
+    if (!isFinite(min)) min = 0;
+    if (!isFinite(max)) max = min + 1;
+    if (min > max) { var swapT = min; min = max; max = swapT; }
     if (min === max) { max = min + (Math.abs(min) || 1) * 0.1; min = min - (Math.abs(min) || 1) * 0.1; }
     var span = max - min, step = Math.pow(10, Math.floor(Math.log10(span / n)));
     var err = span / n / step;
@@ -138,6 +142,7 @@
     var g = el('g', null, svg);
     var iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
     var X = function (i) { return pad.l + (n <= 1 ? iw / 2 : iw * i / (n - 1)); };
+    setPlot(host, W, pad.l, pad.r, n, 'linear');
 
     // y scales
     var lv = [], rv = [];
@@ -156,11 +161,22 @@
     var lMax = cfg.yLeft && cfg.yLeft.max !== undefined ? cfg.yLeft.max : undefined;
     var lsc = nice(lMin !== undefined ? lMin : lExt[0], lMax !== undefined ? lMax : lExt[1], cfg.yLeft && cfg.yLeft.ticks || 4);
     if (lMin !== undefined) lsc.min = lMin; if (lMax !== undefined) lsc.max = lMax;
+    // 显式 min==max / min>max 兜底：避免 Y 换算除零产生 Infinity/NaN 坐标
+    if (!isFinite(lsc.min)) lsc.min = 0;
+    if (!isFinite(lsc.max)) lsc.max = lsc.min + 1;
+    if (lsc.min > lsc.max) { var lt = lsc.min; lsc.min = lsc.max; lsc.max = lt; }
+    if (lsc.min === lsc.max) { var ld = (Math.abs(lsc.min) || 1) * 0.1; lsc.min -= ld; lsc.max += ld; }
     // 显式刻度（用于对数纵轴：调用方先 log10 变换并给出刻度）
     if (cfg.yLeft && cfg.yLeft.tickValues && cfg.yLeft.tickValues.length) lsc.ticks = cfg.yLeft.tickValues.slice();
     var rsc = hasR ? nice(cfg.yRight && cfg.yRight.min !== undefined ? cfg.yRight.min : rExt[0], cfg.yRight && cfg.yRight.max !== undefined ? cfg.yRight.max : rExt[1], 4) : null;
     if (rsc && cfg.yRight && cfg.yRight.min !== undefined) rsc.min = cfg.yRight.min;
     if (rsc && cfg.yRight && cfg.yRight.max !== undefined) rsc.max = cfg.yRight.max;
+    if (rsc) {
+      if (!isFinite(rsc.min)) rsc.min = 0;
+      if (!isFinite(rsc.max)) rsc.max = rsc.min + 1;
+      if (rsc.min > rsc.max) { var rt = rsc.min; rsc.min = rsc.max; rsc.max = rt; }
+      if (rsc.min === rsc.max) { var rd = (Math.abs(rsc.min) || 1) * 0.1; rsc.min -= rd; rsc.max += rd; }
+    }
 
     function YL(v) { return pad.t + ih - (v - lsc.min) / (lsc.max - lsc.min) * ih; }
     function YR(v) { return pad.t + ih - (v - rsc.min) / (rsc.max - rsc.min) * ih; }
@@ -302,6 +318,7 @@
       var sc = nice(ext[0], ext[1], 4);
       var Y = function (v) { return pad.t + ih - (v - sc.min) / (sc.max - sc.min) * ih; };
       var bw = iw / n;
+      setPlot(host, W, pad.l, pad.r, n, 'band');
 
       sc.ticks.forEach(function (t) {
         el('line', { x1: pad.l, x2: W - pad.r, y1: Y(t), y2: Y(t), stroke: t === 0 ? C.line : C.line2, 'stroke-width': 1 }, svg);
@@ -412,7 +429,9 @@
         var col = t >= 0 ? 'var(--up)' : 'var(--down)';
         d.style.background = 'color-mix(in srgb, ' + col + ' ' + Math.round(alpha * 100) + '%, var(--surface-2))';
         d.style.color = Math.abs(t) > 0.55 ? '#fff' : 'var(--ink)';
-        d.innerHTML = '<span>' + r.name + '</span><em>' + (r.pct > 0 ? '+' : '') + r.pct.toFixed(2) + '%</em>';
+        var pv = +r.pct;
+        d.innerHTML = '<span>' + esc(r.name) + '</span><em>' +
+          (isFinite(pv) ? (pv > 0 ? '+' : '') + pv.toFixed(2) + '%' : '—') + '</em>';
         d.addEventListener('pointerenter', function (ev) { showTip(cfg.tip ? cfg.tip(r) : r.name, ev.clientX, ev.clientY); });
         d.addEventListener('pointermove', function (ev) { showTip(cfg.tip ? cfg.tip(r) : r.name, ev.clientX, ev.clientY); });
         d.addEventListener('pointerleave', hideTip);
@@ -436,6 +455,7 @@
       var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H }, host);
       var iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
       var X = function (i) { return pad.l + iw * i / Math.max(1, n - 1); };
+      setPlot(host, W, pad.l, pad.r, n, 'linear');
       var maxRank = cfg.maxRank || 12;
       var Y = function (r) { return pad.t + ih * (r - 1) / Math.max(1, maxRank - 1); };
       // grid
@@ -521,6 +541,7 @@
     var bw = iw / Math.max(1, n);
     var cw = Math.max(1, Math.min(9, bw * 0.62));
     var X = function (i) { return padL + bw * (i + 0.5); };
+    setPlot(host, W, padL, padR, n, 'band');
 
     var hi = -Infinity, lo = Infinity;
     for (var i = 0; i < n; i++) {
@@ -569,7 +590,7 @@
     vmax = vmax || 1;
     for (var i = 0; i < n; i++) {
       var v = cfg.v[i]; if (v == null) continue;
-      var up2 = cfg.c[i] >= cfg.o[i];
+      var up2 = cfg.c[i] != null && cfg.o[i] != null ? cfg.c[i] >= cfg.o[i] : true;   // 开/收缺失时不恒判绿，按中性偏涨处理
       var vh = (v / vmax) * volH;
       el('rect', { x: X(i) - cw / 2, y: volBot - vh, width: cw, height: Math.max(0.6, vh), fill: up2 ? C.up : C.down, opacity: .55 }, svg);
     }
@@ -636,18 +657,39 @@
     var pxText = text(pxTag, padL + iw + 5, 11.5, '', { 'font-size': 10, fill: C.surface, 'font-weight': 600 });
     var ov = el('rect', { x: padL, y: mainTop, width: iw, height: H - padT - padB, fill: 'transparent', style: 'cursor:crosshair' }, svg);
     var last = n - 1;
+    function nearestClose(i) {   // 缺口日：向左/右找最近的有效收盘，十字线吸附
+      for (var d = 0; d < n; d++) {
+        if (i - d >= 0 && cfg.c[i - d] != null && isFinite(cfg.c[i - d])) return cfg.c[i - d];
+        if (i + d < n && cfg.c[i + d] != null && isFinite(cfg.c[i + d])) return cfg.c[i + d];
+      }
+      return null;
+    }
     function move(ev) {
       var rc = svg.getBoundingClientRect();
       var px = (ev.clientX - rc.left) * (W / rc.width);
       var i = Math.max(0, Math.min(n - 1, Math.floor((px - padL) / bw)));
       last = i;
       vline.setAttribute('x1', X(i)); vline.setAttribute('x2', X(i)); vline.setAttribute('opacity', 1);
-      hline.setAttribute('y1', Y((cfg.h[i] + cfg.l[i]) / 2)); hline.setAttribute('y2', Y((cfg.h[i] + cfg.l[i]) / 2)); hline.setAttribute('opacity', 1);
-      var py = Y(cfg.c[i]);
-      pxTag.setAttribute('opacity', 1);
-      pxRect.setAttribute('y', Math.max(padT, Math.min(mainBot - 16, py - 8)));
-      pxText.setAttribute('y', Math.max(padT, Math.min(mainBot - 16, py - 8)) + 11.5);
-      pxText.textContent = (cfg.fmtPx ? cfg.fmtPx(cfg.c[i]) : cfg.c[i].toFixed(2));
+      var hv = cfg.h[i], lv = cfg.l[i], cv = cfg.c[i];
+      if (hv != null && lv != null && isFinite(hv) && isFinite(lv)) {
+        hline.setAttribute('y1', Y((hv + lv) / 2)); hline.setAttribute('y2', Y((hv + lv) / 2)); hline.setAttribute('opacity', 1);
+      } else hline.setAttribute('opacity', 0);
+      if (cv != null && isFinite(cv)) {
+        var py = Y(cv);
+        pxTag.setAttribute('opacity', 1);
+        pxRect.setAttribute('y', Math.max(padT, Math.min(mainBot - 16, py - 8)));
+        pxText.setAttribute('y', Math.max(padT, Math.min(mainBot - 16, py - 8)) + 11.5);
+        pxText.textContent = cfg.fmtPx ? cfg.fmtPx(cv) : Number(cv).toFixed(2);
+      } else {
+        var nc = nearestClose(i);
+        if (nc !== null) {
+          var py2 = Y(nc);
+          pxTag.setAttribute('opacity', 1);
+          pxRect.setAttribute('y', Math.max(padT, Math.min(mainBot - 16, py2 - 8)));
+          pxText.setAttribute('y', Math.max(padT, Math.min(mainBot - 16, py2 - 8)) + 11.5);
+          pxText.textContent = '—';
+        } else pxTag.setAttribute('opacity', 0);
+      }
       if (cfg.onHover) cfg.onHover(i);
       if (cfg.tip) showTip(cfg.tip(i), ev.clientX, ev.clientY);
     }
@@ -717,6 +759,18 @@
   }
 
   function sliceArr(a, s, e) { return (a || []).slice(s, e); }
+
+  /* 把真实绘图区（viewBox 坐标）写到 canvas 宿主 dataset，供缩放/框选做精确像素↔索引映射。
+     各图型边距不同（line 46/18、kline 8/58、bars 36/10、bump 34/120），不能用固定比例估算。
+     mode='band'：K线/柱状按等宽槽位中心定位（i+0.5）；其余按端点线性（i/(n-1)）。 */
+  function setPlot(host, W, padL, padR, n, mode) {
+    if (!host || !host.dataset) return;
+    host.dataset.plotW = String(W);
+    host.dataset.plotL = String(padL);
+    host.dataset.plotR = String(padR);
+    host.dataset.plotN = String(n);
+    host.dataset.plotMode = mode || 'linear';
+  }
 
   /* 按图型把全量 cfg 切成可视窗口 cfg，并包装 tip / onHover 的索引 */
   function sliceCfg(spec, a, b) {
@@ -1021,8 +1075,26 @@
 
     function idxAt(clientX, view) {
       var r = wrap.getBoundingClientRect();
-      var f = clamp((clientX - r.left - r.width * 0.06) / (r.width * 0.88), 0, 1);
-      return view.a + Math.round(f * Math.max(0, view.n - 1));
+      var canvas = inst.canvas, ds = canvas.dataset;
+      var n = view.n;
+      if (n <= 1) return view.a;
+      var plotW = +ds.plotW, padL = +ds.plotL, padR = +ds.plotR;
+      var f;
+      if (plotW > 0 && isFinite(padL) && isFinite(padR)) {
+        // 真实绘图区：viewBox 按宽度等比缩放铺满 wrap，故 sx = r.width / plotW
+        var iw = plotW - padL - padR;
+        var sx = r.width / plotW;
+        var px = (clientX - r.left) / sx;          // 换算到 viewBox 坐标
+        if (ds.plotMode === 'band') {
+          // 等宽槽位（K线/柱）：第 i 槽中心 padL + (i+0.5)*iw/n
+          f = (px - padL) / iw * n - 0.5;
+        } else {
+          f = (px - padL) / iw * (n - 1);
+        }
+      } else {
+        f = (clientX - r.left) / r.width * (n - 1);   // 兜底
+      }
+      return view.a + clamp(Math.round(f), 0, n - 1);
     }
     function brushBox() {
       var r = wrap.getBoundingClientRect();
@@ -1034,11 +1106,11 @@
       dragging = true; x0 = x1 = ev.clientX;
       brush.hidden = false; brushBox();
     }, true);
-    window.addEventListener('pointermove', function (ev) {
+    function onWinMove(ev) {
       if (!dragging) return;
       x1 = ev.clientX; brushBox();
-    });
-    window.addEventListener('pointerup', function () {
+    }
+    function onWinUp() {
       if (!dragging) return;
       dragging = false; brush.hidden = true;
       if (Math.abs(x1 - x0) < 24) return;      // 点击/悬停交给底层处理
@@ -1046,7 +1118,13 @@
       var i0 = idxAt(Math.min(x0, x1), view), i1 = idxAt(Math.max(x0, x1), view);
       if (i1 - i0 < 8) return;
       st.zoom = [i0, i1]; render(inst);
-    });
+    }
+    window.addEventListener('pointermove', onWinMove);
+    window.addEventListener('pointerup', onWinUp);
+    inst._zoomCleanup = function () {
+      window.removeEventListener('pointermove', onWinMove);
+      window.removeEventListener('pointerup', onWinUp);
+    };
     wrap.addEventListener('wheel', function (ev) {
       if (inst.spec.zoom === false) return;
       ev.preventDefault();
@@ -1118,6 +1196,7 @@
       destroy: function () {
         var k = instances.indexOf(inst); if (k >= 0) instances.splice(k, 1);
         if (watching.has(inst.canvas)) { watching.delete(inst.canvas); if (ro) ro.unobserve(inst.canvas); }
+        if (inst._zoomCleanup) { inst._zoomCleanup(); inst._zoomCleanup = null; }
         host.innerHTML = ''; delete host.__atlasChart;
       }
     };

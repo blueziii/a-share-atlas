@@ -25,8 +25,8 @@ ASSETS = HERE / "assets"
 if str(HERE.parent) not in sys.path:
     sys.path.insert(0, str(HERE.parent))
 import glossary  # noqa: E402
-import json as _json  # noqa: E402
-GLOSSARY_JSON = _json.dumps(glossary.all_dict(), ensure_ascii=False)
+# 传 dict 对象：模板用 |tojson 序列化（HTML 安全转义 < > & '，防 </script> 逃逸与反斜杠错位）
+GLOSSARY_JSON = glossary.all_dict()
 
 app = Flask(__name__, template_folder=str(HERE / "templates"))
 app.jinja_env.auto_reload = True   # 开发期改模板即时生效（零构建，不依赖 debug 模式）

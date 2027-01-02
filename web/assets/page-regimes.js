@@ -29,10 +29,13 @@
     var nowIdx = N - 1;
     while (nowIdx > 0 && !(finite(up[nowIdx]) && finite(vp[nowIdx]))) nowIdx--;
     var nowB = bs[nowIdx], nowV = vg[nowIdx];
-    $('#gPanel').textContent = (MH.panel || '等权全市场') + '';
+    var pn = MH.panel;
+    $('#gPanel').textContent = (pn && typeof pn === 'object') ? (pn.universe || '等权全市场') : (pn || '等权全市场');
     $('#gHist').textContent = dates[0] + ' → ' + dates[N - 1] + ' · ' + N + ' 日';
-    $('#gBreadthNow').textContent = nowB + '（' + num(up[nowIdx], 1) + '% · ' + dates[nowIdx] + '）';
-    $('#gVolNow').textContent = nowV + '（分位 ' + num(vp[nowIdx], 1) + '%）';
+    var chip = $('#asofChip'); if (chip) chip.textContent = '面板截至 ' + (MH.asof || dates[N - 1] || '—');
+    var rail = $('#railStatus'); if (rail) rail.textContent = '阶段对比 · ' + (MH.asof || '—');
+    $('#gBreadthNow').textContent = (nowB || '—') + '（' + num(up[nowIdx], 1) + '% · ' + dates[nowIdx] + '）';
+    $('#gVolNow').textContent = (nowV || '—') + '（分位 ' + num(vp[nowIdx], 1) + '%）';
     $('#gHeadPills').innerHTML =
       '<span class="chip accent">同阶段 = 广度态 + 波动档都相同</span>' +
       '<span class="chip">只回放已实现波动 / 广度</span>' +
@@ -83,7 +86,7 @@
     var fwdVol = Hs.map(function (H) { return fwdMean(vol, H); });
     var fwdUp = Hs.map(function (H) { return fwdMean(up, H); });
     $('#gLikeBadge').textContent = '同阶段 ' + like.length + ' 日';
-    $('#gLikeSub').textContent = '当前 = ' + nowB + ' + 波动' + nowV + ' · 历史同阶段 ' + like.length + ' 日';
+    $('#gLikeSub').textContent = '当前 = ' + (nowB || '—') + ' + 波动' + (nowV || '—') + ' · 历史同阶段 ' + like.length + ' 日';
     CH.mount('#g-fwd', {
       type: 'bars', title: '同阶段之后 · 已实现 20 日波动率均值（%）',
       subtitle: '回看历史上同阶段日子，之后 5/20/60 日的已实现波动 · 不是预测',
@@ -105,8 +108,8 @@
       { key: 'vol', label: '已实现波动均值', fmt: function (v) { return num(v, 2) + '%'; } },
       { key: 'up', label: '已实现占比均值', fmt: function (v) { return num(v, 1) + '%'; } }
     ], Hs.map(function (H, k) { return { h: '+' + H + ' 日', n: like.length, vol: fwdVol[k], up: fwdUp[k] }; }),
-      '同阶段（' + nowB + ' + 波动' + nowV + '）· 已实现统计 · 非收益概率');
-    $('#gLikeNote').innerHTML = '<b>怎么读</b>：历史上与现在同为「' + nowB + ' + 波动' + nowV + '」的日子共 ' + like.length +
+      '同阶段（' + (nowB || '—') + ' + 波动' + (nowV || '—') + '）· 已实现统计 · 非收益概率');
+    $('#gLikeNote').innerHTML = '<b>怎么读</b>：历史上与现在同为「' + (nowB || '—') + ' + 波动' + (nowV || '—') + '」的日子共 ' + like.length +
       ' 个；它们之后 5/20/60 日的<b>已实现</b>波动均值见左图。' +
       (like.length < 30 ? '<b>样本偏少（&lt;30），结论不稳，仅作描述。</b>' : '') +
       ' 这只描述「像现在的阶段后来有多动荡」，<b>不预测涨跌、不给概率</b>。';

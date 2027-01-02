@@ -112,6 +112,7 @@
         : (BYNAME['计算机'] ? '801750' : indices[0].code),
       mode: 'today', metric: 'pe', win: '3y', charts: {}
     };
+    var stocksSeq = 0;   // loadStocks 竞态守卫
     function cur() { return BYCODE[state.key] || indices[0]; }
 
     /* ---------- 页头 ---------- */
@@ -121,7 +122,7 @@
     $('#iAsOf').textContent = SW.asof || '—';
     $('#iPanelAsOf').textContent = ((T || {}).regime || {}).industry ? (((T.regime.industry || {}).asof) || '—') : '—';
     var chip = $('#asofChip'); if (chip) chip.textContent = '行业截至 ' + (SW.asof || '—');
-    var rail = $('#railStatus'); if (rail) rail.textContent = 'v4 正式前端 · Step 3';
+    var rail = $('#railStatus'); if (rail) rail.textContent = '行业研究 · ' + (SW.asof || '—');
     $('#iHeadPills').innerHTML =
       '<span class="chip accent">' + indices.length + ' 个申万一级行业</span>' +
       '<span class="chip">流通市值加权 · 不是个股等权</span>' +
@@ -363,7 +364,7 @@
       ], indices.map(function (d) {
         var s = snap[d.code] || {}, st = windowStats(src[d.code] || [], w.n);
         return {
-          name: esc(d.name), code: esc(d.code), cur: num(last(src[d.code] || []), 2),
+          name: d.name, code: d.code, cur: num(last(src[d.code] || []), 2),
           pctl: st.available ? '<span class="' + (st.pctl >= 80 ? 'up' : st.pctl <= 20 ? 'down' : '') + '">' + pctl(st.pctl) + '</span>'
             : '<span style="color:var(--ink-4)">历史不足</span>',
           mv: num(s.mv_yi, 0), n: s.n || '—', updown: (s.up || 0) + ' / ' + (s.down || 0), _code: d.code
@@ -416,15 +417,17 @@
     /* ---------- 05 成分股 ---------- */
     function loadStocks() {
       var d = cur();
+      var my = ++stocksSeq;   // 快速切行业时只认最后一次响应
       $('#iStocksTitle').textContent = d.name + ' · 涨幅前 10';
       $('#iStocksMeta').textContent = '读取中…';
       get('/api/sector_stocks?name=' + encodeURIComponent(d.name) + '&n=10').then(function (J) {
+        if (my !== stocksSeq) return;
         if (!J || !J.ok) { fail('#iStocks', (J && J.reason) || '成分股快照暂不可用'); $('#iStocksMeta').textContent = '暂不可用'; return; }
         var rows = J.rows || [];
         $('#iStocksMeta').textContent = '今日快照 · ' + J.n + ' 只成分股';
         $('#iStocksSub').textContent = '今日盘中快照（不是收盘价）· 点股票名进入个股交易台 · 共 ' + J.n + ' 只';
         UI.table('#iStocks', [
-          { key: 'name', label: '股票', fmt: function (v, r) { return '<a href="/stock/?code=' + esc(r.code) + '">' + esc(v) + '</a>'; } },
+          { key: 'name', label: '股票', fmt: function (v, r) { return '<a href="/stock/?code=' + encodeURIComponent(r.code || '') + '">' + esc(v) + '</a>'; } },
           { key: 'code', label: '代码' }, { key: 'pct', label: '涨跌', fmt: function (v) { return '<span class="' + cls(v) + '">' + pct(v) + '</span>'; } },
           { key: 'price', label: '价格' }, { key: 'amount_yi', label: '成交额(亿)' }
         ], rows.map(function (r) { return { name: r.name, code: r.code, pct: r.pct, price: num(r.price, 2), amount_yi: num(r.amount_yi, 2) }; }),

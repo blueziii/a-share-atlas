@@ -146,4 +146,4 @@
   </div>
 </footer>
 {% endblock %}
-{% block scripts %}<script>window.ATLAS_INDUSTRY_SW = "{{ sw }}";</script><script src="{{ asset('page-industry.js') }}"></script>{% endblock %}
+{% block scripts %}<script>window.ATLAS_INDUSTRY_SW = {{ sw|tojson }};</script><script src="{{ asset('page-industry.js') }}"></script>{% endblock %}

@@ -43,27 +43,136 @@
     $$('.nav a, .tabbar a').forEach(function (a) {
       if (a.dataset.nav === navKey) { a.classList.add('on'); a.setAttribute('aria-current', 'page'); }
     });
-    $$('[data-soon]').forEach(function (a) {
-      a.addEventListener('click', function (ev) {
-        ev.preventDefault();
-        UI.toast('「' + (a.getAttribute('data-soon') || '该入口') + '」将在后续页面阶段开放');
-      });
-    });
   }
 
-  /* ---- 搜索（地基阶段只做输入与提示，不做跳转） ---- */
-  function initSearch() {
-    $$('.searchbox input').forEach(function (inp) {
-      inp.addEventListener('keydown', function (ev) {
-        if (ev.key !== 'Enter') return;
-        var v = inp.value.trim();
-        if (!v) return;
-        UI.toast('搜索「' + v + '」：个股页接入在 Step 3');
+  /* ---- 搜索（顶栏全局选股：联想列表 → 个股交易台） ----
+     数据 /stock/api/stocks（A股+美股清单，进程内缓存一次）；
+     只接管顶栏 #shellQ，页内搜索框（形态页 #pQ / 自选 #wQ）仍由各自页面处理。 */
+  var searchStocks = null, searchLoading = null, sugIdx = -1;
+
+  function normCode(v) {
+    var s = String(v || '').trim().toLowerCase().replace(/[\s.]/g, '');
+    if (/^(sh|sz|bj|us)[a-z0-9\-]+$/.test(s)) return s;
+    if (/^\d{6}$/.test(s)) {
+      // 6 位裸数字 → 按首位补交易所前缀（600519→sh、000001→sz、430047→bj）
+      var c0 = s[0];
+      if (c0 === '6' || c0 === '9') return 'sh' + s;
+      if (c0 === '0' || c0 === '2' || c0 === '3') return 'sz' + s;
+      if (c0 === '4' || c0 === '8') return 'bj' + s;
+      return s;
+    }
+    return s;
+  }
+
+  function loadStocks() {
+    if (searchStocks) return Promise.resolve(searchStocks);
+    if (searchLoading) return searchLoading;
+    searchLoading = fetch('/stock/api/stocks', { credentials: 'same-origin' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (j) {
+        searchStocks = (j && (j.stocks || j.rows)) || [];
+        searchLoading = null;
+        return searchStocks;
+      })
+      .catch(function (e) {
+        searchLoading = null;
+        UI.toast('股票清单加载失败：' + e.message);
+        return [];
       });
+    return searchLoading;
+  }
+
+  function matchStocks(q, list) {
+    var nq = normCode(q);
+    var exact = [], head = [], rest = [];
+    for (var i = 0; i < list.length; i++) {
+      var s = list[i], code = String(s.code || '').toLowerCase();
+      var name = String(s.name || '');
+      if (code === nq || code === q.toLowerCase()) exact.push(s);
+      else if (code.indexOf(nq) >= 0 || code.indexOf(q.toLowerCase()) >= 0) head.push(s);
+      else if (name.indexOf(q) >= 0) rest.push(s);
+      if (exact.length + head.length + rest.length >= 40) break;
+    }
+    return exact.concat(head, rest).slice(0, 8);
+  }
+
+  function gotoStock(s) {
+    location.href = '/stock/?code=' + encodeURIComponent(s.code);
+  }
+
+  function initSearch() {
+    var inp = $('#shellQ'), box = $('#shellSug'), wrap = $('#shellSearch');
+    if (!inp || !box) return;
+
+    function closeSug() {
+      box.classList.remove('on'); box.innerHTML = ''; sugIdx = -1;
+      inp.setAttribute('aria-expanded', 'false');
+    }
+    function renderSug() {
+      var q = inp.value.trim();
+      if (!q) { closeSug(); return; }
+      loadStocks().then(function (list) {
+        if (inp.value.trim() !== q) return;   // 过期响应
+        var hits = matchStocks(q, list);
+        if (!hits.length) {
+          box.innerHTML = '<li class="empty" role="option">未找到「' + UI.esc(q) + '」· 试试代码如 300979 或名称如 茅台</li>';
+          box.classList.add('on'); sugIdx = -1;
+          inp.setAttribute('aria-expanded', 'true');
+          return;
+        }
+        box.innerHTML = hits.map(function (s, i) {
+          var mkt = s.market === 'us' ? '美股' : 'A股';
+          return '<li role="option" data-i="' + i + '" id="shellSug-' + i + '">' +
+            '<b>' + UI.esc(s.name || s.code) + '</b>' +
+            '<span class="code">' + UI.esc(s.code) + '</span>' +
+            '<span class="mkt">' + mkt + '</span></li>';
+        }).join('');
+        box.classList.add('on'); sugIdx = 0;
+        inp.setAttribute('aria-expanded', 'true');
+        inp.setAttribute('aria-activedescendant', 'shellSug-0');
+        $$('#shellSug li[data-i]').forEach(function (li) {
+          li.addEventListener('mousedown', function (ev) {
+            ev.preventDefault();   // 防 input blur 先关掉列表
+            gotoStock(hits[+li.dataset.i]);
+          });
+        });
+        box._hits = hits;
+      });
+    }
+    function paintIdx() {
+      $$('#shellSug li[data-i]').forEach(function (li, i) {
+        li.classList.toggle('sel', i === sugIdx);
+      });
+      if (sugIdx >= 0) inp.setAttribute('aria-activedescendant', 'shellSug-' + sugIdx);
+    }
+
+    inp.addEventListener('input', renderSug);
+    inp.addEventListener('focus', function () { if (inp.value.trim()) renderSug(); });
+    inp.addEventListener('keydown', function (ev) {
+      var hits = box._hits || [];
+      if (ev.key === 'ArrowDown' && hits.length) {
+        ev.preventDefault(); sugIdx = (sugIdx + 1) % hits.length; paintIdx();
+      } else if (ev.key === 'ArrowUp' && hits.length) {
+        ev.preventDefault(); sugIdx = (sugIdx - 1 + hits.length) % hits.length; paintIdx();
+      } else if (ev.key === 'Escape') {
+        closeSug(); inp.blur();
+      } else if (ev.key === 'Enter') {
+        ev.preventDefault();
+        var q = inp.value.trim(); if (!q) return;
+        if (hits.length && sugIdx >= 0) { gotoStock(hits[sugIdx]); return; }
+        loadStocks().then(function (list) {
+          var h = matchStocks(q, list);
+          if (h.length) gotoStock(h[0]);
+          else UI.toast('未找到「' + q + '」· 试试代码如 300979 或名称如 茅台');
+        });
+      }
+    });
+    document.addEventListener('click', function (ev) {
+      if (wrap && !wrap.contains(ev.target)) closeSug();
     });
     document.addEventListener('keydown', function (ev) {
       if (ev.key === '/' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) {
-        var inp = $('.searchbox input'); if (inp) { ev.preventDefault(); inp.focus(); }
+        ev.preventDefault(); inp.focus(); inp.select();
       }
     });
   }

@@ -72,7 +72,7 @@
     $('#vAsOf').textContent = V.asof || '—';
     $('#vBadge').textContent = (src.freq || '月度') + ' · ' + V.asof;
     var chip = $('#asofChip'); if (chip) chip.textContent = '估值截至 ' + (V.asof || '—');
-    var rail = $('#railStatus'); if (rail) rail.textContent = 'v4 正式前端 · Step 3';
+    var rail = $('#railStatus'); if (rail) rail.textContent = '估值研究 · ' + (V.asof || '—');
     var short = indices.filter(function (d) { return !(d.stats.pe['10y'] || {}).available; }).map(function (d) { return d.name; });
     $('#vHeadPills').innerHTML =
       '<span class="chip accent">7 个指数 · 8 个估值字段</span>' +
@@ -243,8 +243,8 @@
     ], indices.map(function (d) {
       var s5 = (d.stats.pe || {})['5y'] || {}, s10 = (d.stats.pe || {})['10y'] || {};
       return {
-        name: esc(d.name), start: esc(d.coverage.start), n: d.coverage.n,
-        years: d.coverage.years.toFixed(1), code: esc(d.code),
+        name: d.name, start: d.coverage.start, n: d.coverage.n,
+        years: d.coverage.years.toFixed(1), code: d.code,
         p5: s5.available ? '<span class="ok">' + pct(s5.pctl) + '</span>' : '<span class="no">历史不足</span>',
         p10: s10.available ? '<span class="ok">' + pct(s10.pctl) + '</span>' : '<span class="no">历史不足</span>'
       };

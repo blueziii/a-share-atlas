@@ -12,6 +12,14 @@
       return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c];
     });
   }
+  /* 外链白名单：只放行 http/https 与站内相对路径，拦 javascript:/data: 等协议 */
+  function safeUrl(u) {
+    var s = String(u == null ? '' : u).trim();
+    if (!s) return '#';
+    if (/^https?:\/\//i.test(s)) return s;
+    if (s.charAt(0) === '/' && s.charAt(1) !== '/') return s;   // 站内绝对路径（排除 // 协议相对外链）
+    return '#';
+  }
   function el(tag, attrs, parent) {
     var n = document.createElement(tag);
     if (attrs) for (var k in attrs) {
@@ -156,6 +164,8 @@
     }
     function hide() { pop.hidden = true; }
     $$('[data-gloss]').forEach(function (n) {
+      if (n._glossBound) return;   // 幂等：多页多次调用 initGloss 不重复绑定
+      n._glossBound = true;
       n.classList.add('ui-gloss');
       if (!n.getAttribute('tabindex')) n.setAttribute('tabindex', '0');
       n.addEventListener('pointerenter', function (e) { show(n, e); });
@@ -166,7 +176,7 @@
   }
 
   global.AtlasUI = {
-    $: $, $$: $$, el: el, esc: esc,
+    $: $, $$: $$, el: el, esc: esc, safeUrl: safeUrl,
     seg: seg, tabs: tabs, table: table, kpis: kpis, toast: toast,
     initGloss: initGloss, GLOSS: GLOSS
   };

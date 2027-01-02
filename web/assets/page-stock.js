@@ -32,6 +32,10 @@
   var CODE = (global.Atlas.qs('code') || 'sh600519').toLowerCase();
   var S = null, klineInst = null, relInst = null;
 
+  // 「完整形态对比」带当前标的深链（形态页从 ?code= 读取）
+  var simLink = $('#simFullLink');
+  if (simLink) simLink.href = '/research/patterns?code=' + encodeURIComponent(CODE);
+
   /* ---------------- 页头 ---------------- */
   function header(S0, Q) {
     var st = S0.stats || {}, ind = S0.industry || {};
@@ -49,11 +53,14 @@
     var chip = $('#asofChip'); if (chip) chip.textContent = (S0.last_date || '—') + ' 收盘';
     var rail = $('#railStatus'); if (rail) rail.textContent = name + ' · ' + CODE;
 
-    var price = finite(st.price) ? st.price : q.price, chg = finite(st.chg_pct) ? st.chg_pct : q.chg_pct;
-    var prev = finite(st.prev) ? st.prev : q.prev;
+    // 涨跌额与显示价同源：stats 齐全用 stats，否则整套用 quotes，避免混口径
+    var useStats = finite(st.price) && finite(st.prev);
+    var price = useStats ? st.price : q.price, chg = useStats ? st.chg_pct : q.chg_pct;
+    var prev = useStats ? st.prev : q.prev;
+    var delta = finite(price) && finite(prev) ? price - prev : null;
     $('#quoteRow').innerHTML = '<span class="price">' + num(price) + '</span>' +
       '<span class="chip ' + cls(chg) + '">' + (chg > 0 ? '+' : '') + num(chg) + '%（' +
-      (finite(prev) ? num(st.price - st.prev) : '—') + '）</span>' +
+      num(delta) + '）</span>' +
       '<span class="chip">前收 <b>' + num(prev) + '</b></span>' +
       '<span class="chip accent" data-gloss="口径">申万一级 · ' + esc(sw1) + '</span>';
 
@@ -68,7 +75,8 @@
     var lo = st.low52, hi = st.high52, pos = st.range_pos;
     if (finite(lo) && finite(hi) && hi > lo) {
       var f = Math.max(0, Math.min(100, finite(pos) ? pos : (price - lo) / (hi - lo) * 100));
-      $('#r52Meta').textContent = '现价位于区间 ' + num(f, 1) + '% 处 · 距高点 ' + num(st.dist_high, 1) + '% · 距低点 +' + num(st.dist_low, 1) + '%';
+      $('#r52Meta').textContent = '现价位于区间 ' + num(f, 1) + '% 处 · 距高点 ' + num(st.dist_high, 1) + '% · 距低点 ' +
+        (finite(st.dist_low) ? '+' + num(st.dist_low, 1) + '%' : '—');
       $('#r52Fill').style.width = '100%';
       $('#r52Pin').style.left = f + '%';
       $('#r52Pin').querySelector('b').textContent = num(price);
@@ -102,7 +110,7 @@
           '<span>开<b>' + num(o) + '</b></span><span>高<b>' + num(h) + '</b></span>' +
           '<span>低<b>' + num(l) + '</b></span><span>收<b>' + num(c) + '</b></span>' +
           '<span>涨跌<b class="' + cls(ch) + '">' + pct(ch) + '</b></span>' +
-          '<span>振幅<b>' + (finite(c) && c ? num((h - l) / prev * 100) + '%' : '—') + '</b></span>' +
+          '<span>振幅<b>' + (finite(prev) && prev !== 0 && finite(h) && finite(l) ? num((h - l) / prev * 100) + '%' : '—') + '</b></span>' +
           '<span>量<b>' + F.short(S0.v[i]) + '</b></span>';
       }
     };
@@ -161,9 +169,12 @@
   function relative(R0, st) {
     if (!R0 || R0.ok === false || !R0.comparable) { fail('#c-rel', (R0 && R0.error) || '无共同起点，不可比较'); return; }
     relInst = CH.mount('#c-rel', relSpec(R0));
+    var relSeq = 0;   // 区间快速切换：只认最后一次请求的响应
     UI.seg('#relRange', [{ key: '12', label: '近1年' }, { key: '24', label: '近2年' }, { key: '36', label: '近3年' }],
       function (m) {
+        var my = ++relSeq;
         get(API + '/relative?code=' + CODE + '&months=' + m).then(function (R) {
+          if (my !== relSeq) return;
           if (relInst && R && R.comparable) relInst.setData(relSpec(R));
           else UI.toast('该区间历史不足，无法比较');
         });
@@ -272,14 +283,26 @@
 
   /* ---------------- 06 相似走势（异步，不阻塞首屏） ---------------- */
   function sim(S0, A, T) {
-    var n = S0.T || (S0.dates || []).length, i1 = n - 1, L = 20, i0 = i1 - L + 1;
+    // 锚到该股「最后一个有效收盘」而不是面板末日：面板末日可能只有个别股票有数据
+    // （单只更新造成的孤儿日），其余股票在该日是 NaN，直接用 T-1 会 400。
+    var closes = S0.c || S0.closes || [];
+    var i1 = closes.length - 1;
+    while (i1 >= 0 && !finite(closes[i1])) i1--;
+    if (i1 < 0) i1 = (S0.T || (S0.dates || []).length) - 1;
+    var L = 20, i0 = i1 - L + 1;
+    var asof = (S0.dates || [])[i1] || '';
     Promise.all([
       get(CMP + '/analog?period=d&code=' + CODE + '&i0=' + i0 + '&i1=' + i1 + '&H=20'),
       get(CMP + '/trend?period=d&code=' + CODE + '&i1=' + i1 + '&L=' + L + '&H=20')
     ]).then(function (r) {
       var A2 = r[0], T2 = r[1];
+      if ((A2 && A2.error) || (T2 && T2.error)) {
+        fail('#simGrid', (A2 && A2.error) || (T2 && T2.error));
+        $('#simMeta').textContent = '相似走势暂不可用';
+        return;
+      }
       var ms = ((A2 && A2.matches) || []).slice(0, 3);
-      $('#simMeta').textContent = '最近 ' + L + ' 个交易日 · 看未来 20 个交易日 · 候选 ' +
+      $('#simMeta').textContent = '截至 ' + asof + ' · 最近 ' + L + ' 个交易日 · 看未来 20 个交易日 · 候选 ' +
         num((A2 && A2.n_cand) || 0, 0) + ' 段 → 保留 ' + num((A2 && A2.n_kept) || 0, 0) + ' 段';
       var bp = ((T2 && T2.band && T2.band.points) || []).slice(-1)[0];
       if (bp) {
@@ -341,7 +364,7 @@
       return '<li><time>' + esc(a.published_date || '') + '</time>' +
         '<span class="cat">' + esc(a.category_cn || a.category || '') + '</span>' +
         (imp ? '<span class="chip amber">重要</span>' : '') +
-        '<a href="' + esc(a.page_url || a.url || '#') + '" target="_blank" rel="noopener">' + esc(a.title || '') + '</a></li>';
+        '<a href="' + esc(UI.safeUrl(a.page_url || a.url)) + '" target="_blank" rel="noopener">' + esc(a.title || '') + '</a></li>';
     }).join('') : '<li>暂无公告</li>';
   }
 
@@ -372,6 +395,7 @@
       document.body.dataset.stockReady = '1';
       document.body.dataset.stockCode = CODE;
       document.body.dataset.stockApiOk = String(!!(Q && Q.ok));
+      UI.initGloss();   // header() 动态写入的 data-gloss 芯片在此绑定气泡
     }).catch(function (e) {
       $('#stkLede').textContent = '数据读取失败：' + String(e);
       document.body.dataset.stockReady = 'error';

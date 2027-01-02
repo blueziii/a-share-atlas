@@ -31,6 +31,7 @@
 
   function build() {
     var Q = global.ATLAS_PATTERNS_Q || {};
+    var ovSeq = 0, studySeq = 0, replaySeq = 0;   // 请求序号守卫：快速切换时只认最后一次响应
     var state = {
       period: (Q.period === 'd' || Q.period === 'm') ? Q.period : 'w',
       code: Q.code || 'sh600519', name: '', H: 0, L: 0,
@@ -96,8 +97,11 @@
 
     /* ---------- 面板与选窗 ---------- */
     function loadOverview() {
+      var my = ++ovSeq;
+      var reqPeriod = state.period, reqCode = state.code;   // 周期按钮已先行更新 state，捕获请求时口径
       $('#pCur').textContent = state.code;
-      get(API + '/overview?period=' + state.period + '&code=' + encodeURIComponent(state.code)).then(function (O) {
+      get(API + '/overview?period=' + reqPeriod + '&code=' + encodeURIComponent(reqCode)).then(function (O) {
+        if (my !== ovSeq) return;   // 已切股/切周期，丢弃旧响应
         if (!O || O.error || !(O.dates || []).length) { fail('#p-kline', (O && O.error) || '面板暂不可用'); return; }
         state.panel = O; state.T = O.T; state.name = O.name || state.code;
         state.H = parseInt(Q.H, 10) || O.defaultH;
@@ -107,16 +111,18 @@
         state.sel = { i1: i1, i0: Math.max(0, i1 - state.L + 1) };
         state.L = state.sel.i1 - state.sel.i0 + 1;
         Q.i1 = ''; Q.L = ''; Q.H = '';   // 深链只用一次
-        $('#pPeriodCn').textContent = PCN[state.period] + ' · ' + O.T + ' 根';
+        $('#pPeriodCn').textContent = PCN[reqPeriod] + ' · ' + O.T + ' 根';
         $('#pAsOf').textContent = O.last || '—';
         $('#pCur').textContent = state.name + ' ' + state.code;
-        $('#pUniverse').textContent = 'A 股 + 美股 · ' + PCN[state.period];
+        $('#pUniverse').textContent = 'A 股 + 美股 · ' + PCN[reqPeriod];
+        var chip = $('#asofChip'); if (chip) chip.textContent = '面板截至 ' + (O.last || '—');
+        var rail = $('#railStatus'); if (rail) rail.textContent = state.name + ' · ' + state.code + ' · ' + PCN[reqPeriod];
         // H 选项
         $('#pH').innerHTML = (O.horizons || [state.H]).map(function (h) {
-          return '<option value="' + h + '"' + (h === state.H ? ' selected' : '') + '>' + h + ' ' + UNIT[state.period] + '</option>';
+          return '<option value="' + h + '"' + (h === state.H ? ' selected' : '') + '>' + h + ' ' + UNIT[reqPeriod] + '</option>';
         }).join('');
         // 快捷 L
-        UI.seg('#pLens', LENS.map(function (l) { return { key: String(l), label: l + UNIT[state.period] }; }),
+        UI.seg('#pLens', LENS.map(function (l) { return { key: String(l), label: l + UNIT[reqPeriod] }; }),
           function (k) { setLens(parseInt(k, 10)); }, String(state.L));
         mountKline();
         syncSelUI();
@@ -180,14 +186,17 @@
 
     /* ---------- 研究请求 ---------- */
     function runStudy() {
-      var s = state.sel;
+      var s = state.sel, my = ++studySeq;
       $('#pMatchMeta').textContent = '计算中…';
       Promise.all([
         get(API + '/analog?period=' + state.period + '&code=' + encodeURIComponent(state.code) +
             '&i0=' + s.i0 + '&i1=' + s.i1 + '&H=' + state.H),
         get(API + '/trend?period=' + state.period + '&code=' + encodeURIComponent(state.code) +
             '&i1=' + s.i1 + '&L=' + state.L + '&H=' + state.H)
-      ]).then(function (r) { renderStudy(r[0], r[1]); });
+      ]).then(function (r) {
+        if (my !== studySeq) return;   // 选窗/参数已再次变化，丢弃旧结果
+        renderStudy(r[0], r[1]);
+      });
     }
 
     function destroySparks() {
@@ -214,7 +223,7 @@
             '<div class="spark" data-spark="' + k + '" style="height:34px"></div>' +
             '<div style="font-family:var(--num)">后续 <b class="' + cls(m.fwd_ret_pct) + '">' + pct(m.fwd_ret_pct) + '</b>' +
             '<div style="color:var(--ink-4);font-size:10.5px">峰 ' + pct(m.fwd_peak_pct) + ' / 撤 ' + pct(m.fwd_mdd_pct) + '</div></div>' +
-            '<div style="text-align:right"><a class="btn ghost" style="padding:2px 7px;font-size:11px" href="/stock/?code=' + esc(m.code) + '">看股</a></div>' +
+            '<div style="text-align:right"><a class="btn ghost" style="padding:2px 7px;font-size:11px" href="/stock/?code=' + encodeURIComponent(m.code || '') + '">看股</a></div>' +
             '</div>';
         }).join('');
         $$('#pMatches [data-spark]').forEach(function (box) {
@@ -228,7 +237,7 @@
           { key: 'name', label: '标的' }, { key: 'code', label: '代码' },
           { key: 'score', label: '相似度', fmt: function (v) { return num(v, 3); } },
           { key: 'chg_pct', label: '窗口涨跌', fmt: function (v) { return '<span class="' + cls(v) + '">' + pct(v) + '</span>'; } }
-        ], scan.map(function (s) { return { name: esc(s.name || s.code), code: esc(s.code), score: s.score, chg_pct: s.chg_pct }; }),
+        ], scan.map(function (s) { return { name: s.name || s.code, code: s.code, score: s.score, chg_pct: s.chg_pct }; }),
           '全市场扫描 top ' + scan.length + ' · 只列相似度，不构成推荐');
         renderRisk(A.risk || {});
         renderCtx(A);
@@ -386,7 +395,7 @@
         { key: 'ret_pct', label: '收益', fmt: function (v) { return '<span class="' + cls(v) + '">' + pct(v) + '</span>'; } },
         { key: 'trend', label: '趋势' }
       ], (mtf.items || []).map(function (it) {
-        return { label: esc(it.label), bars: it.bars, pos_pct: it.pos_pct, ret_pct: it.ret_pct, trend: esc(it.trend) };
+        return { label: it.label, bars: it.bars, pos_pct: it.pos_pct, ret_pct: it.ret_pct, trend: it.trend };
       }), '多周期位置 · 只说明位置，不预测转折');
       $('#pIndSub').textContent = (ind.sw1 || '—') + ' / ' + (ind.sw2 || '—') + ' · 同窗口 ' + (ind.window || state.L) + UNIT[state.period];
       $('#pIndStats').innerHTML =
@@ -401,12 +410,14 @@
 
     /* ---------- 06 回放 ---------- */
     function loadReplay() {
+      var my = ++replaySeq;
       var backs = [5, 10, 20, 40];
       $('#pBack').innerHTML = backs.map(function (b) {
         return '<option value="' + b + '"' + (b === state.back ? ' selected' : '') + '>回看 ' + b + ' ' + UNIT[state.period] + '</option>';
       }).join('');
       get(API + '/replay?period=' + state.period + '&code=' + encodeURIComponent(state.code) +
           '&i1=' + state.sel.i1 + '&back=' + state.back + '&H=' + state.H + '&L=' + state.L).then(function (R) {
+        if (my !== replaySeq) return;   // 已有更新的回放请求，丢弃旧响应
         if (!R || R.error || !R.available) {
           fail('#p-replay', (R && R.reason) || '该时点回放暂不可用');
           $('#pReplayBadge').textContent = '暂不可用'; $('#pReplayStats').innerHTML = '';
@@ -454,8 +465,10 @@
 
     /* ---------- 07 跟踪汇总（专业） ---------- */
     function loadTrack() {
+      var my = studySeq;   // 与触发它的研究请求同代；过期结果不渲染
       get(API + '/track?period=' + state.period + '&H=' + state.H + '&details=1&market=' +
           (state.code.indexOf('us') === 0 ? 'us' : 'cn')).then(function (K) {
+        if (my !== studySeq) return;
         if (!K || !K.available) {
           $('#pTrack').innerHTML = '<div class="ui-empty">' + esc((K && K.reason) || '这个档位还没汇总') + '</div>';
           $('#pTrackBadge').textContent = '还没汇总';
@@ -468,7 +481,7 @@
           { key: 'cover', label: '覆盖率', fmt: function (v) { return finite(v) ? num(v, 1) + '%' : '—'; } },
           { key: 'mae', label: 'MAE', fmt: function (v) { return finite(v) ? num(v, 2) : '—'; } }
         ], rows.map(function (r) {
-          return { label: esc(r.label || r.name || r.horizon || '—'), n: r.n, cover: r.cover_pct, mae: r.mae_pred_pt };
+          return { label: r.label || r.name || r.horizon || '—', n: r.n, cover: r.cover_pct, mae: r.mae_pred_pt };
         }), '跟踪汇总 · 专业口径 · 只描述已实现覆盖与误差');
       });
     }
@@ -480,8 +493,10 @@
       catch (e) { return []; }
     }
     function writeArchive(list) {
-      try { localStorage.setItem(K_PAT, JSON.stringify(list)); } catch (e) {}
+      var ok = true;
+      try { localStorage.setItem(K_PAT, JSON.stringify(list)); } catch (e) { ok = false; }
       renderArchive();
+      return ok;
     }
     function renderArchive() {
       var list = readArchive();
@@ -504,7 +519,8 @@
       });
       $$('#pArchiveList [data-del]').forEach(function (b) {
         b.addEventListener('click', function () {
-          var list = readArchive(); list.splice(parseInt(b.dataset.del, 10), 1); writeArchive(list);
+          var list = readArchive(); list.splice(parseInt(b.dataset.del, 10), 1);
+          if (!writeArchive(list)) UI.toast('删除未持久化（存储空间不足或被浏览器禁用）');
         });
       });
     }
@@ -517,8 +533,8 @@
         i0: state.sel.i0, i1: state.sel.i1, L: state.L, H: state.H,
         sel: (state.sel.i0 + 1) + '–' + (state.sel.i1 + 1), at: new Date().toISOString().slice(0, 16).replace('T', ' ')
       });
-      writeArchive(list.slice(0, 60));
-      UI.toast('已存入研究档案（本机）');
+      var okWrite = writeArchive(list.slice(0, 60));
+      UI.toast(okWrite ? '已存入研究档案（本机）' : '保存失败（存储空间不足或被浏览器禁用），档案未持久化');
     }
 
     /* ---------- CSV 导出 ---------- */
@@ -546,20 +562,30 @@
     }
 
     /* ---------- 数据更新（单只 / 全市场 + 进度） ---------- */
-    var updTimer = null;
+    var updTimer = null, updErr = 0;
+    function stopUpdPoll() { if (updTimer) { clearInterval(updTimer); updTimer = null; } }
+    window.addEventListener('pagehide', stopUpdPoll);   // 页面卸载清理，避免轮询泄漏
     function updShow(on, title) {
       $('#pUpdPanel').hidden = !on;
       if (title) $('#pUpdTitle').textContent = title;
     }
     function pollStatus() {
       get(API + '/update/status').then(function (S) {
-        if (!S || S.error) return;
+        if (!S || S.error || S.ok === false) {
+          // 连续失败 5 次停止轮询并提示，不再无限空转
+          if (++updErr >= 5) {
+            stopUpdPoll();
+            $('#pUpdMsg').textContent = '状态接口连续失败，已停止轮询；可稍后重新点击更新';
+          }
+          return;
+        }
+        updErr = 0;
         var pctv = S.pct || S.percent || 0;
         $('#pUpdPct').textContent = num(pctv, 0) + '%';
         $('#pUpdFill').style.width = Math.max(0, Math.min(100, pctv)) + '%';
         $('#pUpdMsg').textContent = S.msg || S.message || S.stage || '进行中…';
         if (S.done || S.running === false) {
-          clearInterval(updTimer); updTimer = null;
+          stopUpdPoll();
           $('#pUpdMsg').textContent = (S.msg || '完成') + ' · 重新加载面板';
           setTimeout(function () { updShow(false); loadOverview(); }, 800);
         }
@@ -573,7 +599,8 @@
       fetch(url, { method: 'POST', credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (J) {
         if (J && J.error) { $('#pUpdMsg').textContent = J.error; return; }
         $('#pUpdMsg').textContent = (J && (J.msg || J.message)) || '已开始…';
-        if (updTimer) clearInterval(updTimer);
+        stopUpdPoll();
+        updErr = 0;
         updTimer = setInterval(pollStatus, 1500);
         pollStatus();
       }).catch(function (e) { $('#pUpdMsg').textContent = String(e); });

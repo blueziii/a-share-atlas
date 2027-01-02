@@ -58,7 +58,7 @@
     $('#fAsOf').textContent = N.date || SH.end || '—';
     $('#fPrev').textContent = N.prev_date || '—';
     var chip = $('#asofChip'); if (chip) chip.textContent = '份额公示 ' + (N.date || SH.end || '—');
-    var rail = $('#railStatus'); if (rail) rail.textContent = 'v4 正式前端 · Step 3';
+    var rail = $('#railStatus'); if (rail) rail.textContent = '资金研究 · 份额公示 ' + (N.date || SH.end || '—');
     var cov = (N.data_status || {}).core_coverage || {};
     $('#fHeadPills').innerHTML =
       '<span class="chip accent">核心池 ' + codes.length + ' 只 · ' + (cov.complete ? '公示完整' : '公示有缺') + '</span>' +
@@ -189,7 +189,7 @@
         { key: 'money_yi', label: '估算金额(亿)', fmt: function (v) { return '<span class="' + cls(v) + '">' + sign(v, 1) + '</span>'; } },
         { key: 'pct_chg', label: '当日涨跌', fmt: function (v) { return '<span class="' + cls(v) + '">' + pct(v) + '</span>'; } }
       ], rows.map(function (r) {
-        return { name: esc(r.name), code: esc(r.code), shares_yi: num(r.shares_yi, 1), delta_yi: r.delta_yi,
+        return { name: r.name, code: r.code, shares_yi: num(r.shares_yi, 1), delta_yi: r.delta_yi,
                  delta_pct: r.delta_pct, money_yi: r.money_yi, pct_chg: r.pct_chg };
       }), '核心池 ' + rows.length + ' 只 · 估算金额 = 份额变动 × 当日收盘价（近似）');
     }
@@ -217,7 +217,7 @@
       var g = E.groups || [];
       var mx = Math.max.apply(null, g.map(function (d) { return Math.abs(d.money_yi || 0); }).concat([1]));
       $('#fGroupBadge').textContent = g.length + ' 组 · 公示日 ' + (E.date || N.date || '—');
-      $('#fGroupSub').textContent = '最大组 ' + esc((g[0] || {}).name || '—') + ' · 结构差 = 最大组 − 最小组';
+      $('#fGroupSub').textContent = '最大组 ' + ((g[0] || {}).name || '—') + ' · 结构差 = 最大组 − 最小组';
       $('#fGroupSpread').textContent = '结构差 ' + num(E.group_spread_yi, 1) + ' 亿';
       $('#fGroupBars').innerHTML = g.map(function (d) {
         var w = Math.abs(d.money_yi || 0) / mx * 50;
@@ -241,7 +241,7 @@
         { key: 'delta_pct', label: '变动%', fmt: function (v) { return '<span class="' + cls(v) + '">' + pct(v) + '</span>'; } },
         { key: 'money_yi', label: '估算金额(亿)', fmt: function (v) { return '<span class="' + cls(v) + '">' + sign(v, 1) + '</span>'; } }
       ], rows.map(function (r) {
-        return { name: esc(r.name), code: esc(r.code), shares_yi: num(r.shares_yi, 1),
+        return { name: r.name, code: r.code, shares_yi: num(r.shares_yi, 1),
                  delta_yi: r.delta_yi, delta_pct: r.delta_pct, money_yi: r.money_yi };
       }), (isWatch ? '观察池' : '异动榜') + ' · 公示日 ' + (N.date || '—') + ' · 估算口径');
       document.body.dataset.flowPool = state.pool;

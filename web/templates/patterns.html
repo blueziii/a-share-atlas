@@ -190,4 +190,4 @@
   </div>
 </footer>
 {% endblock %}
-{% block scripts %}<script>window.ATLAS_PATTERNS_Q = {code:"{{ q_code }}",period:"{{ q_period }}",i1:"{{ q_i1 }}",L:"{{ q_l }}",H:"{{ q_h }}"};</script><script src="{{ asset('page-patterns.js') }}"></script>{% endblock %}
+{% block scripts %}<script>window.ATLAS_PATTERNS_Q = {code:{{ q_code|tojson }},period:{{ q_period|tojson }},i1:{{ q_i1|tojson }},L:{{ q_l|tojson }},H:{{ q_h|tojson }}};</script><script src="{{ asset('page-patterns.js') }}"></script>{% endblock %}

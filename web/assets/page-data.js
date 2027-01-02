@@ -14,6 +14,8 @@
     var panel = (MH && MH.asof) || '—';
     $('#dAsOf').textContent = asof;
     $('#dPanelAsOf').textContent = panel;
+    var chip = $('#asofChip'); if (chip) chip.textContent = '快照 ' + asof;
+    var rail = $('#railStatus'); if (rail) rail.textContent = '数据与说明 · 快照 ' + asof;
     var G = global.ATLAS_GLOSS || {};
     $('#dGlossCount').textContent = Object.keys(G).length + ' 条';
     $('#dGlossBadge').textContent = Object.keys(G).length + ' 条 · 与气泡同源';

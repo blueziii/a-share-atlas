@@ -20,7 +20,7 @@
   }
   function fail(where, why) {
     var d = document.querySelector(where);
-    if (d) d.innerHTML = '<div class="chart-empty">暂无数据：' + (why || '接口不可用') + '</div>';
+    if (d) d.innerHTML = '<div class="chart-empty">暂无数据：' + UI.esc(why || '接口不可用') + '</div>';
   }
   function RANGE(opts, def) { return { options: opts, default: def }; }
   var D5 = [{ key: '3m', label: '近3月', n: 60 }, { key: '6m', label: '近6月', n: 120 },
